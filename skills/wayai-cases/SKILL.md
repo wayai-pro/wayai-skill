@@ -1,6 +1,6 @@
 ---
 name: wayai-cases
-version: 1.5.1
+version: 1.6.0
 # Installed only by name (`--skill wayai-cases`): an install naming no skill leaves it out.
 metadata:
   internal: true
@@ -441,6 +441,20 @@ what it holds.
    holds now (`ours`), its tier, its risk floor and flags, its playbook (stance, fallbacks,
    examples, internal note) and any live recommendation. Keep the page's `derivation_sha` and
    each item's `item_bytes_sha`: your recommendation is bound to what you read.
+   On a recent return each of an item's changes has its own `key`: a person may take some of them
+   and leave the others (the text output counts those that can be taken apart; a manual change is
+   never taken, and a rewrite only with the rest of its paragraph). You still recommend per item;
+   say in your rationale which of its changes you would take.
+   An entry `format_only` changed formatting alone (`format_changes` lists where): recommend
+   `formatting_only`. Nothing in it can be taken; a person acknowledges it with the return's
+   inventory.
+   **What this thread already decided:** `precedents` lists the item's decisions in earlier
+   rounds (round, choice, `position` — `final` or `open` — and the person's reason), newest first,
+   each with its changes by `fingerprint`: a change with the same fingerprint was proposed before.
+   Say so in your rationale. Deciding "as in round N" is a person's act, never yours. An item a
+   person decided `final` that the counterparty changes again has the highest risk floor.
+   `offered_fallbacks` names the playbook fallbacks already offered on the item, by place: offer
+   one not yet offered first. Naming a spent one is recorded, never refused.
 3. **Weigh each change** against the case's facts (the mirror, `brief`, `explain`) and the item's
    playbook, at the thread's posture. Choose one verdict:
    `matches_preferred`, `within_fallback` (name the fallback's place, from 0, as
@@ -594,8 +608,9 @@ also be done in the mobile app's Cases tab.
   agenda, close a case;
 - Keep an item against a review finding, accept a stopped review chain;
 - send a review copy to a counterparty, confirm or acknowledge a returned one, incorporate its
-  items (take, keep, counter, defer), decide a deviation approval, acknowledge outside text before
-  an approval, and conclude a negotiation;
+  items (take, keep, counter, defer) or some of an item's changes, mark a decision final, decide
+  "as in an earlier round", decide a deviation approval, acknowledge outside text before an
+  approval, and conclude a negotiation;
 - authorize an agent, or switch an agent's Confidential right;
 - write the case's own instructions and skills (`instructions/case/`);
 - publish a case type draft, and choose which cases a package revision reaches (a space
