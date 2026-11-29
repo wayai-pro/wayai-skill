@@ -1,6 +1,6 @@
 ---
 name: wayai-cases
-version: 1.5.0
+version: 1.5.1
 # Installed only by name (`--skill wayai-cases`): an install naming no skill leaves it out.
 metadata:
   internal: true
@@ -401,7 +401,8 @@ wayai cases external return <export_id> <file.docx>
 ```
 
 - `<export_id>` names the review copy: it is the copy's file name under a phase's `external/` in
-  the clone (`<export_id>.docx`).
+  the clone (`<export_id>.docx`). A `<export_id>.comparison.docx` beside it is a comparison file a
+  person sent with the copy (their last accepted text changed into the draft): it is never a return.
 - You send the file alone. WayAI reads it, works out what changed in each item, and keeps the
   file, its text and what changed in the phase's `received/`.
 - It is registered only when the file still carries its copy's marks. Otherwise a person
