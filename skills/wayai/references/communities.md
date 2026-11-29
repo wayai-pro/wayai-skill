@@ -7,6 +7,7 @@ admins** manage it.
 | Task | Where |
 |------|-------|
 | List the organization's communities; read, rotate or turn off a join link; read the stats; the access list (whom an invite-only community admits) and the tiers each entry gives, in any community | CLI (`wayai communities`) or the [web console](#the-web-console) |
+| Read a room; post a chat message, a forum post or reply, or an announcement, with at most one image, as yourself — or let an agent do it under your sign-in | CLI (`wayai communities rooms`, `read`, `send`: [Reading and posting](#reading-and-posting)) or the community's own rooms ([For members](#for-members)) |
 | Settings (including who may join: `admission`, and which hubs' agents manage tiers: `tier_managers`), rules, the join link's on/off state, tiers, rooms and courses and the tiers they are gated to | Files in the workspace, applied with `wayai pull` / `wayai push communities/<folder>` ([Communities as code](#communities-as-code)), or the [web console](#the-web-console) |
 | Give tiers from a payment provider or another system, with no person in the loop | An agent with the `community_tiers` tool, woken by a webhook automation ([Tiers from a webhook](#tiers-from-a-webhook)) |
 | Moderators and moderation | The [web console](#the-web-console) and the community's own rooms, never the CLI ([Moderation](#moderation)) |
@@ -20,7 +21,8 @@ shell) is refused, so these commands do not run from CI. When `WAYAI_TOKEN` is s
 instead of the browser sign-in: unset it before running these commands.
 
 The caller must be an owner or admin of the organization that owns the community. Anyone else
-gets the same "not found" an unknown community gets.
+gets the same "not found" an unknown community gets. `send` also needs the caller to have joined
+the community, as in the web app.
 
 ## Commands
 
@@ -35,6 +37,11 @@ wayai communities access add <community> <email>... [--tier <name>]... [--org <o
 wayai communities access set-tiers <community> <email> <tier>... [--org <org_id>] [--json]
 wayai communities access set-tiers <community> <email> --none [--org <org_id>] [--json]
 wayai communities access remove <community> <email> [--org <org_id>] [-y] [--json]
+wayai communities rooms <community> [--org <org_id>] [--json]
+wayai communities read <community> <room> [--before <n>] [--org <org_id>] [--json]
+wayai communities read <community> <forum-room> --post <post_id> [--before <n>] [--json]
+wayai communities send <community> <room> <text>|--body-file <path|-> [--image <path>] [-y] [--json]
+wayai communities send <community> <forum-room> <text> --title <title>|--reply-to <post_id> [--image <path>] [--json]
 ```
 
 - **`<community>`** is a community id (from `list`), or the community's exact name within the
@@ -206,6 +213,39 @@ days, the joins and the new accounts among them over the last 7 and 30 days, the
 tag over the last 30 days, the messages of the last 30 days (chat and announcements, forum posts,
 forum replies) and each course's completions per lesson, drafts included. `--json` adds the
 messages per day.
+
+### Reading and posting
+
+`rooms`, `read` and `send` work in the community's rooms **as the signed-in person**: a message
+carries their display name and counts against their own daily limit and image storage, as one
+sent from the web app does ([Rooms](#rooms)). An agent running the CLI under that sign-in posts as
+that person.
+
+- **`<room>`** is a room id, or its exact name within the community. `rooms` lists them with their
+  kind (`discussion`, `forum`, `announcements`), id, and whether each is archived or gated to tiers.
+- **`read`** prints a page of a room, oldest first: each message's `#seq`, time, author, id, text
+  and image name. In a forum it lists the posts by latest activity (with their ids); `--post
+  <post_id>` prints that post and its replies. When there is more, it prints the `--before <n>`
+  that reads the page before. An owner or admin reads without joining.
+- **`send`** sends one message: its text as one quoted argument, or `--body-file <path>` (`-` reads
+  stdin), and `--image <path>` attaches one PNG, JPEG, GIF or WebP image (up to 7 MB, its type read
+  from the extension). A message has text, an image, or both. The text, the image and every flag
+  are checked before anything is sent.
+- **In a forum** a message is a post (`--title`, up to 200 characters) or a reply to one
+  (`--reply-to <post_id>`, from `read`). Elsewhere neither flag applies.
+- **In an announcements room** the message is an announcement: every member who has not muted
+  the community is notified at once, by a push or else an email, and a community posts at most 3 a
+  UTC day. `send` says so on stderr and asks first; `-y` skips the question (never the warning),
+  and is required when the command does not run in a terminal.
+- **`--json`** prints the rooms, the page (`messages`, `authors`, `next_before_seq`; a forum's
+  `posts` and `next_before_activity`; a post's `post`, `answer` and replies), or the message sent.
+
+While WayAI keeps communities closed to members, `read` and `send` say so and do nothing;
+`rooms` and the other commands work.
+
+Videos and other files are not sent to a room — only one image a message. A course lesson takes a
+video ([Uploaded lesson videos](#uploaded-lesson-videos)). Editing, deleting and pinning a
+message stay in the web app.
 
 ## Communities as code
 
@@ -706,7 +746,15 @@ CLI. Each link: [navigation.md → Community](navigation.md#community).
 | tier …: … is no longer a tier of this community (it was deleted) | It was deleted in the web console: pull, which takes it out of the files and their gates, then push |
 | … is not a tier key in community.yaml | A room's, course's or tier manager's `tiers:` names a key `tiers:` does not list: add the tier, or correct the key |
 | … names tier …, which community.yaml's tiers do not list | Pull the community: pull adds the tiers the files do not list |
-| WayAI has suspended this account | A suspended account changes neither the access list nor the admission |
+| WayAI has suspended this account | A suspended account changes neither the access list nor the admission, and sends no message |
+| … has no room named … | Check the room with `wayai communities rooms`: a name matches exactly |
+| WayAI keeps communities closed to members for now … | `read` and `send` work once WayAI opens communities; prepare rooms meanwhile (`rooms`, files, web console) |
+| You have not joined … | An owner or admin sends only once a member: join the community in the web app, then send again |
+| … is a forum: a message there is a post (--title) or a reply … | Pass `--title` for a new post, or `--reply-to <post_id>` (from `read`) for a reply |
+| … is not an image a message carries / … a message's image is at most … | Send a PNG, JPEG, GIF or WebP image named by its extension, up to 7 MB. Nothing was sent |
+| An announcement asks before it is sent; pass -y … | Run it in a terminal to answer the question, or pass `-y` once the announcement is meant to go out |
+| … announcements for today / daily message limit / Slow mode … | The community's send limits ([Rooms](#rooms)): wait as the message says. Nothing was sent |
+| Your image storage is full | Delete messages with images to free storage, or send without `--image` |
 | … is not one of the communities of organization … | Pull and push a community from a workspace bound to the organization that owns it |
 | Conflicts — changed in your files and on the server | `wayai pull communities/<folder> --theirs` takes the server's side; make again any edit of yours to keep, then push |
 | Push stopped at … | Fix what the message names and push again: what was applied before it stays applied |
