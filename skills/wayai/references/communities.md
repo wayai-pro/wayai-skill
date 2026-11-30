@@ -709,8 +709,8 @@ CLI. Each link: [navigation.md → Community](navigation.md#community).
   `courses_label` (**Courses** when none is set). A draft course or lesson never shows, and a module
   shows once it holds a published lesson. A course gated to tiers shows only to the members holding
   one of them ([Tiers](#tiers)).
-- **A lesson** shows its video — a YouTube video (the mobile app opens it in YouTube or the browser),
-  or an uploaded one, played in place on the web and in the mobile app — its text, its links,
+- **A lesson** shows its video — a YouTube video, with **Watch on YouTube** beside it, or an uploaded
+  one, played in place on the web and in the mobile app — its text, its links,
   **Discuss in <room>** when it has a room, and "This lesson needs a paid plan." when
   `requires_paid_plan` is set — a mark only, nothing is withheld, and the iOS app does not show it.
 - **An uploaded video that cannot play now** reads "This lesson's video is unavailable for now." while
