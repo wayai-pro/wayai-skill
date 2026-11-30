@@ -49,6 +49,7 @@ title: Resultados
 description: Enter times and placings per athlete and race
 audience: team
 team_writes: true               # team users without a grant may write through this page
+teams: [Coaches]                # only these teams' users see it (people with a grant on the hub always do)
 show_in_conversation: true
 order: 1
 params:                         # what a link or a page card may open the page with: a JSON Schema object
@@ -69,6 +70,7 @@ tools:                          # tool names must be unique across the manifest
 | `description` | No | Up to 500 characters, but it reads best as one short sentence: the web's **Pages** entry and the mobile app's **Pages** tab show at most 2 lines of it under the title, a page card at most 3, each ending in an ellipsis, and the conversation's menu shows titles only. Push warns over 100 characters ([The Design Warnings](#the-design-warnings)) |
 | `audience` | Yes | `team` or `customers` ([Customer Pages](#customer-pages)) |
 | `team_writes` | No (`false`) | A team page's: lets team users without a grant on the hub run the page's tools that change data, not only its reads ([Who Sees a Team Page](#who-sees-a-team-page)). Push refuses it on a customer page |
+| `teams` | No (unset: every team) | A team page's: up to 20 of the hub's team names, as `hub.yaml` names them. Only team users on one of them see the page; people whose grant on the hub includes `conversation:read` still see it ([Who Sees a Team Page](#who-sees-a-team-page)). Push refuses it on a customer page, an empty list, or a name listed twice |
 | `customer_writes` | No (unset) | A customer page's: lets each customer run its tools that change data, on their own records of a record type with person entries, and on every record of a `{ shared: true }` type ([Customer Pages](#customer-pages)). Push refuses `true` on a team page |
 | `show_in_conversation` | No (`false`) | Lists the page in the conversation's menu (**⋮**), on either audience, on web and in the mobile app; a page without it is not listed there. It never decides who may open a page: a page without it, of either audience, opens from the web's **Pages** entry and the mobile app's **Pages** tab ([Where people open them](#pages)) |
 | `allow_messages` | No (unset, which is `false`) | Either audience's: lets the page put text in the person's own message box in the conversation it was opened from, for them to send or not. It never sends ([Putting Text in the Person's Message Box](#putting-text-in-the-persons-message-box)) |
@@ -97,7 +99,7 @@ The platform decides whether a tool reads or writes from the toolset, never from
 
 ## Who Sees a Team Page
 
-A team page is offered to everyone who may see the hub's conversations: an organization member or hub admin whose grant on the hub includes `conversation:read`, and each of the hub's team users. What the page does for them depends on whether they may write:
+A team page is offered to everyone who may see the hub's conversations: an organization member or hub admin whose grant on the hub includes `conversation:read`, and each of the hub's team users. A page that sets `teams` is offered to the team users of those teams only; the grant holders still see it. Names are matched exactly as the teams are named when the page opens, so a team renamed or deleted after the push stops admitting its users until the manifest names it again, and a misspelled name admits no one: check it against `hub.yaml`'s teams. What the page does for them depends on whether they may write:
 
 - **Everything the page declares:** a grant on the hub that includes `conversation:write`, or a team user on a page that sets `team_writes: true`.
 - **Reads only:** everyone else. The platform runs only the tools the toolset itself classifies as reads: a record `get` or `list`, a relationship or file `list`, a file `get`, a SQL Action, `sql_query` and `describe_graph`. Any other tool, including one it cannot classify, is refused with nothing changed, as an `isError` result whose text says the person can view the page but not change data through it. Design the page so it still works for them: show the data, and expect its writes to be refused.
@@ -160,7 +162,7 @@ tools:
 **Which pages the agent is offered.** Only those the conversation's person can open where they read the card. Called with no `page`, the tool lists them, with each one's title, description and `params` schema, and sends nothing; called with a `page`, it checks again before it sends, so a page deleted, or a person who lost access, since the listing gets no card.
 
 - **In the WayAI app** (a conversation on the app): the hub's customer pages, when the person may open them ([Customer Pages](#customer-pages)): a Hub User the hub has not blocked, whose account the contact book links to no contact or to one the hub sees. Their account must hold its Hub User entry itself: an invitation they have not accepted yet, which opens the pages to them from the app, is not enough for a card. Never a team page: a person's own conversation lists only the hub's customer pages, a team member's included.
-- **On any other channel** (WhatsApp, Instagram, Telegram, email, the API): the hub's team pages, when the person's WayAI account holds a team user or hub admin entry on the hub; the card reaches them as a link. A customer there has no WayAI sign-in, so no card is offered to them. Neither is one to a person whose access to the hub comes only from an organization grant.
+- **On any other channel** (WhatsApp, Instagram, Telegram, email, the API): the hub's team pages, when the person's WayAI account holds a team user or hub admin entry on the hub (a team user only those with no `teams`, or naming one of their teams); the card reaches them as a link. A customer there has no WayAI sign-in, so no card is offered to them. Neither is one to a person whose access to the hub comes only from an organization grant.
 - **Nobody else:** a conversation with no person, an eval run, and a Copilot or background agent's turn, whose output is for the team.
 
 **Params.** The card keeps only the params the page's `params` schema declares and accepts when it is sent, and the tool's answer lists those it dropped (`dropped_params`). Opening a card checks them again against the page's schema at that moment, so a card older than the page's latest manifest opens with what that manifest accepts. A card whose page was deleted since, or that the person viewing it may not open, shows **Page not available**.
