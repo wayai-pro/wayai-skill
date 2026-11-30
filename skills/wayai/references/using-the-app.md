@@ -89,7 +89,7 @@ A person who joined an organization's community reads and writes in its rooms an
 
 | Where | What notifies the person |
 |-------|--------------------------|
-| A browser tab | Nothing: unread counts show on the Chat nav and on each row. |
+| A browser tab | No notification: unread counts show on each nav entry and each row, and their total on the tab, as `(3)` before its title and a red dot on its icon. |
 | The mobile app, while the person has WayAI open nowhere (no app, browser tab or desktop app connected) | A reply from the agent or from a support team member (other than a WhatsApp template the team sends), an answer the agent sends after a call, and a message the hub sends on its own. Tapping a notification opens the conversation. |
 | The mobile app, whether or not WayAI is open elsewhere | A community's announcement, and a reply to the person's own forum post, unless they muted the community ([communities.md → Notifications](communities.md#notifications)). |
 | Email | A community's announcement, for a member the mobile app cannot notify ([communities.md → Notifications](communities.md#notifications)). |
@@ -104,6 +104,7 @@ The iOS and Android apps hold the same agents and conversations as the web. This
   - **Support** is the team inbox, which reads "No support conversations." for someone on no hub's team.
   - **Pages** lists the pages offered to the person, as the web's **Pages** entry does, each opening in a full-screen sheet ([pages.md](pages.md#pages)).
   - **Community** opens the person's community, or lists them when they are in several. It holds the rooms, the courses, reporting and blocking, and its moderators' actions in the rooms; joining happens on the web join page, and the reports, bans and moderation log are web only ([communities.md → For members](communities.md#for-members)).
+- **App icon:** while the app is open, its icon carries the total of the tabs' unread counts.
 - **Chat agents:** a chat agent opens its ongoing conversation, with earlier conversations above it as the person scrolls up.
 - **Task agents:** a task agent opens its task list:
   - **In progress**;
