@@ -660,8 +660,9 @@ CLI. Each link: [navigation.md → Community](navigation.md#community).
   invite-only one. Joining needs a WayAI account: **Create account** and **I already have an
   account** both come back to the page. On a phone, it offers to open the mobile app.
 - **The rules show only there**, and joining accepts them: there is no separate step.
-- **Joining a first community** asks how other members will see the person (**Change**). They then land
-  in the announcements room, or in the first room when there is none.
+- **Joining a first community** asks how other members will see the person (**Change**). Every join
+  then lands in the community's oldest room that is not archived (the first in its room list): to
+  greet newcomers in a welcome room, create it before the other rooms.
 - **Refusals:**
 
 | What the person sees | Why |
