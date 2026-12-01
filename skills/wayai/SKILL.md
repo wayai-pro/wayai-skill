@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 6.323.0
+version: 6.324.0
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -506,7 +506,7 @@ The user's entry point is `wayai.pro`, whose onboarding section carries the inst
 ## Workflow
 
 ### Existing hub
-1. **Update CLI** — `wayai update` (always run before any operation; if the CLI isn't installed yet, bootstrap with `npm i -g @wayai/cli@latest`)
+1. **Update CLI** — `wayai update` (always run before any operation; if the CLI isn't installed yet, bootstrap with `npm i -g @wayai/cli@latest`). Right after a release it may wait up to 6 minutes for npm to finish processing the new version; if it then says npm is still processing it, run `wayai update` again in a few minutes
 2. **Update skill if stale** — run `wayai status --json`; if `skill.latest` is set and newer than `skill.version`, run `npx skills add wayai-pro/wayai-skill --skill wayai -y` and exit (the refreshed skill loads on the next turn). Otherwise continue. (Cold-start onboarding runs the same check as state-machine row 1c.)
 3. **Pull** — `wayai pull -y` (sync local files from platform; catches out-of-band changes)
 4. **Read context** — read `wayai-ws/hubs/<hub>/AGENTS.md` for this hub's notes (purpose, decisions, ongoing work); if you're also working a base, read `wayai-ws/bases/<base>/AGENTS.md` too. AGENTS.md-aware harnesses (Claude Code, Codex, Cursor, OpenCode, Aider) auto-load `AGENTS.md` natively, but don't rely on it — see [Hub-Folder Memory](#hub-folder-memory). **Retire an obsolete root bootstrap while you're here** — see [Retiring the old root `AGENTS.md`](#retiring-the-old-root-agentsmd)
