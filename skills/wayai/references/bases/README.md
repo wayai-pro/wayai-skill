@@ -180,6 +180,9 @@ When the schema is right, dry-run the promotion ([Agent guidelines](#agent-guide
 wayai bases promote <base-id> --from <base-id>--dev --dry-run
 ```
 
+A promotion carries config only. Records the preview holds reach production through `wayai records
+export` and `wayai bases import run` ([records.md](records.md#bulk-import)).
+
 ## Connecting a hub to a base
 
 Two paths work today, and neither is the same thing as the hub's own config:

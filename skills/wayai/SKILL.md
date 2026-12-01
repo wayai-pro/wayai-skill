@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 6.319.0
+version: 6.320.0
 description: |
   Configure WayAI hubs, agents, tools, channels, skills, states, evals, automations, and analytics,
   plus the Data surface (bases, record types, records, relationships, files, toolsets), and live AI
@@ -594,7 +594,7 @@ wayai bind-seed-connection  # Bind a preview hub's eval seed connection to the b
 wayai set-connection-credential  # Set a connection's credential directly — --connection <name> + either --org-credential <name> (link) or --field <f> --stdin (raw secret: unlinks only that field's org credential). Works on preview + production (the sanctioned production-credential write)
 wayai init              # Scope this repo to an org in wayai-ws/wayai.yaml (interactive — creates an org inline if you have none); --org <uuid> to skip prompt
 wayai migrate           # Move a legacy workspace/ + root org/ layout to wayai-ws/, and copy a root .wayai.yaml org binding into wayai-ws/wayai.yaml (the root file is KEPT — older CLIs still need it)
-wayai pull              # Pull hub config from platform (-y skips confirmation; auto-binds worktree on first pull). Also writes the linked production hub as a read-only mirror folder
+wayai pull              # Pull hub config from platform (-y skips confirmation; auto-binds worktree on first pull). Also writes the linked production hub as a read-only mirror folder. A YAML file that reads as the same config, keys in the same order, is left as it is, comments included; one whose config or key order changed is rewritten whole, without them
 wayai push              # Push local changes (-y skips confirmation; auto-pulls IDs back). Auto-creates a lone new folder; a multi-hub workspace needs --hub or `wayai create`
 # `pull`/`push` are ONE verb each, routing by workspace subtree: `hubs/<hub>` (above), `bases/<base>` (the Data surface)
 #   `communities/<community>` (references/communities.md) — a community only by the flag, a positional or its folder as cwd —
@@ -674,6 +674,8 @@ wayai bases promotions <production-id>
 wayai bases use <base>  # Deprecated alias of `wayai use bases/<id>` (see Worktree scope)
 wayai bases unbind      # Deprecated alias — clears only the base axis of the worktree scope
 wayai bases import run <record_type> --file <rows.ndjson> --base <id>   # Bulk load: one {external_id, data} per line, 1,000 rows a chunk, idempotent by external_id, resumable, undone with `bases import rollback`; triggers do not fire; needs write:imports
+wayai records export <record_type> --base <id> [--out <file>]   # That NDJSON from a base's records (keyed by external_id) — how records reach production: export from the preview, import into production; promote carries config only
+wayai records query <record_type> --base <id> --search <field>=<text>   # Fuzzy match, ranked by closeness (shorthand for the Filter DSL `search` operator; --filter for the rest)
 wayai bases batch --operations <json|@file> --base <id>   # Up to 1,000 record/relationship operations in one all-or-nothing transaction; triggers fire as for single writes
 wayai bases tokens|secrets|sql|providers ...   # namespaced — each names a concept WayAI already owns
 

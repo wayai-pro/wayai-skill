@@ -33,7 +33,8 @@ wayai records upsert <record_type> --base <base> --data <json|@file> \
   [--id <uuid>] [--external-id <id>] [--external-source <src>]
 wayai records get <record_type> <id> --base <base> [--external-source <src>]
 wayai records query <record_type> --base <base> \
-  [--filter <json|@file>] [--sort <json>] [--fields <list>] [--limit <n>] [--offset <n>] [--external-source <src>]
+  [--filter <json|@file>] [--search <field>=<text>] [--sort <json>] [--fields <list>] [--limit <n>] [--offset <n>] [--external-source <src>]
+wayai records export <record_type> --base <base> [--out <file>]   # NDJSON for `bases import run` (see Bulk import)
 wayai records delete <record_type> <id> --base <base> [-y]
 wayai records history <id> --base <base> [--record-type <type>] [--limit <n>] [--offset <n>] [--diff]
 ```
@@ -92,6 +93,12 @@ by default; no setup needed. Exact conditions and `search` compose — put the e
   { "field": "data.car_model", "op": "search", "value": "honda civic" }
 ] }
 ```
+
+`--search <field>=<text>` is the shorthand for one `search` leg: `--search car_model='honda civic'`
+sends `{"field":"data.car_model","op":"search","value":"honda civic"}` (a bare field name means
+`data.<field>`; the text is everything after the first `=`). It repeats, and joins `--filter` by
+`and`, so `--filter '{"field":"data.status","op":"eq","value":"active"}' --search car_model='honda
+civic'` is the query above.
 
 To **tune** how a field is matched — `x-search` modes (`name`/`text`/`fuzzy`), `threshold`, and
 `searchable: false` — see [querying.md](querying.md). To expose `search` to an **agent** through a
@@ -565,7 +572,8 @@ which is why it needs the dedicated `write:imports` permission on top of `write:
 ```bash
 wayai bases import run <record_type> --file patients.ndjson --base <base>  # one JSON object per line
 wayai bases import list --base <base> [--limit <n>] [--offset <n>]         # sessions, newest first
-wayai bases import rollback <import_id> --base <base> [--yes]              # undo
+wayai bases import rollback <import_id> --base <base> [-y]                # undo
+wayai records export <record_type> --base <base> [--out <file>] [--include-without-external-id]  # the NDJSON `run` loads
 ```
 
 The CLI streams the file (size is not bounded by memory) and chunks it. It retries a *transient*
@@ -609,6 +617,24 @@ already moved to archival storage are out of reach, so the practical undo window
 archival cadence. **Re-importing with corrected data is usually the better fix** — rows upsert by
 `external_id`, so a corrected re-run overwrites in place.
 
+**Export.** `wayai records export <record_type> --base <base>` writes a record type's records as the
+file `import run` loads — one `{external_id, data}` line each, with `external_source` when the record
+has one — to stdout, or to `--out <file>`; what it exported, and any warning, go to stderr. It is how
+records travel between bases, a preview's to production included, since a promotion carries config
+only ([config-as-code.md](config-as-code.md#environments-preview-production-promote)):
+
+```bash
+wayai records export plans --base crm--dev --out plans.ndjson
+wayai bases import run plans --file plans.ndjson --base crm
+```
+
+It exports the records `records query` lists — not deleted or archived ones — with their fields only:
+no relationships, attachments or history. **A record without an `external_id` is left out**, and the
+count is printed: the import would have no key to update it by. `--include-without-external-id`
+writes those as `{data}` lines, which every import run creates again, so re-running doubles them. A
+base written during the export may be read inexactly; the command warns when the count it read
+differs from the count at its start.
+
 Import rows are metered against a plan entitlement (`import_rows_included`), separate from the record
 cap; rows past the allowance are metered per request, so send rows in reasonable batches — smaller
 chunks never cost less. Only rows actually **written** count: skipped rows and replayed chunks are
@@ -622,15 +648,14 @@ free; each rollback page is metered.
 - Any `--data`, `--schema`, `--sources`, `--operations` or `--filter` flag accepts inline JSON
   (`'{"key":"value"}'`) or a file reference (`@path/to/file.json`).
 - **Confirmation is not one convention — check the command before scripting it.** Three shapes:
-  - `bases credentials delete`, `bases tokens prune` and `bases import rollback` **refuse** without a
-    confirmation flag when stdin/stdout are not TTYs, exiting non-zero. Pass it from a script, CI, or
-    an agent — but note the spelling differs: the first two take `-y`/`--yes`, while
-    **`bases import rollback` accepts only the long `--yes`** (`-y` is rejected as an unknown
-    option, so the rollback never runs).
-  - `bases tokens revoke` takes **`--force`, not `--yes`**, and revoking is otherwise unguarded: an
-    ordinary token is revoked permanently by the first call. Only a token the server reports as live
-    (recently used, or toolset-bound) is held back, and off a TTY that case prints the reason and
-    exits 1 rather than prompting. See [toolsets.md](toolsets.md).
+  - `bases credentials delete`, `bases tokens prune` and `bases import rollback` **refuse** without
+    `-y`/`--yes` when stdin/stdout are not TTYs, exiting non-zero. Pass it from a script, CI, or an
+    agent.
+  - `bases tokens revoke` is otherwise unguarded: an ordinary token is revoked permanently by the
+    first call. Only a token the server reports as live (recently used, or toolset-bound) is held
+    back: in a terminal it asks "Revoke anyway?", which `-y`/`--yes` answers; off a TTY there is no
+    prompt, so it prints the reason and exits 1, `--yes` included — only **`--force`** revokes a live
+    token there. See [toolsets.md](toolsets.md).
   - The ontology deletes (`records delete`, `record-types delete`, `relationship-types delete`,
     `relationships delete`) prompt unconditionally, so off a TTY they **hang and then exit 0 having
     deleted nothing** — a green run that did not do the thing.

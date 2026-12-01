@@ -68,6 +68,10 @@ wayai use bases/<base>               # scope THIS git worktree to a base (--add 
 wayai unbind bases/<base>            # drop that base from this worktree's scope (bare `wayai unbind` clears everything)
 ```
 
+A pull leaves a file alone when it already reads as the same config, keys in the same order, so its
+comments and quoting survive; a file whose config or key order changed is rewritten whole, and loses
+its comments.
+
 ### `pull` / `push` route by subtree, and refuse a mixed invocation
 
 `pull` and `push` are **one verb each**. They resolve to exactly one subtree, in this order: an
@@ -183,7 +187,7 @@ Re-running `create-preview` re-applies config onto an existing preview and leave
 Pass `--create-only` to fail instead — which is what you want for a throwaway per-run base, where
 landing on someone else's would corrupt both runs.
 
-Promote, and roll back, on the user's yes to a dry run ([README.md](README.md#agent-guidelines-for-base-work)). Promote selectively with `--record-types`/`--triggers`/`--inbound-webhooks`/`--file-types`:
+Promote, and roll back, on the user's yes to a dry run ([README.md](README.md#agent-guidelines-for-base-work)). A promotion carries config, never records: records reach production by `wayai records export` and `wayai bases import run` ([records.md](records.md#bulk-import)). Promote selectively with `--record-types`/`--triggers`/`--inbound-webhooks`/`--file-types`:
 each narrows its own kind, and a kind you do not name is promoted in full. `promotions` lists prior
 promotions and `rollback` reverts one by id. Promotion is blocked if it would break a published
 toolset, remove a file type production still holds files of, change the `cascade` flag of a
