@@ -4,6 +4,20 @@ Tools provided by native connectors. Added to agents by listing them under `tool
 
 All tools belong to the **Wayai** connector (auto-created and enabled with every hub — no setup).
 
+## Table of Contents
+- [YAML form](#yaml-form)
+- [Conversation Tools](#conversation-tools)
+- [State Tools](#state-tools)
+- [Skill & File Tools](#skill--file-tools)
+- [Code Sandbox Tools](#code-sandbox-tools)
+- [Repository Tools](#repository-tools)
+- [Community Tools](#community-tools)
+- [Skill Tools](#skill-tools)
+- [History & Summary Tools](#history--summary-tools)
+- [Meta Tools](#meta-tools)
+- [MCP Tools](#mcp-tools)
+- [Quick Reference](#quick-reference)
+
 ## YAML form
 
 Two forms are accepted under `tools.native`:
@@ -29,19 +43,6 @@ tools:
 | `enabled` | `true` for a new tool | `false` turns the tool off, `true` turns it back on. Omit to leave untouched. See [A disabled tool does not run](#usage-requirements). |
 
 Other native fields (schema, instructions, operation) come from the platform catalog and are not round-trippable via YAML.
-
-## Table of Contents
-- [Conversation Tools](#conversation-tools)
-- [State Tools](#state-tools)
-- [Skill & File Tools](#skill--file-tools)
-- [Code Sandbox Tools](#code-sandbox-tools)
-- [Repository Tools](#repository-tools)
-- [Community Tools](#community-tools)
-- [Skill Tools](#skill-tools)
-- [History & Summary Tools](#history--summary-tools)
-- [Meta Tools](#meta-tools)
-- [MCP Tools](#mcp-tools)
-- [Quick Reference](#quick-reference)
 
 ---
 

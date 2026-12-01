@@ -13,6 +13,15 @@ admins** manage it.
 | Moderators and moderation | The [web console](#the-web-console) and the community's own rooms, never the CLI ([Moderation](#moderation)) |
 | What a member sees and can do — to answer a member's question | [For members](#for-members) |
 
+## Table of Contents
+- [Sign-in](#sign-in)
+- [Commands](#commands)
+- [Communities as code](#communities-as-code)
+- [The web console](#the-web-console)
+- [Moderation](#moderation)
+- [For members](#for-members)
+- [When a command fails](#when-a-command-fails)
+
 ## Sign-in
 
 `wayai communities`, and `wayai pull` / `wayai push` of a community, need a **browser

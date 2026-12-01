@@ -38,6 +38,18 @@ records whose value is in its set.
 > declarations were checked takes effect as it is stored: `wayai pull bases/<base>` shows each type's
 > declaration.
 
+## Table of Contents
+- [How it fits together](#how-it-fits-together)
+- [Declaring `x-access` on a record type](#declaring-x-access-on-a-record-type)
+- [Customer-facing calls](#customer-facing-calls)
+- [Dimensions and values](#dimensions-and-values)
+- [Assigning values](#assigning-values)
+- [How a turn's set is formed](#how-a-turns-set-is-formed)
+- [What an enforcing base refuses](#what-an-enforcing-base-refuses)
+- [Report mode](#report-mode)
+- [`wayai access explain`](#wayai-access-explain)
+- [Limits](#limits)
+
 ## How it fits together
 
 | Piece | Where it lives | Who sets it |

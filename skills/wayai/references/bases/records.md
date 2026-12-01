@@ -6,6 +6,15 @@ loading data in bulk. Concepts are in [README.md](README.md); this is the comman
 Record types, relationship types and file types are **config** — write them in a preview base, then
 promote. Records and relationships are **data** — write them anywhere.
 
+## Table of Contents
+- [Record types](#record-types)
+- [Records](#records)
+- [Relationship types](#relationship-types)
+- [Relationships](#relationships)
+- [Batch (atomic)](#batch-atomic)
+- [Bulk import](#bulk-import)
+- [Output and input conventions](#output-and-input-conventions)
+
 ## Record types
 
 ```bash
