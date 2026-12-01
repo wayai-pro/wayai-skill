@@ -1,6 +1,6 @@
 ---
 name: wayai-cases
-version: 1.6.1
+version: 2.0.13
 # Installed only by name (`--skill wayai-cases`): an install naming no skill leaves it out.
 metadata:
   internal: true
