@@ -276,6 +276,11 @@ wayai seed get <name> --base <preview>
 
 - **Idempotent by `external_id`.** `apply` upserts each record by its external id, so re-applying
   updates in place and never creates a duplicate.
+- **A record sharing a fixture row's external id is taken over.** A record the fixture did not write
+  (created by hand, by an import or by an agent) with the same record type and `external_id` as one
+  of its rows is overwritten with the fixture's data and becomes the fixture's: the next `clear`, and
+  a lease's release, removes it with the fixture's own rows. Give fixture rows external ids your real
+  records never use (a `seed-` prefix, say).
 - **`reset` restores the baseline.** It re-applies the declared records in place (fixing any a run
   mutated — a status a trigger flipped, say) and removes fixture-owned rows the fixture no longer
   declares, with the relationships pointing at a removed record and the files those relationships
@@ -291,7 +296,11 @@ wayai seed get <name> --base <preview>
   relationships always survives. Opt-in and reset-only; choose exclusive types deliberately on a
   shared preview, because the fixture becomes the single source of truth for them.
 - **`clear` is teardown.** It deletes exactly the rows the fixture owns and nothing else — ownership
-  is recorded via a reserved marker, so teardown can never touch non-seed data.
+  is recorded via a reserved marker. Those include any record an `apply` or `reset` took over (above):
+  teardown removes it, though the fixture did not create it.
+- **`reset` says what it did to records the fixture did not own.** Its answer's `unowned_records`
+  counts those it removed (`removed`, of an exclusive record type) and those it took over
+  (`taken_over`), with a count per record type, so a run learns what it touched beyond its own rows.
 - **Preview-only.** `apply`/`reset`/`clear` refuse production. The *definition* promotes with the base
   like any other config; the data ops stay preview-scoped.
 - **No trigger side-effects.** Applying or resetting a fixture is baseline setup and fires no
@@ -320,6 +329,12 @@ an acquire times out with an unknown outcome, retry the **same** tuple. While an
 ordinary `apply`/`reset`/`clear` for *every* fixture on that base are refused; fixture-definition
 config CRUD stays available. The permanent ledger is capped at 1,000 ids per preview (warnings begin
 at 800 and 950) — replace the disposable preview when exhausted.
+
+An acquire's body may also carry `accept_unowned_records`: the most records the reset may remove or
+take over that the fixture does not own. A reset touching more is refused with
+`SEED_RESET_UNCONFIRMED` (409) and writes nothing; the refusal's `details.unowned_records` holds the
+counts, so a caller can show them, ask, and acquire again accepting them. It is not part of the
+tuple: an exact retry runs no reset.
 
 **The hub side drives this for you.** An eval set or journey that declares `fixture:` and
 `target_base:` has the platform acquire the lease before the session and release it after, so a
