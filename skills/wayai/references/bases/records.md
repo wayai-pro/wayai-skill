@@ -666,5 +666,5 @@ free; each rollback page is metered.
     prompt, so it prints the reason and exits 1, `--yes` included — only **`--force`** revokes a live
     token there. See [toolsets.md](toolsets.md).
   - The ontology deletes (`records delete`, `record-types delete`, `relationship-types delete`,
-    `relationships delete`) prompt unconditionally, so off a TTY they **hang and then exit 0 having
-    deleted nothing** — a green run that did not do the thing.
+    `relationships delete`) always ask: with no input left to answer they **refuse and exit
+    non-zero**, deleting nothing; on an open pipe that never closes they wait. `-y` or a piped `y` goes ahead.
