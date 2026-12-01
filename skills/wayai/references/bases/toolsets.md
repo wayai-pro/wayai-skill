@@ -61,6 +61,21 @@ wayai actions upsert search_invoices --base my-base --record-type invoices --ope
 
 `search_invoices` is shaped the way [the push-time warnings](#tool-design-warnings-at-push) want: `customer_id` is the tool's question so it stays required, and it takes an exact match safely because the **native** `invoices` schema declares the root `customer_id` property as `x-fk` into `customers` — a made-up id is rejected by the foreign-key probe rather than silently matching nothing. The referencing record type must have `sources: []`; nested or composed `x-fk` and relationship-data declarations are rejected at config write. `status` is a genuine narrowing filter, so it is marked `optional`. An exact-match string with neither a closed set nor a foreign key behind it is the shape to avoid.
 
+### `create`, `update` and create-only
+
+Pick the write by what should happen to a record that already exists:
+
+| Action | Record with that `external_id` exists | None exists |
+|--------|---------------------------------------|-------------|
+| `create` | **Replaced whole**: every field the call leaves out of `data` is erased | Created |
+| `update` | Merged: only the fields sent change, the rest keep their values | Not found (404); a composite `update` step creates it instead |
+| `create` with `precondition` `{ "field": "version", "op": "is_null" }` | Refused (409), nothing written | Created |
+
+- **A `create` by an existing `external_id` is a full replace, not a merge.** That makes it a safe retry, but a caller that sends only some fields (a page form that shows only some of them, say) erases the others. Give such a caller an `update` Action, or make its `create` create-only.
+- **The answer says which happened**: a record write answers the record with `created: true` when it made the record (a composite `update` step that found none included) and `created: false` when it wrote over one. Each record a composite or `batch` writes carries the same flag. A record type backed by an [external source](integrations.md) answers as its source does, without the flag, while the base's integrations are on; with them off, the base answers it like any record it stores.
+- A `create` without an `external_id` always creates a new record.
+- The generated `create` tool says all this to the agent, in its description and on its `external_id` parameter; a `description_override` replaces the description, never the parameter's.
+
 ## Composite Actions
 
 An Action can instead be a **composite** — an ordered list of write `steps[]` executed **atomically** as one MCP tool. All steps commit together or none do, so the agent gets a single semantic call (`place_order`) instead of a create-then-link-then-update sequence it could leave half-applied.

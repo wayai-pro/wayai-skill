@@ -405,6 +405,10 @@ const status = schemaOf.update_result?.properties?.status;
 if (status?.enum) statusSelect.replaceChildren(...status.enum.map((value) => new Option(value, value)));
 ```
 
+### Saving a Form to a Record
+
+A base's `create` tool called with the `external_id` of a record that already exists **replaces that record whole**: every field the call leaves out is erased. So a form that shows only some of a record's fields must save through an `update` tool, which changes only the fields it sends, or through a create-only `create` that refuses a record already there with a 409 ([`create`, `update` and create-only](bases/toolsets.md#create-update-and-create-only)). A record write's answer carries `created`: `true` when the call made the record, `false` when it wrote over one.
+
 ### Showing a Long List
 
 A page that shows a long list (stock, orders) reads it a page at a time, sorted and filtered by the server, through a `list` Action made for it with `expose_cursor: true`. [Lists a person scrolls](bases/toolsets.md#lists-a-person-scrolls-expose_cursor) has the Action, its arguments and how its cursor behaves. Never read a whole list, or a base, into the page.
