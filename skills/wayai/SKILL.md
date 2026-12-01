@@ -1,31 +1,18 @@
 ---
 name: wayai
-version: 6.321.0
+version: 6.322.0
 description: |
-  Configure WayAI hubs, agents, tools, channels, skills, states, evals, automations, and analytics,
-  plus the Data surface (bases, record types, records, relationships, files, toolsets), and live AI
-  voice calls.
-  Use when: creating or editing a hub or hub config; adding/configuring agents, tools, channels,
-  connections, teams, kanban, states, skills, eval scenarios or journeys, automations (scheduled or event-triggered sends and agent runs, webhook-started tasks), voice calls;
-  running analytics or evals; annotating conversation outcomes; reviewing or editing workspace YAML
-  (hub.yaml, agents/*.yaml, base.yaml, record-types/*.yaml) or agent instruction Markdown;
-  designing a base schema, upserting or querying records, linking records with relationships,
-  storing versioned files or attachments, wiring inbound webhooks, triggers or external sources,
-  building MCP toolsets and Actions, scoping base API tokens, or seeding eval fixtures;
-  using the wayai CLI (push, pull, publish, page new, page check, send-message, conversations, sync-skills,
-  create-credential, update-credential, analytics, analytics sql, run-eval, eval capture, eval call, evals sql,
-  org, init, communities, bases, records, record-types, relationships, files, toolsets, actions,
-  triggers, inbound-webhooks, seed, dimensions, access explain, cases type); setting up access dimensions
-  (x-access on a record type, an organization's dimensions and values, the values each person, hub
-  and agent may reach, report mode); managing an organization's communities (list, join link,
-  stats, the access list and the tiers its entries give; settings including who may join, tiers,
-  rules, rooms and courses as code, and the rooms and courses each tier opens; moderators, moderation and what a community's members see); holding a case type as
-  files and pushing a draft of it (working one case is the wayai-cases skill); analyzing LLM
-  token/cost spend per message, model, agent, or credential;
-  interpreting WayAI platform terminology (pilot/copilot, preview/production, kanban statuses,
-  AI modes, agent roles, journeys, base, record type, promotion, external_id); or answering how
-  people use the app: end users (agents, tasks, files, the mobile and desktop apps) and support
-  teams (the inbox, claim, transfer, close, the board, Copilot suggestions, consults).
+  Set up and run WayAI, where AI agents and people serve customers and run operations, from its
+  hub folders and the wayai command line. Use when someone wants to: create, change or publish a
+  hub, its AI agents, what they say and when they hand off to people; give agents tools, connect
+  apps, AI providers and channels (WhatsApp, Instagram, email, web chat); test agents with
+  scenarios and evals; schedule messages or start work from an event or webhook; let callers
+  talk to an agent on a live voice call; see how a hub performs and what its AI costs; keep
+  business data agents read and write (bases of records, files, imports, webhooks); limit the
+  records each person, hub or agent reaches; run a community (join links, paid tiers, rooms,
+  courses, moderation); hold a case type as files and push a draft of it; build a page a team
+  or its customers open; or learn how people use the app (inbox, board, mobile and desktop
+  apps) or what a WayAI term means. Working one case in its clone is the wayai-cases skill.
 ---
 
 # WayAI Skill
