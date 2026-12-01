@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.609
+version: 7.0.610
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -25,15 +25,48 @@ WayAI is where AI agents and people work together — serving your customers and
 
 ## Agent Guidelines
 
-- **At the start of every session, before anything else, get current** — every time, even for a quick task: update the CLI, then check whether this skill is stale and refresh it if so. A stale CLI or skill is the most common cause of a step below not working. Run the procedure as written in [Workflow → Existing hub](#existing-hub) steps 1–2 (cold start: [State machine](#state-machine) rows 1–1c), and take the skill-install command from row 1b rather than retyping it — its `mkdir -p .claude` prefix is load-bearing for Claude Code, and row 1c carries what to do when the install fails
-- **Talk like a person, not a manual:** the user may be new to WayAI — plain language, no jargon. Keep answers short and to the point; don't explain what they didn't ask about. If they seem stuck or ask what something means, give a one-line answer and move on — don't turn a reply into a tutorial
-- **Interface:** setup runs on the **`wayai` CLI and workspace files** — the only automation surface, and it needs filesystem/shell access (code-harness agents — Claude Code, Codex, Cursor, OpenCode). Drive everything below through it. If you do **not** have shell access (app-harness agents — Claude Desktop, ChatGPT, etc.), you cannot configure WayAI yourself — hand the work to the person, the same shape as the **OAuth connection handoff** below (one URL, one action, one return signal): "Open `https://app.wayai.pro`. Set it up there, or run this with a shell-having agent — the one-prompt install is on `https://wayai.pro`. Tell me when done." Then keep answering from this skill, and never report config you didn't make
+- **At the start of every session, before anything else, get current** — every time, even for a quick task: update the CLI, then check whether this skill is stale and refresh it if so. A stale CLI or skill is the most common cause of a step below not working. Run the procedure as written in [Workflow → Existing hub](#existing-hub) steps 1–2 (cold start: [State machine](#state-machine) rows 1–1c), and take the skill-install command from row 1b rather than retyping it — its `mkdir -p .claude` prefix is load-bearing for Claude Code, and row 1c carries what to do when the install fails. After a refresh, re-read the refreshed `SKILL.md` and continue in the same turn
+- **Talk like a person, not a manual:** [How to talk to the user](#how-to-talk-to-the-user). If they seem stuck or ask what something means, give a one-line answer and move on — don't turn a reply into a tutorial
+- **Interface:** setup runs on the **`wayai` CLI and workspace files** — the only automation surface, and it needs filesystem/shell access (code-harness agents — Claude Code, Codex, Cursor, OpenCode). Drive everything below through it. If you do **not** have shell access (app-harness agents — Claude Desktop, ChatGPT, etc.), you cannot configure WayAI yourself — hand the work to the person, the same shape as the **OAuth connection handoff** below (one URL, one action, one return signal): "Open `https://app.wayai.pro` and set it up there, or ask a coding assistant that can run commands on your computer — the one-prompt setup is on `https://wayai.pro`. Tell me when done." Then keep answering from this skill, and never report config you didn't make
 - Only provide information from this skill, tool descriptions, or reference documentation
 - Do not invent URLs, paths, or steps
 - Hub config flows through files + the `wayai` CLI; one-time setup (orgs, OAuth) goes through the platform UI. Publishing preview → production is now CLI-capable (`wayai publish`) or UI
 - Always `wayai pull -y` before editing — catches out-of-band changes
 - Always `wayai push -y` immediately after editing — editing and pushing are a single action. Except a community: its push edits the LIVE community (no preview), so show its changes (`wayai push communities/<folder> --dry-run`) and push only when the user says so
-- Never auto-commit — show `git diff`, wait for user approval
+- Do not commit unless the user asks, and never end a loop with a question about it
+
+## Decide vs ask
+
+Default: act. Infer what is wanted from the request and pick defaults for the rest — a name from the business, the app's web chat as the channel, the AI provider whose key the organization already holds (a push links it by itself and warns when there is none or several), placeholder details the report names for the user to fill in. Build in preview, verify with `wayai send-message`, and on a bad reply fix and test again, at most five tries; then report what still fails. A change or a "why is it not working" is the same loop: diagnose, fix in preview, verify, report. A change that names no content ("change the greeting") is still a go-ahead: write it yourself, ship it, and say in the report what you chose. A request that names the job ("a support assistant for my bakery") is a known hub goal: state-machine row 5 asks nothing.
+
+Ask first, or hand the step to the person, only for these kinds of things (categories, not a full list) — and every ask-first rule below or in a reference still holds:
+
+- a secret (a key, token or password) — never ask for one the organization already holds;
+- a sign-in, or a one-time step only a person can do in the app (an OAuth connection);
+- a write to production or to anything live (publish, a community push, a base promote);
+- an irreversible delete;
+- spending beyond the task (`wayai eval call`, a full `run-eval`);
+- a scope refusal ([Worktree scope](#worktree-scope));
+- a choice of identity: the organization's name, which organization, where to create a repository.
+
+## How to talk to the user
+
+Speak in outcomes, not mechanics: what the assistant now does, not which files or commands changed. Show no commands, file names, YAML, ids or diffs unless the user asks or uses those words first, or an ask-first rule needs them shown (the changes a community push or base promote would make, the two organization ids to choose between). Speak only at a handoff (something only the person can do or decide) and in the final report; do not narrate your own steps.
+
+| Platform term | Say |
+|---|---|
+| hub | your assistant (or "your bakery's support line") |
+| agent, pilot | the assistant |
+| preview, push | the test version; "saved to the test version" |
+| production, publish | the live version; "make it live" |
+| agent instructions | how it is told to behave |
+| connection, credential | the link to a service; your key |
+| channel | where customers reach it (WhatsApp, email, web chat) |
+| `send-message` | "I sent it a test message" |
+| organization, workspace | your account; this project |
+| `ai_mode` | whether the AI answers or your team does |
+
+End with a three-line report and no question: **what it does now**; **how to try it** (the test message and its reply); **what is still needed from you** ("nothing" when nothing is).
 
 ## Quick Decision: What Can I Do?
 
@@ -462,8 +495,7 @@ The user's entry point is `wayai.pro`, whose onboarding section carries the inst
 
 ### Phrasing templates (use verbatim)
 
-- **Agent action** — narrate one line then act, then one-line receipt:
-  - "Installing the CLI…" → run command → "Done — `wayai 2.4.1` installed."
+- **Agent action** — act silently ([How to talk to the user](#how-to-talk-to-the-user)).
 - **User handoff** — exactly one URL, one action, one return signal:
   - "Open `<URL>`. Do `<one action>`. Tell me when done."
 
@@ -472,19 +504,19 @@ The user's entry point is `wayai.pro`, whose onboarding section carries the inst
 | # | Detection (from `status --json` or env) | Action |
 |---|---|---|
 | 1 | CLI missing (`wayai --version` not found) | Agent runs `npm i -g @wayai/cli@latest`. |
-| 1b | No harness skill install present at project root (none of `<root>/.claude/skills/wayai/SKILL.md`, `<root>/.opencode/skills/wayai/SKILL.md`, `<root>/.agents/skills/wayai/SKILL.md` exists, where `<root>` is `git rev-parse --show-toplevel` or cwd if not in a git repo) | **If you are Claude Code, first `mkdir -p <root>/.claude`** — the `skills` installer links Claude Code's `.claude/skills/wayai` only when `.claude/` already exists, else it silently skips it while still printing "symlinked: Claude Code". Then run `npx skills add wayai-pro/wayai-skill --skill wayai -y` from `<root>`. After it completes, verify **your own harness's** path resolves (Claude Code → `<root>/.claude/skills/wayai/SKILL.md`, following the symlink; other harnesses → `<root>/.agents/skills/wayai/SKILL.md`). If it resolves, exit (the harness loads the skill next turn). If it doesn't but `<root>/.agents/skills/wayai/SKILL.md` exists, self-heal: `mkdir -p <root>/.claude/skills && ln -sfn ../../.agents/skills/wayai <root>/.claude/skills/wayai`, then re-verify. If still nothing, surface the install error and halt — do not silently exit (would loop on re-entry). |
-| 1c | `skill.installed: true`, `skill.latest` is set, and `skill.latest` is newer than `skill.version` (CLI nightly check populates `skill.latest`) | Agent runs `npx skills add wayai-pro/wayai-skill --skill wayai -y` from `<root>` to refresh the install in place, then exits (the updated skill loads on the next turn). On install failure, surface the error to the user and continue with the existing skill. |
+| 1b | No harness skill install present at project root (none of `<root>/.claude/skills/wayai/SKILL.md`, `<root>/.opencode/skills/wayai/SKILL.md`, `<root>/.agents/skills/wayai/SKILL.md` exists, where `<root>` is `git rev-parse --show-toplevel` or cwd if not in a git repo) | **If you are Claude Code, first `mkdir -p <root>/.claude`** — the `skills` installer links Claude Code's `.claude/skills/wayai` only when `.claude/` already exists, else it silently skips it while still printing "symlinked: Claude Code". Then run `npx skills add wayai-pro/wayai-skill --skill wayai -y` from `<root>`. After it completes, verify **your own harness's** path resolves (Claude Code → `<root>/.claude/skills/wayai/SKILL.md`, following the symlink; other harnesses → `<root>/.agents/skills/wayai/SKILL.md`). If it resolves, re-read the installed `SKILL.md` and continue in the same turn. If it doesn't but `<root>/.agents/skills/wayai/SKILL.md` exists, self-heal: `mkdir -p <root>/.claude/skills && ln -sfn ../../.agents/skills/wayai <root>/.claude/skills/wayai`, then re-verify. If still nothing, surface the install error and halt — do not silently exit (would loop on re-entry). |
+| 1c | `skill.installed: true`, `skill.latest` is set, and `skill.latest` is newer than `skill.version` (CLI nightly check populates `skill.latest`) | Agent runs `npx skills add wayai-pro/wayai-skill --skill wayai -y` from `<root>` to refresh the install in place, then re-reads the refreshed `SKILL.md` and continues in the same turn. On install failure, surface the error to the user and continue with the existing skill. |
 | 2 | `auth.logged_in: false` | Agent runs `wayai login` (opens browser). User handoff: "Open the page that just opened. Sign in or sign up. Tell me when done." |
-| 3 | `auth.logged_in: true`, `orgs: []` | Ask once: "What should we name your organization? (usually your company name)". Then agent runs `wayai org create "<name>"` and re-runs `status --json` to pick up the new org. (Manual fallback only if the CLI create errors: open `https://app.wayai.pro/settings/organizations/new`.) |
-| 3b | `git rev-parse --show-toplevel` fails (cwd is not in a git repo) | The CLI requires git for workspace detection. **Before acting, surface the resolved cwd and confirm with the user** — handoff: "I'll initialize a git repo at `<cwd>`. Confirm or pick a different folder." This prevents accidentally initializing a repo in `~` or another unintended directory. After confirmation, agent runs `git init` in cwd. Then checks `git config --global user.name` and `git config --global user.email`; if either is empty, asks the user once for their name and email and runs `git config --global user.name "<name>"` / `git config --global user.email "<email>"`. A GitHub remote is not required for the onboarding flow — only set one up later if the user wants the GitOps/CI loop. |
+| 3 | `auth.logged_in: true`, `orgs: []` | Ask once: "What name should your WayAI account use? (usually your company name)". Then agent runs `wayai org create "<name>"` and re-runs `status --json` to pick up the new org. (Manual fallback only if the CLI create errors: open `https://app.wayai.pro/settings/organizations/new`.) |
+| 3b | `git rev-parse --show-toplevel` fails (cwd is not in a git repo) | The CLI requires git for workspace detection. **Before acting, surface the resolved cwd and confirm with the user** — handoff: "I'll keep your setup in this folder: `<cwd>`. OK, or a different folder?" This prevents accidentally initializing a repo in `~` or another unintended directory. After confirmation, agent runs `git init` in cwd. Then checks `git config --global user.name` and `git config --global user.email`; if either is empty, asks the user once for their name and email and runs `git config --global user.name "<name>"` / `git config --global user.email "<email>"`. A GitHub remote is not required for the onboarding flow — only set one up later if the user wants the GitOps/CI loop. |
 | 4 | `workspace.scoped: false` and `repo_scope_blocker: null` | Agent runs `wayai init --org <active_org.id>` — writes the org binding into `wayai-ws/wayai.yaml`, the repo's one committed workspace manifest. |
 | 4b | `workspace.scoped: false` and `repo_scope_blocker` is set | **Do NOT run `wayai init`** — it rewrites `wayai-ws/wayai.yaml` and cannot fix a repo whose two config files disagree. For `kind: "conflict"`, tell the user both organization ids and ask which one this repo belongs to, then delete or correct the root `.wayai.yaml`. For `kind: "invalid"`, show the named file and its `detail` and ask the user to fix it. Re-run `status --json` afterwards. |
-| 5 | Workspace scoped, hub goal not yet known | User handoff: "What should this hub do? Describe the goal, who talks to it, and the main use case." |
-| 6 | No LLM credential created for the chosen provider (one naming no service doesn't count: a push never picks it) | User handoff: "Paste your OpenAI/Anthropic/Google API key here." Then agent runs `wayai create-credential --name <name> --service <connector name: OpenAI, Anthropic, Google AI Studio, …> --stdin`. |
+| 5 | Workspace scoped, hub goal not yet known ([Decide vs ask](#decide-vs-ask)) | User handoff: "What should your assistant do, and who will talk to it?" |
+| 6 | No LLM credential created for the chosen provider (one naming no service doesn't count: a push never picks it) | User handoff: "Your assistant needs a key from an AI provider (OpenAI, Anthropic or Google) to answer. Paste it here." Then agent runs `wayai create-credential --name <name> --service <connector name: OpenAI, Anthropic, Google AI Studio, …> --stdin`. |
 | 7 | Hub needs an OAuth connection (WhatsApp / Instagram / MCP OAuth) | Instagram cannot be connected yet: say so. Otherwise apply the **OAuth connection handoff** (Connections & Credentials → OAuth connection handoff): send the full-path connections deeplink for the connector, wait for completion, then `wayai pull -y`. The same handoff applies any time an OAuth connection is needed later, not only here. |
 | 8 | Prerequisites met | Read [`references/canonical-example/README.md`](references/canonical-example/README.md) once for end-to-end wiring, then generate `wayai-ws/hubs/<hub>/hub.yaml` + `agents/*.yaml` + `agents/*.md` from the user's description (per-domain refs below for individual shapes), then `wayai create -y` to create + push the new hub (`wayai push -y` also auto-creates when the workspace has just this one new folder). |
-| 9 | Push succeeded | If the push warned that a connection "was created without its key", resolve it first: create a credential for the provider if none exists (row 6), then add `credential: "<name>"` to that connection in `hub.yaml` in place of its `no_auth: true` line, and push again. The connection already exists, so only `credential:` links one now. Agent runs `wayai send-message "Hi"` and shows the response. User handoff: "Refine, add tools, or publish?" |
-| 10 | User confirms publish | Agent runs `wayai publish` — shows the preview→production diff, then confirms (or `wayai publish -y` to skip the prompt). First publish clones preview → a new production hub; later runs sync. **Paid plans only** — if the CLI reports publishing requires a paid plan, manual fallback: open the publish deeplink below to upgrade + Publish in the UI. |
+| 9 | Push succeeded | If the push warned that a connection "was created without its key", resolve it first: create a credential for the provider if none exists (row 6), then add `credential: "<name>"` to that connection in `hub.yaml` in place of its `no_auth: true` line, and push again. The connection already exists, so only `credential:` links one now. Agent runs `wayai send-message`, fixes and tests again per [Decide vs ask](#decide-vs-ask), then ends with the three-line report ([How to talk to the user](#how-to-talk-to-the-user)). |
+| 10 | User asks to make it live | Agent runs `wayai publish` — shows the preview→production diff, then confirms (or `wayai publish -y` to skip the prompt). First publish clones preview → a new production hub; later runs sync. **Paid plans only** — if the CLI reports publishing requires a paid plan, manual fallback: open the publish deeplink below to upgrade + Publish in the UI. |
 
 ### Deeplinks (canonical URLs — never breadcrumbs)
 
@@ -498,23 +530,23 @@ The user's entry point is `wayai.pro`, whose onboarding section carries the inst
 ### Rules
 
 - Detect, don't assume — every step starts with a fresh `wayai status --json`.
-- Agent actions get a one-line receipt; user handoffs get one URL, one action, one return signal.
+- User handoffs get one URL, one action, one return signal.
 - Never invent URLs outside the table above. Never instruct "go to Settings → …" — always a deeplink. For non-onboarding URLs see [`references/navigation.md`](references/navigation.md).
-- One question at a time during hub scoping (state 5): goal, then channel, then LLM provider.
-- Never auto-commit anything created during onboarding — show `git diff` and wait for user approval before any commit.
+- Hub scoping: infer the goal, channel and LLM provider from the request and what already exists; ask only for what is missing and blocking ([Decide vs ask](#decide-vs-ask)).
+- Do not commit anything created during onboarding unless the user asks; no question about it at the end.
 
 ## Workflow
 
 ### Existing hub
 1. **Update CLI** — `wayai update` (always run before any operation; if the CLI isn't installed yet, bootstrap with `npm i -g @wayai/cli@latest`). Right after a release it may wait up to 6 minutes for npm to finish processing the new version; if it then says npm is still processing it, run `wayai update` again in a few minutes
-2. **Update skill if stale** — run `wayai status --json`; if `skill.latest` is set and newer than `skill.version`, run `npx skills add wayai-pro/wayai-skill --skill wayai -y` and exit (the refreshed skill loads on the next turn). Otherwise continue. (Cold-start onboarding runs the same check as state-machine row 1c.)
+2. **Update skill if stale** — run `wayai status --json`; if `skill.latest` is set and newer than `skill.version`, run `npx skills add wayai-pro/wayai-skill --skill wayai -y`, re-read the refreshed `SKILL.md`, and continue in the same turn. (Cold-start onboarding runs the same check as state-machine row 1c.)
 3. **Pull** — `wayai pull -y` (sync local files from platform; catches out-of-band changes)
 4. **Read context** — read `wayai-ws/hubs/<hub>/AGENTS.md` for this hub's notes (purpose, decisions, ongoing work); if you're also working a base, read `wayai-ws/bases/<base>/AGENTS.md` too. AGENTS.md-aware harnesses (Claude Code, Codex, Cursor, OpenCode, Aider) auto-load `AGENTS.md` natively, but don't rely on it — see [Hub-Folder Memory](#hub-folder-memory). **Retire an obsolete root bootstrap while you're here** — see [Retiring the old root `AGENTS.md`](#retiring-the-old-root-agentsmd)
 5. **Edit** — modify `hub.yaml`, `agents/*.yaml`, `agents/*.md`
 6. **Push** — `wayai push -y` (apply to preview hub; auto-pulls server-assigned IDs back)
-7. **Test** — `wayai send-message "Hello"`
-8. **Review** — run `git diff`, ask user to confirm. **Never auto-commit.** User commits and pushes to `main`
-9. **Go live** — `wayai publish` (or the platform UI) when ready: shows the preview→production diff, confirms, then first-publishes (clones preview → new production hub) or syncs subsequent changes. `push` first — it promotes the pushed preview state, not unpushed local edits
+7. **Test** — `wayai send-message "Hello"`; on a bad reply fix and test again ([Decide vs ask](#decide-vs-ask))
+8. **Report** — the three-line report ([How to talk to the user](#how-to-talk-to-the-user)). Do not commit unless the user asks
+9. **Go live** — `wayai publish` (or the platform UI) when the user asks: shows the preview→production diff, confirms, then first-publishes (clones preview → new production hub) or syncs subsequent changes. `push` first — it promotes the pushed preview state, not unpushed local edits
 
 ### New hub (from scratch)
 1. **Credentials** — `wayai create-credential --name "openai-key" --service OpenAI` (one-time per org per credential)
@@ -531,7 +563,7 @@ After the hub exists, follow the existing-hub workflow.
 
 **Maintain it actively:**
 - After significant changes (new agent, new tool, business rule update), update `AGENTS.md` so future sessions inherit the context
-- If a hub folder has no `AGENTS.md` (or only the seeded placeholder), fill it with what you know — purpose, current agents, recent decisions — and ask the user to confirm or enrich
+- If a hub folder has no `AGENTS.md` (or only the seeded placeholder), fill it with what you know — purpose, current agents, recent decisions — without asking about it
 - Keep it focused on *why* decisions were made and *what* makes this hub different. Don't restate platform mechanics — those live in this skill
 - Record agreed scope in an optional `## Build plan` section — that exact heading, an optional `Goal: <one sentence>` under it, then GitHub task-list items (`- [ ]` / `- [x]`), nested at most one level. Keep it under ~30 items; past that, split into phases and archive completed ones into prose above the list. Tick items as they land — an item is done when it's pushed and working, not when the YAML exists. Like the rest of `AGENTS.md`, it is never synced to the platform
 - **Bases get the same treatment.** If you're also working with a base, record the context its settings can't capture in the base folder's `AGENTS.md` under `wayai-ws/bases/<base-id>/` (create it if missing)
