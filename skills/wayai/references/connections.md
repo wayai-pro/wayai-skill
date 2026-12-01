@@ -226,6 +226,7 @@ connections:
 - **Base Toolset connections ignore it:** their token is never copied, whatever the flag says ([Base Toolset](#base-toolset)).
 - **A hosted agent connection's webhook signing secret is never copied either**, whatever the flag says: it belongs to the endpoint registered for its own hub, so production sets its own ([Claude Agent (Managed)](#claude-agent-managed)). Its API key follows the flag as usual.
 - **Non-secret config field:** it lives in `hub.yaml`, is set by `wayai push`, and round-trips on `wayai pull` (emitted only when `false`). It is **not** a secret — the credential itself never goes in YAML.
+- **Publish and sync name what they leave without a credential.** A production connection that needs a credential, isn't given one by the copy, and has none of its own is listed before you confirm (`wayai publish`'s diff, the console's confirmation), as far as the diff can tell, and again after the publish or each sync, until its own is set: `wayai publish` prints the command that sets each, and the API answers them as `credential_warnings` (`connection_name`, `service_name`, and a Base Toolset connection's `toolset`). The same connections raise the production hub's missing-credential alert.
 
 ### Setting a connection's credential directly (`wayai set-connection-credential`)
 

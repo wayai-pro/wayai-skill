@@ -183,8 +183,7 @@ Re-running `create-preview` re-applies config onto an existing preview and leave
 Pass `--create-only` to fail instead — which is what you want for a throwaway per-run base, where
 landing on someone else's would corrupt both runs.
 
-**Promotion is human-only.** Surface the command and let the user run it; recommend `--dry-run`
-first. Promote selectively with `--record-types`/`--triggers`/`--inbound-webhooks`/`--file-types`:
+Promote, and roll back, on the user's yes to a dry run ([README.md](README.md#agent-guidelines-for-base-work)). Promote selectively with `--record-types`/`--triggers`/`--inbound-webhooks`/`--file-types`:
 each narrows its own kind, and a kind you do not name is promoted in full. `promotions` lists prior
 promotions and `rollback` reverts one by id. Promotion is blocked if it would break a published
 toolset, remove a file type production still holds files of, change the `cascade` flag of a

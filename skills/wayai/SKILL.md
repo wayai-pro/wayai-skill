@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 6.318.0
+version: 6.319.0
 description: |
   Configure WayAI hubs, agents, tools, channels, skills, states, evals, automations, and analytics,
   plus the Data surface (bases, record types, records, relationships, files, toolsets), and live AI
@@ -330,7 +330,8 @@ File handling (text vs binary, 10 MB cap), skill authoring, execution modes: [`r
 A **base** is an org-level data container — the system of record behind your hubs. Hubs hold conversations; bases hold the structured data those conversations act on. Same CLI, same login, same workspace; a separate entity with its own subtree and its own promote verb.
 
 - **Primitives:** record type → record, relationship type → relationship, file type → file, plus Actions and toolsets (curated MCP tools an agent calls), triggers and inbound webhooks (change in/out), external sources (back a record type with an external API), and seed fixtures (hermetic eval data)
-- **The one rule:** config writes (record types, relationship types, file types, triggers, inbound webhooks, Actions, toolsets, seeds) only land on a **preview** base; data writes work anywhere. Promotion is human-run — surface `wayai bases promote <prod> --from <preview> --dry-run` and wait
+- **The one rule:** config writes (record types, relationship types, file types, triggers, inbound webhooks, Actions, toolsets, seeds) only land on a **preview** base; data writes work anywhere. Promote as you publish a hub: run `wayai bases promote <prod> --from <preview> --dry-run`, show the user the diff, ask, and promote (the same command without `--dry-run`) only on their yes; a rollback the same way, naming the promotion it reverts
+- **Bulk data:** more than a handful of records goes through `wayai bases import run` (an NDJSON file, resumable; triggers do not fire), or `wayai bases batch` (up to 1,000 operations, all-or-nothing) when it must be atomic or its triggers must fire — never a loop of single `wayai records upsert`
 - **Ids are immutable.** A base, record type, relationship type, Action or toolset `id` *is* its identity — there is no rename, only create-new + migrate. Choose stable lowercase slugs up front
 - **Workspace:** `wayai-ws/bases/<base>/` (`base.yaml` + one file per entity), reached by `wayai pull bases/<base>` / `wayai push bases/<base>`. A `pull`/`push` that names targets in both `hubs/` and `bases/` is **refused, never merged**
 - **Commands:** `wayai bases` plus the top-level `records`, `record-types`, `relationships`, `relationship-types`, `query-relationships`, `files`, `file-types`, `attachments`, `toolsets`, `actions`, `triggers`, `inbound-webhooks`, `seed` (each takes `--base`), and `wayai bases tokens|secrets|sql|import|batch|providers`
@@ -672,7 +673,9 @@ wayai bases rollback <production-id> --promotion <id>
 wayai bases promotions <production-id>
 wayai bases use <base>  # Deprecated alias of `wayai use bases/<id>` (see Worktree scope)
 wayai bases unbind      # Deprecated alias — clears only the base axis of the worktree scope
-wayai bases tokens|secrets|sql|import|batch|providers ...   # namespaced — each names a concept WayAI already owns
+wayai bases import run <record_type> --file <rows.ndjson> --base <id>   # Bulk load: one {external_id, data} per line, 1,000 rows a chunk, idempotent by external_id, resumable, undone with `bases import rollback`; triggers do not fire; needs write:imports
+wayai bases batch --operations <json|@file> --base <id>   # Up to 1,000 record/relationship operations in one all-or-nothing transaction; triggers fire as for single writes
+wayai bases tokens|secrets|sql|providers ...   # namespaced — each names a concept WayAI already owns
 
 # Everything INSIDE a base is its own top-level namespace, each taking --base <id>:
 wayai records | record-types | relationships | relationship-types | query-relationships

@@ -41,6 +41,11 @@ wayai records history <id> --base <base> [--record-type <type>] [--limit <n>] [-
 `--external-id` is what makes a write idempotent: re-upserting the same external id updates the
 existing record in place instead of creating a twin. Set it on every record with a natural key.
 
+`records upsert` writes **one** record per command. For more than a handful, use
+[`wayai bases import run`](#bulk-import) (an NDJSON file, chunked and resumable) or
+[`wayai bases batch`](#batch-atomic) (up to 1,000 operations, all-or-nothing) — never a loop of
+single upserts, which pays a new command per record.
+
 **Who wrote it.** Every record carries `created_by` and `updated_by`, and every relationship
 `created_by`. The server writes them from who is calling, and ignores any value a write sends for them,
 on every way of writing: a single write, a toolset's tool, a batch, a composite Action, an import, a

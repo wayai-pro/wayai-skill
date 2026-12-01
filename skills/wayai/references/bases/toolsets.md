@@ -363,7 +363,7 @@ If the slug cannot be resolved for your token's base — unknown toolset, or one
 - a record type declaring `x-customer-scope`, which [customer scope](#customer-scope)'s removal refuses.
 - breaking a [reviewed record type](#reviewed-record-types): a malformed `x-review`, a toolset its `writers` do not name holding a write on the type or a SQL Action that declares it, `sql_query` on a toolset that is not a writer of every reviewed type, a writer's `writable_fields` naming the status or a stamp, or an `internal_write` trigger targeting the type.
 
-So promote the Actions and the toolset **together with** the schema change. `--dry-run` lists any such conflicts first. Promotion is human-run.
+So promote the Actions and the toolset **together with** the schema change. `--dry-run` lists any such conflicts first.
 
 ---
 

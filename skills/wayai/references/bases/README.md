@@ -15,7 +15,7 @@ for the other.
 ```
 Organization                       ← account boundary; base tokens
 └── Base (production | preview)    ← one per app, domain, or tenant
-    ├── CONFIG — edit in a PREVIEW, ship with PROMOTE (human-run):
+    ├── CONFIG — edit in a PREVIEW, ship with PROMOTE (on the user's yes):
     │     record types (+ their external sources) · relationship types
     │     · triggers · inbound webhooks · Actions · toolsets · seed fixture definitions
     │     · file types
@@ -25,7 +25,8 @@ Organization                       ← account boundary; base tokens
 ```
 
 **The one rule that routes every command:** config writes are rejected on a production base — make
-them in a **preview** (`wayai bases create-preview`), then have the user run `wayai bases promote`.
+them in a **preview** (`wayai bases create-preview`), then promote it with `wayai bases promote` once the
+user approves its dry run.
 Ordinary data writes work anywhere; seed-fixture and seed-lease operations are preview-only. If a
 write unexpectedly fails with a preview/403 error, check whether it is config or eval-state work
 aimed at production.
@@ -72,8 +73,11 @@ large or binary content belongs in Files.
 - Schema work (record types, relationship types, file types, inbound webhooks, triggers, Actions,
   toolsets, seed fixtures) only happens in **preview** bases. Create or select one before changing
   schema.
-- **Promotion is human-only.** When the schema is ready, surface the exact `wayai bases promote`
-  command and wait for the user to run it. Recommend `--dry-run` first.
+- **Promote on the user's yes.** When the schema is ready, run `wayai bases promote <prod> --from
+  <preview> --dry-run`, show the user what it would change (and any conflict it lists), and ask; on
+  their yes, run the same command without `--dry-run`. Never promote unasked. A rollback goes the same
+  way: name the promotion (`wayai bases promotions <prod>`) and what it reverts, and run `wayai bases
+  rollback` only on their yes.
 - Base tokens are shown only **once on creation**. Tell the user to copy and store one before doing
   anything else.
 - Once the config spans more than a couple of entities, prefer config-as-code
@@ -170,7 +174,7 @@ Set `WAYAI_BASE=<id>` in the shell to stop passing `--base` on every command. **
 is not an alternative** — the worktree scope is a routing tripwire for `pull`/`push` only, and every
 other command still resolves its target from `--base` or `WAYAI_BASE` and errors out without one.
 
-When the schema is right, surface the promotion for the user to run:
+When the schema is right, dry-run the promotion ([Agent guidelines](#agent-guidelines-for-base-work)):
 
 ```bash
 wayai bases promote <base-id> --from <base-id>--dev --dry-run
