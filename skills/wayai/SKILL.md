@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.615
+version: 7.0.616
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
