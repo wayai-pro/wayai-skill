@@ -1,10 +1,12 @@
 # `hub.yaml` and agent YAML shapes
 
-The annotated shapes of a hub folder's `hub.yaml` and `agents/<slug>.yaml`. Plain paths in their comments (`references/…`) are from the skill's folder; section names without a file ("see Hub Settings", "see Skills") are sections of SKILL.md.
+The annotated shapes of a hub folder's `hub.yaml` and `agents/<slug>.yaml`. Plain paths in their comments (`references/…`) are from the skill's folder; section names without a file ("see Skills") are sections of SKILL.md.
 
 ## Table of Contents
 - [`hub.yaml` Shape](#hubyaml-shape)
 - [`agents/<slug>.yaml` Shape](#agentsslugyaml-shape)
+- [Hub settings](#hub-settings)
+- [Teams](#teams)
 
 ## `hub.yaml` Shape
 
@@ -22,12 +24,12 @@ hub:
   timezone: America/New_York
   non_app_permission: everyone
   # tags: [retail, vip]          # org tag slug names (create in UI first); gate which org credentials this hub can resolve. Omit to leave unchanged; [] clears; only an org admin may change them. See references/connections.md#organization-tags
-  # auto_close_inactive_days: 7  # force-close a conversation after N days of inactivity (see Hub Settings)
-  # conversation_retention_days: 7  # keep an ended conversation's DO alive N days for post-hoc `annotate` (see Hub Settings)
-  # display_names: { en: Customer Support, pt: Atendimento ao Cliente, es: Atención al Cliente }   # end-user name per app language (see Hub Settings)
+  # auto_close_inactive_days: 7  # force-close a conversation after N days of inactivity (see Hub settings below)
+  # conversation_retention_days: 7  # keep an ended conversation's DO alive N days for post-hoc `annotate` (see Hub settings below)
+  # display_names: { en: Customer Support, pt: Atendimento ao Cliente, es: Atención al Cliente }   # end-user name per app language (see Hub settings below)
   # welcome_messages: { en: "Hi! How can I help?", pt: "Olá! Como posso ajudar?", es: "¡Hola! ¿Cómo puedo ayudar?" }
   # starter_questions: { en: ["Where is my order?"], pt: ["Onde está meu pedido?"], es: ["¿Dónde está mi pedido?"] }   # up to 4 per language
-  # end_user_daily_message_limit: 50   # messages one end user may send in the app per 24 hours; null removes it (see Hub Settings)
+  # end_user_daily_message_limit: 50   # messages one end user may send in the app per 24 hours; null removes it (see Hub settings below)
   kanban_statuses:               # full field specs + constraints: references/kanban.md
     - slug: new
       name: New
@@ -160,3 +162,33 @@ skills:
 For full agent options (settings per connector, `additional_context_template`, `response_format`, file handling, native tool params, custom tool fields, `composed_tools`, placeholders), see [`references/agents/`](agents/).
 
 **Evaluation variables** — `conversation_evaluator` / `message_evaluator` agents carry an `evaluation_variables` list (the structured fields they emit per conversation/message, which become `data.variables.*` in Analytics), round-tripped via pull/push. See [`references/agents/roles-and-settings.md`](agents/roles-and-settings.md#evaluation-variables). A `monitor` declares the fields its `flag_conditions` and `rules` read in the same list; those feed its conditions only, never Analytics ([Monitor Configuration](agents/roles-and-settings.md#monitor-configuration-monitor-only)).
+
+## Hub settings
+
+Each is a key under `hub:` in `hub.yaml`.
+
+| Setting | Values | Default | Description |
+|---------|--------|---------|-------------|
+| `non_app_permission` | `everyone`, `require_permission`, `not_allowed` | `everyone` | Who can reach hub via external channels |
+| `timezone` | IANA timezone | — | For scheduling and display |
+| `language` | `en`, `pt`, `es` | `en` | Language for hub-sent text (e.g. the pending-access notice on `require_permission` channels) |
+| `access_approval_role` | `admin`, `team` | `admin` | Who may approve/block a pending contact: hub admins only, or also support team members |
+| `access_request_message` | string | — | Optional override for the "your access is pending approval" auto-reply (else a localized default by `language`) |
+| `display_names` | map of `en` / `pt` / `es` → string (≤120 chars) | — | The hub's name as its end users see it, per app language. Team and admin views keep `name` |
+| `welcome_messages` | map of `en` / `pt` / `es` → string (≤1000 chars) | — | The greeting an end user sees before their first message, per app language |
+| `starter_questions` | map of `en` / `pt` / `es` → list of up to 4 strings (≤120 chars each) | — | Suggested first messages an end user can tap to send, per app language |
+| `auto_close_inactive_days` | `1`–`180` | `7` | Days of inactivity (no user/team message) before a conversation is force-closed. Every hub has one |
+| `conversation_retention_days` | `1`–`30` | `7` | Days an ended conversation is kept for post-hoc `annotate` — and an eval call's page ([evals.md → Call evals](evals.md#call-evals-voice-calls)) — before cleanup (archival still happens at close) |
+| `ended_index_retention_days` | `1`–`730` | `365` | Days an ended conversation stays listed in the hub index. Bounds the Ended tab and how far back `{{previous_conversations(N)}}` reaches |
+| `eval_retention_days` | `0`–`3650`, or `null` | platform default (90) | Days a finished eval session (its runs, results and eval conversations) is kept before retirement. `0` keeps sessions forever. **Omitting the field leaves the current value unchanged** — write `eval_retention_days: null` to clear an override and go back to the platform default. Retirement deletes transcripts permanently — eval scores in Analytics survive |
+| `end_user_daily_message_limit` | `1`–`10000`, or `null` | no limit | Messages one end user may send the hub in the WayAI app in a 24-hour window, which starts with their first counted message. Past it, their sends are refused until the window ends, and the app tells them why. Only end users are counted — never your team's messages, nor your organization's members or the hub's admins. Other channels are not limited. **Omitting the field leaves the current value unchanged**; `null` removes the limit |
+
+**End-user presentation** (`display_names`, `welcome_messages`, `starter_questions`): each viewer gets the entry for their app language, else the hub's `language`, else any language the map holds — so set every language your end users use, or a missing one shows another language's entry; the name falls back to `name` only when `display_names` is empty. Locales other than `en`, `pt` and `es` are refused. Omitting a map leaves it unchanged; `null` or `{}` clears it. They change only what end users see in the app: the agent's instructions, `name` and the `ai_*` notices are not translated by them. The web and mobile apps show the name on the end user's Chat list (search finds either name) and thread header, and the welcome and starter questions on a thread with no message yet; tapping a question sends it as the first message. Support, Kanban and every team or admin view keep `name`. Hub admins can also edit all three per language in the web app's hub settings (Overview → End-user presentation).
+
+**Contact access control** — with `non_app_permission: require_permission`, unknown channel contacts are held `pending` (localized auto-reply, overridable via `access_request_message`) until approved/blocked by the role in `access_approval_role`.
+
+## Teams
+
+People entities (hub users, team members, hub admins) are managed in the app, on the hub's Users tab, never in YAML. A team's own settings, not its members, also appear in `hub.yaml` under `teams:`, which `wayai pull` writes. A file with no `teams:` key (or a key with no value) leaves the hub's teams and their members as they are. `teams: []` deletes every team and everyone's membership, and the hub gets a new, empty Support team, again on each push of it. `wayai diff` and `wayai push` list a team the list adds, changes or deletes, by name, and a change to the list alone is pushed. A push never deletes a team a list of entries leaves out: it keeps it and its members and warns, naming it — remove a single team in the Users tab. A team renamed in the file keeps its row only when its entry carries the team's `id`, as `wayai pull` writes it; renamed with no `id`, the push creates a team of the new name and keeps the old one.
+
+Team members are grouped into **Teams** (e.g. "Tier 2 Support") that `transfer_to_team` targets by name, and an AI handoff reaches only that team — a push is refused when `target` names a team neither the hub nor the file's `teams:` holds.

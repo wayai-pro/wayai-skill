@@ -1,6 +1,6 @@
 # Kanban Statuses
 
-Deep reference for kanban workflow configuration in `hub.yaml`. The conceptual model (what kanban is, slug identity, flag overview, kanban vs state) lives in `SKILL.md` → Kanban & States — this file holds the full field specs, constraint matrix, and mechanics.
+Deep reference for kanban workflow configuration in `hub.yaml`. `SKILL.md` → Kanban & States says what kanban is and what to decide; this file holds the slug identity, flags, full field specs, constraint matrix, and mechanics.
 
 ## Table of Contents
 - [Identity Model](#identity-model)

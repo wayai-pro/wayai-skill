@@ -1,10 +1,11 @@
 # CLI commands
 
-Every `wayai` command, one line each, and the worktree scope that `pull`, `push`, `publish` and `relabel` check. Plain paths in it (`references/…`) are from the skill's folder.
+Every `wayai` command, one line each, the worktree scope that `pull`, `push`, `publish` and `relabel` check, and a hub's preview and production. Plain paths in it (`references/…`) are from the skill's folder.
 
 ## Table of Contents
 - [Common CLI Commands](#common-cli-commands)
 - [Worktree scope](#worktree-scope)
+- [Preview and production](#preview-and-production)
 
 ## Common CLI Commands
 
@@ -152,3 +153,27 @@ wayai unbind                  # clear the whole scope, every axis
 ```
 
 A selector names the axis the same way `pull`/`push` do: a bare UUID is a hub, `bases/<id>` and `--base <id>` are a base, `hubs/<name>` and `--hub <x>` a hub, `communities/<folder|id>` and `--community <x>` a community, `cases/<space folder|space_id>` a case space, and a bare folder name is looked up in the hubs and bases subtrees (present in both → refused, never guessed; never a community or a case space). `wayai status` shows the current scope; `status --json` carries it as `worktree_scope`.
+
+## Preview and production
+
+A hub's two environments and the commands that move between them.
+
+| Environment | Description |
+|-------------|-------------|
+| `preview` | Default. Editable workspace for configuring and testing |
+| `production` | Read-only. Serves live traffic. Changes flow from preview via publish/sync |
+
+**Lifecycle:**
+1. New hubs start as `preview` — edit freely. `wayai create --label <l>` (or `wayai push --label <l>` on auto-create) names the first preview at creation. An API token creates a hub only when its grants cover every hub of the organization in preview with `hub:write`, otherwise `403`. `wayai create` / `wayai push` send no tags when they create the hub, so a token limited by tag cannot create one through the CLI — use an org-wide token or the UI
+2. **Publish** (CLI `wayai publish`, or UI) — first promotion creates a `production` hub cloned from preview
+3. **Sync** (CLI `wayai publish` / alias `wayai sync`, or UI) — pushes subsequent preview changes to the linked production. The one command auto-detects first-publish vs sync; it confirms by default (shows the preview→production diff) and `-y` skips the prompt. Promotes the pushed **preview** state, so `wayai push` first
+4. **Replicate Preview** (CLI `wayai replicate [hub] --label <l>` or UI) — creates a new sibling preview (from a preview or production) for experimentation
+5. **Relabel** (CLI `wayai relabel <label>` / `--clear`, or UI) — set/clear a preview's `preview_label` (the sibling disambiguator). NOT editable via `hub.yaml` + push — it's server-owned
+
+Production is read-only — all config mutations flow through preview. Multiple previews can link to the same production (many-to-1).
+
+Publishing and syncing write the production hub, so an API token (`wayai login --token`) publishes only when its grants cover that hub with `hub:write`. Once the preview is published, the preview→production diff `wayai publish` shows first reads that hub, so the token also needs `hub:read` on it. A token limited to the preview, by hub or to the `preview` environment, is refused with `403`. A first publish creates the production hub, so the token needs access to every hub of the organization in production (and, if it is limited by tag, to the preview's tags). A sync leaves the preview's tags on the production hub, so a token limited by tag needs `hub:write` there at both the tags the production hub has now and the preview's. Signed-in people publish as before.
+
+WhatsApp/Instagram/Telegram channels can be exercised on a preview before publishing — register a tester via a `#test CODE` claim code ([connections.md → Testing a channel on a preview before publishing](connections.md#testing-a-channel-on-a-preview-before-publishing)).
+
+Only preview hubs are editable. `wayai pull` also writes the linked production hub as a **read-only mirror** folder (bare slug — no `--<label>` suffix — with a marker comment in `hub.yaml`) so the live production config is browsable alongside the preview; `wayai push` refuses it and it's excluded from auto-select. Use `wayai diff --production` for a clean preview-vs-production diff.

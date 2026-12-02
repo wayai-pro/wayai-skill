@@ -20,6 +20,7 @@ What a hub's support team (**Hub Team Users**) and its **Hub Admins** do in Supp
 
 ## Who Has Support
 
+- **Who is who:** a **Hub User** is the end user the AI talks to (customer, lead or employee), in `/chat` ([using-the-app.md](using-the-app.md)); a **Hub Team User** handles conversations in Support; a **Hub Admin** has full access to the hub's config; an **Org Owner or Admin** works at the organization level (credentials, hubs, reading billing; only the owner changes billing, deletes a production base, or mints a base token that can write bases). Access is per level, not inherited: an org admin is not automatically a hub admin. People are managed in the app, never in YAML.
 - **Who sees it:** the **Support** nav shows for a person on one of a hub's teams, or a hub admin. An organization admin who is neither does not get it.
 - **Who can act on a conversation:** claiming and replying need a seat on one of the hub's teams. A hub admin on none of them sees every conversation of the hub and can **Approve**, **Block** and **Unblock** contacts, but is refused a claim ("Caller is not a team member on this hub") and a reply until they join a team on the Users tab below.
 - **Who sets it up:** hub admins, on the hub's Users tab, `https://app.wayai.pro/settings/organizations/<orgId>/hubs/<hubId>/users?subtab=teams`. It holds:
@@ -142,7 +143,7 @@ How a builder adds consultants: [roles-and-settings.md → Role Reference](agent
 
 ## Approving Contacts
 
-A hub that asks permission for new contacts (its `non_app_permission` and `access_approval_role` settings, [SKILL.md → Hub Settings](../SKILL.md#hub-settings)) holds them as **Pending approval** until someone decides. While a contact is pending, the AI stays silent.
+A hub that asks permission for new contacts (its `non_app_permission` and `access_approval_role` settings, [hub-and-agent-yaml.md → Hub settings](hub-and-agent-yaml.md#hub-settings)) holds them as **Pending approval** until someone decides. While a contact is pending, the AI stays silent.
 
 - **The controls** sit in the conversation's header: **Approve**, **Block** (asks to confirm) and **Unblock**.
 - **Replying to a pending contact** approves them, for a member of one of the hub's teams who may decide.

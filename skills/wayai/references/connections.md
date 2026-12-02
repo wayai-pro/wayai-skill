@@ -453,6 +453,8 @@ For a ready-made agent that works on a repository (it reads the repository's `AG
 
 Messaging channels for customer communication.
 
+Channels are never authored in YAML. The `app` (in-app chat) and `system` (internal) channels are created automatically with the hub; a WhatsApp, Instagram, Email (Resend) or Telegram channel is provisioned automatically when its Channel connection is created. Channel uniqueness (phone / page / inbound address) is enforced across **production** hubs only: a preview can share endpoints with its production, and is tested through [tester registration](#testing-a-channel-on-a-preview-before-publishing).
+
 ### Available Connectors
 
 | Connector | connector_id | Auth | Description |
@@ -783,6 +785,8 @@ Connect to external MCP servers with a Bearer Token or OAuth 2.0 authentication.
 ## STT
 
 Speech-to-text services for transcribing voice messages.
+
+The app's composer offers the voice-message button, to end users and team alike, only on a hub with an enabled STT connection.
 
 ### Available Connectors
 

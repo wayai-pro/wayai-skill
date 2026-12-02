@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.623
+version: 7.0.624
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -125,40 +125,26 @@ End with a three-line report and no question: **what it does now**; **how to try
 ## Entity Hierarchy
 
 ```
-Organization                ← CLI (`wayai org create`) or UI
-├── Org Credentials         ← CLI (`wayai create-credential`/`update-credential`) or UI — API keys stored once, reused across hubs
-├── Org Tags                ← UI — gate which credentials each hub can resolve and which contacts it sees
-├── Org Skills              ← CLI (`wayai org pull/push`) — shared skills, fan out to linked hubs
-├── Access dimensions       ← CLI (`wayai dimensions`) or UI — dimensions and values a base's `x-access` names; who may reach which (references/bases/access.md)
-├── Bases                   ← CLI (`wayai bases`) — the Data surface. Org-level, NOT inside a hub (see Bases)
-├── Contact book            ← UI (Contacts) or API — contacts + org lists that automations target. Org-level, NOT in `hub.yaml`
-└── Hub                     ← CLI (`wayai create`, or auto-creates on push) or UI; publish/sync via CLI (`wayai publish`) or UI
-    ├── Connections         ← auto-created from org credentials on push (non-OAuth); OAuth via UI; REST API / External Resources / MCP Server keys entered on the connection
-    ├── Channels            ← auto-provisioned, never authored (see Channels)
-    ├── Agents              ← CLI — `agents/<slug>.yaml` + `<slug>.md`
-    │   ├── Tools           ← CLI — native, custom HTTP, MCP, delegation
-    │   └── Skill links     ← CLI — `skills:` block in agent YAML
-    ├── Kanban statuses     ← CLI — `hub.yaml` (workflow stages for conversations)
-    ├── States              ← CLI — `hub.yaml` (JSON-schema data agents read/write)
-    ├── Skills              ← CLI — `hub.yaml` `skills:` + `skills/` folder
-    ├── Evals + Journeys    ← CLI — `evals/`, `journeys/`
-    ├── Hub lists           ← CLI — `hub.yaml` `contact_lists:`; filters over the contact book (labels, scope tags)
-    ├── Automations         ← CLI — `hub.yaml`; paused in the app; each targets a hub list or an org list by name
-    └── Teams + Users       ← UI (Hub → Users) — teams, admins, team users, hub users; a team's own settings also CLI — `hub.yaml` `teams:`
+Organization        keys, tags, shared skills, access dimensions, bases, contact book
+└── Hub             a preview you edit, published to its production hub
+    ├── Connections, channels
+    ├── Agents, with their tools and skill links
+    ├── Kanban statuses, states, skills
+    ├── Evals, journeys, pages
+    ├── Hub lists, automations
+    └── Teams, admins, users
 ```
 
-Setup order: Organization (CLI `wayai org create` or UI) → Org Credentials (CLI or UI) → Hub (CLI `wayai create`, or push auto-creates, or UI) → configure agents, tools, connections via CLI.
-
-The `wayai` connection (native tools) is auto-created when a hub is created — no setup needed.
+What the organization holds is never in a hub's files: a hub reaches it by name, a connection or a list. Who changes what: [Quick Decision](#quick-decision-what-can-i-do). Setup order: the organization, its AI provider key, the hub, then its agents, tools and connections.
 
 ## Hub Types
 
-| Type | Conversations | Channels | Use Case |
-|------|--------------|----------|----------|
-| `chat` | ONE per end user | WhatsApp, Instagram, Email, Telegram, App | Person-centered: support, sales, helpdesk |
-| `task` | MULTIPLE per user | App only | Task-centered: invoices, inventory, approvals |
+| Type | Conversations | Channels | For |
+|------|---------------|----------|-----|
+| `chat` | one per person | WhatsApp, Instagram, email, Telegram, app | person-centered: support, sales |
+| `task` | many per person | app only | task-centered: invoices, approvals |
 
-Decision: external channels (WhatsApp/Instagram/Email/Telegram) needed → `chat`. Object/task processing → `task`.
+An external channel needs `chat`; work on objects or tasks, `task`.
 
 ## AI Modes & the Conversation Model
 
@@ -186,32 +172,15 @@ Read [`references/agents/roles-and-settings.md`](references/agents/roles-and-set
 
 ## Connections & Credentials
 
-A **connection** is a configured instance of a connector (a catalog entry: LLM provider, channel API, tool API, speech service) with its credential, scoped to one hub. An **org credential** stores the secret once at the organization level; connections reference it by name — raw secrets never enter YAML.
+A **connection** links one hub to a service: an AI provider, a channel, a tool's API, a speech or voice service. An **organization credential** holds a service's key once for every hub; a key never goes in a file. A push creates each connection that needs no sign-in ([Key Rules](#key-rules)). Unless the person named a provider, use one whose key the organization holds: when a push warns its connection was created without its key, try another before asking for a key.
 
-| Category | Examples |
-|----------|----------|
-| **Agent** | OpenAI, Anthropic, Google AI Studio, OpenRouter, xAI (required for AI); TypeSafe (decisions models for monitors and gates only) |
-| **Channel** | WhatsApp, Instagram (OAuth — UI only); Resend (email), Telegram (API Key — auto-created) |
-| **Tool — Native** | Wayai (auto-created), External Resources (API Key, entered on the connection), Base Toolset (Bearer Token — a token bound to one toolset of a base) |
-| **Tool — Custom** | User-defined HTTP endpoints, the REST API connector (API Key, Bearer Token, Basic Auth, entered on the connection) |
-| **Tool — MCP** | External MCP servers (Streamable HTTP) — Bearer Token entered on the connection (UI, or `wayai set-connection-credential`); OAuth via UI |
-| **Speech** | STT transcribes inbound voice notes (Groq, OpenAI, ElevenLabs) — the app's composer offers the voice-message button, to end users and team alike, only on a hub with an enabled STT connection; TTS synthesizes spoken replies (OpenAI, Groq, ElevenLabs, Google), each at the same loudness |
-| **Realtime** | OpenAI GPT-Live — the voice of live AI voice calls, used only by a `pilot_voice` agent |
+**OAuth connection handoff**, at setup or later: WhatsApp, Instagram and MCP OAuth need a one-time step in the app. Hand the person the hub's connections link ([deeplink 7](references/first-time-setup.md#deeplinks-canonical-urls--never-breadcrumbs)), then `wayai pull -y` when they are done. Instagram cannot be connected yet: say so.
 
-**Auto-creation rule:** Non-OAuth connections (Agent, STT, TTS, Realtime, API Key channels) are auto-created when `hub.yaml` is pushed, linked to the one organization credential created for their service, or without their key, with a warning, when there is none or several (a Base Toolset connection, and one whose URL is on WayAI's data service, take none: see `references/connections.md`). A REST API, External Resources or MCP Server connection is created without its key, which is entered on the connection, never as an org credential ([`references/connections.md`](references/connections.md#keys-entered-on-the-connection-rest-api-external-resources-mcp-server)). Matching respects **org tags** (an untagged credential is global — every hub can use it; a tagged credential is visible only to hubs sharing ≥1 of its tags) and credential `environment`. OAuth connections must be set up in the UI first.
-
-**OAuth connection handoff (any time — not just onboarding):** OAuth connections (WhatsApp, Instagram, **MCP OAuth**) can't be created from the CLI — they need a one-time UI flow. **Whenever** one is needed — first-time setup *or* later (a new channel, an OAuth MCP server) — hand the user the full-path connections-tab deeplink `https://app.wayai.pro/settings/organizations/<orgId>/hubs/<hubId>/connections?connector=<slug>` (`<orgId>`/`<hubId>` from `wayai status --json`; `<slug>` ∈ `whatsapp`, `instagram`, `mcp-server`), then `wayai pull -y` once they're done. The deeplink opens the **Connections** tab (and highlights the connector if a connection already exists — e.g. re-auth); to create one the user clicks **Add Connection**, picks the **\<Connector\>** card, chooses **OAuth**, and finishes the provider flow. Use this tab form — **not** `/connections/new?connector=…`, which takes a `connector_id` UUID and defaults to the first auth type (MCP → Bearer Token), so it can't reach MCP OAuth (see [navigation.md](references/navigation.md)). **Instagram cannot be connected yet:** its connect is refused until the credentials vault renews Instagram tokens ([connections.md → Instagram](references/connections.md#instagram)), so tell the user so rather than handing it off.
-
-For per-provider setup, credential binding (`credential:`, `no_auth:`), tags, and production-credential decoupling, see [`references/connections.md`](references/connections.md).
+Read [`references/connections.md`](references/connections.md) before adding a connection or a key.
 
 ## Channels
 
-Communication endpoints on a hub — where messages arrive and replies get delivered. **Channels are never authored in YAML:**
-
-- `app` (in-app chat) and `system` (internal) channels are created automatically with the hub
-- WhatsApp / Instagram / Email (Resend) / Telegram channels are provisioned automatically when their **Channel connection** is created
-
-Channel uniqueness (phone / page / inbound address) is enforced across **production** hubs only — a preview can share endpoints with its production, and external channels are testable on previews via `#test CODE` tester registration (see Hub Environments).
+A channel is where a hub's messages arrive and its replies go. Channels are never written in files: the app channel comes with the hub; WhatsApp, Instagram, email and Telegram come with their connection. To try one on a preview, register a tester with `#test CODE`: [connections.md](references/connections.md#testing-a-channel-on-a-preview-before-publishing).
 
 ## Voice Calls
 
@@ -241,21 +210,15 @@ Read [`references/agents/native-tools.md`](references/agents/native-tools.md) be
 
 ## Kanban & States
 
-**Kanban statuses** are workflow stages for conversations (visible in support/task views), defined per hub in `hub.yaml`:
+**Kanban statuses** are a hub's workflow stages for its conversations, shown on the board. **States** are structured data agents read and write, per conversation or per user.
 
-- Identity: immutable lowercase `slug` (stored in conversations, analytics, tool params; **never renameable**) + freely editable display `name`. Tools accept only slugs (display names ride along as labels) — instructions must reference statuses by slug
-- Behavioral flags: `isInitialStatus` (exactly one per hub), `triggersAgentResponse` (transition fires an agent turn), `allowsAgentUpdate`, `isTerminalStatus` (**entering it closes the conversation**; **at most one per hub**), `isSchedulingStatus` (+ `eventName`). Several combinations are mutually exclusive — validated server-side on every write
-- `allowed_next_statuses` — optional transition allowlist, enforced at runtime on every surface, with two exemptions: a **non-agent caller** reaching the terminal status (the REST surface — board and programmatic alike; agents stay gated), and a **re-close** of a still-open conversation already sitting in the terminal status — any non-agent REST caller, programmatic ones included, but an agent only when reusing a stored outcome, when the status declares no outcomes, or when the outcome it selects is unrestricted. Omit = unrestricted; `[]` rejected (use `isTerminalStatus`)
-- **Outcomes** — the terminal status only may declare `outcomes: [{slug, name, color?, from_statuses?}]` (closing dispositions, e.g. resolved/canceled). `from_statuses` is a non-empty source-slug allowlist; omit it to accept the outcome from any source. A genuine terminal Kanban transition requires an eligible outcome and stores its slug for analytics as `data.meta.outcome`. Agent closes (`close_conversation`, a hosted agent's included) are routed through that transition and gated identically. The **team Close button** (web and mobile) is routed through it too and asks for an outcome first, but as a non-agent caller it keeps the terminal exemption from `allowed_next_statuses` described above; when no outcome is eligible from the conversation's current status it falls back to the bare close rather than stranding it. Inactivity auto-close and `POST /:id/close` stay outcome-free
-- **Followups** — per-status timed messages: `inactivity` (after silence), `before_event` (counting back to the event), `inactivity_after_event` (the post-visit chase — its first step counts from the event, each later step from the previous nudge) or `inactivity_after_before_event` (the same chase, but starting when one specific `before_event` fires, named by `after_followup_id`). The last three require `isSchedulingStatus`, and none arms unless the conversation carries a `scheduled_event_date`, supplied per transition and never in status config. With threshold/timeUnit, quiet hours, holiday exclusion
-- **Additional context on transition** — a `triggersAgentResponse` status may declare `additional_context_schema` (JSON-Schema form the team fills on transition) + `additional_instructions` (prose template with `{{path.to.field}}` / `{{additional_data}}` placeholders injected into the triggered turn)
-- **Lanes** — optional presentational board grouping; no behavioral effect
+Decide before building:
 
-Full field specs, constraint matrix, warnings, and a complete example: [`references/kanban.md`](references/kanban.md).
+- **The stages and their slugs.** A slug is permanent and is what instructions and tools name; the display name can change.
+- **Which stage ends the conversation.** Entering the terminal status (at most one) closes it, from the board too.
+- **Each state's scope:** `conversation` or `user`.
 
-**States** are JSON-schema data agents read/write during conversations — via native tools (`get_state`, `update_state`, `set_state_path`, `reset_state`, all addressing a state by its `slug`) and the `{{state(scope, slug)}}` instruction placeholder. Each state has `conversation` or `user` scope, a `json_schema`, and an optional `initial_value` (pre-populated virtual record rendered until the first real write; omit to keep state silent until written).
-
-**Kanban vs State:** kanban tracks workflow progression; state tracks structured data. Both coexist. Schemas and patterns: [`references/states.md`](references/states.md).
+Read [`references/kanban.md`](references/kanban.md) before writing statuses, and [`references/states.md`](references/states.md) before writing a state.
 
 ## Skills
 
@@ -297,24 +260,21 @@ Read [`references/evals.md`](references/evals.md) before writing or running eval
 
 ## Automations
 
-An automation starts work in the hub on its own: a **trigger** (a `schedule` — 5-field cron + timezone; on a task hub also an `event` — `conversation.flagged` or `conversation.closed`, one task per event with the conversation handed to it as fenced data, never on the automation's own tasks, and refused three automations deep so automations cannot loop: [`references/automations.md`](references/automations.md#event-triggers) — of this hub, or with `source_hub` of another production hub of the organization, in production only, its publisher able to read that hub's conversations: [`references/automations.md`](references/automations.md#another-hubs-events) — or a `webhook` — an external system's signed delivery to the automation's own URL: [`references/automations.md`](references/automations.md#webhook-triggers)), a **target** (a `contact_list` — one of the hub's own lists, named by `list`, or an org list, named by `org_list`; on a task hub also `none`) and an **action** run for each contact the fire reaches:
+An **automation** starts work on its own: a **trigger** (a schedule; on a task hub also a hub event or a webhook) fires for a **target** (a contact list; on a task hub also none), and an **action** runs for each contact: send a message (chat hubs) or run an agent on written instructions.
 
-- `send_message` (chat hubs only) — a WhatsApp message template on `whatsapp`, a `text` email on `email` (from its connection; a marketing email carries an unsubscribe link), or a `text` on `app`
-- `run_agent` — an `agent` (a `pilot` or `pilot_specialist`) and admin-written `instructions`. On a chat hub on a `channel` (`whatsapp` / `instagram` / `email` / `app`; every channel but `app` names its connection, and `whatsapp` also the approved template that opens a conversation whose 24-hour window is closed): the named agent takes a turn on the instructions in each contact's own conversation on that channel and replies to them there. On a task hub — the only action it can save — with **no channel**: each run opens tasks, one per run (`target: { type: none }`) or one per contact, each with no person behind it, run by the named agent (a `pilot` or `pilot_specialist`) on the instructions; a contact's record reaches the task as fenced data, never inside the instructions. [`references/automations.md`](references/automations.md#task-hubs)
-- `instructions` are sent as written: `{{…}}` placeholders are not filled in there (they work in an agent's own instructions)
-- **Webhook trigger** (task hubs only): `trigger: { type: webhook, auth: hmac }` — each delivery signed the way a base's inbound webhook is (`X-Data-Signature` / `-Timestamp` / `-Id`, so the published SDK's `signRequest` signs it) — or `auth: static_header` with the `header` that carries the secret. Each accepted delivery opens a task that opens with the delivery's body, fenced as data, outside the instructions. The secret is shown once, when the automation is created in the app or API and at each rotate (a hub admin on production); a push or a publish creates none. [`references/automations.md`](references/automations.md#webhook-triggers)
+Decide before building:
 
-Contacts and org lists are **organization data, not hub config**: they live in the organization's contact book, managed in the organization's settings (Contacts tab) and its API (`/api/contact-book`), never in `hub.yaml`. An automation names an org list — `target: { type: contact_list, org_list: <list-name> }` — or one of the hub's own lists — `target: { type: contact_list, list: <list-name> }`, a filter over the contact book's labels and scope tags kept in `hub.yaml` under `contact_lists:` — and each fire reaches the members of that list the firing hub can see. Organization admins, or a token holding `contacts:write` over the whole organization, manage the book; a hub admin can view the contacts their hub sees. A contact's visibility (its scope tags, or all hubs, chosen at create/import, plus an environment: `production` by default, so a preview hub sees only `preview` and `all` contacts), org lists and CSV import: [`references/automations.md`](references/automations.md#the-contact-book).
+- **The combination:** what a hub can save depends on its type ([What a Hub Can Save](references/automations.md#what-a-hub-can-save)).
+- **Who it reaches:** contacts and org lists are the organization's contact book, never `hub.yaml`; a hub list (`contact_lists:`) filters it.
+- **Its `purpose`:** `marketing` (the default) or `operational` decides which opt-outs stop a send.
 
-- **Absent vs empty:** no `automations:` (or `contact_lists:`) key changes nothing; `[]` deletes every automation (or hub list). A hub list an automation targets is never deleted, and renaming one renames the automations' references (unless another list takes the old name). The old `outbound_schedules:` key, and the hub contact and list blocks the contact book replaced, are no longer read
-- **An org list is never looked up at save** (a hub `list` is: it must name one of the hub's lists): deleting or renaming an org list an automation names is allowed; its next fire records `list_not_found` and raises a hub alert. A run reads its list a page of 100 contacts at a time, so a list of any size the contact book holds is reached, each contact at most once; the run shows its contacts as they are reached, and pausing stops it before its next page
-- **Suppressions:** the contact book holds who asked not to be sent automations — a phone, email or Instagram id, with scope `marketing` or `all`, kept after its contact is deleted. Each automation's `purpose` (`marketing`, the default, or `operational`) decides which stop it: a marketing send skips both scopes, an operational one (a reminder) only `all`. Managers add and remove them in the Contacts tab or the API; an email's unsubscribe link writes `all`, and WhatsApp refusing a marketing message because the person stopped marketing messages writes `marketing`. [`references/automations.md`](references/automations.md#suppressions)
-- **Who a fire reaches:** a contact the hub blocked is never sent to; a contact's entry in the contact book approves them on a hub that asks permission for new contacts, so no access request is raised and their replies reach the agent (one whose request was already waiting is approved and stays with the team, and `run_agent` skips a conversation the team holds); on the app, only a contact linked to a WayAI account that already has access to the hub — an automation never grants access
-- **Runs while enabled, not paused and able to run:** `enabled:` in `hub.yaml` (or the app's toggle) turns it on — a schedule's next run is queued, an event automation runs on its events, a webhook automation accepts deliveries — on preview and production hubs alike, except an event automation with `source_hub`, which runs on production only; Pause in the app stops it, and publishing keeps a production pause. Production is changed only by publishing, apart from pause, resume, run now and a webhook automation's secret rotation (hub admins). Run now fires once
-- **Gates:** an optional `gate: { monitor: <agent name> }` — a monitor on a decisions model — decides either each run before it starts (`trigger: automation_fire`: run it, run it with another agent, or skip it) or, on a contact list, each contact before anything is started for it (`trigger: automation_item`: start it, start it with another agent, or skip it); a gate that fails or times out does not run what it gates. [`references/automations.md`](references/automations.md#gates)
-- **Refused at save, naming the automation:** unknown keys, a field the action does not use (a `channel` or `connection` on a task hub), the `none` target on a chat hub, an event trigger on a chat hub or with a list target, a webhook trigger on a chat hub, a gate whose monitor is not an `automation_fire` (or, on a contact list, `automation_item`) monitor on a decisions model, and `send_message` on Instagram (not available yet)
+On every automation task:
 
-Instagram reaches only contacts who wrote in the last 24 hours — check what each fire does before promising a result. Shapes, examples, references, what each fire does, message templates, limits: [`references/automations.md`](references/automations.md).
+- A preview's automation sends for real, to the contacts the preview sees.
+- `automations: []` deletes every automation, and `contact_lists: []` every hub list; leaving the key out changes nothing.
+- Production changes only by publishing, apart from pause, resume, run now and a webhook secret's rotation.
+
+Read [`references/automations.md`](references/automations.md) before writing an automation or a hub list.
 
 ## Pages
 
@@ -342,61 +302,31 @@ Each closed conversation is recorded for analysis: platform metrics, the variabl
 
 ## Teams, Users & Access
 
-People entities are **UI-managed** (Hub → Users tab: `/settings/organizations/<orgId>/hubs/<hubId>/users`), never in YAML. A team's own settings, not its members, also appear in `hub.yaml` under `teams:`, which `wayai pull` writes. A file with no `teams:` key (or a key with no value) leaves the hub's teams and their members as they are. `teams: []` deletes every team and everyone's membership, and the hub gets a new, empty Support team, again on each push of it. `wayai diff` and `wayai push` list a team the list adds, changes or deletes, by name, and a change to the list alone is pushed. A push never deletes a team a list of entries leaves out: it keeps it and its members and warns, naming it — remove a single team in the Users tab. A team renamed in the file keeps its row only when its entry carries the team's `id`, as `wayai pull` writes it; renamed with no `id`, the push creates a team of the new name and keeps the old one:
+People are managed in the app (the hub's Users tab), never in files: **hub users** talk to the AI, **team members** handle conversations in Support, in teams an AI handoff names, and **hub admins** configure the hub. An organization admin is not a hub admin. Which records each person reaches: [access values](references/bases/access.md).
 
-- **Hub User** — the end user the AI talks to (customer/lead/employee). Uses `/chat` (the mobile apps' Chat tab); what they can do there: [`references/using-the-app.md`](references/using-the-app.md)
-- **Hub Team User** — support team member handling conversations in `/support` (the inbox, claim, transfer, close, the board: [`references/support-inbox.md`](references/support-inbox.md)); grouped into **Teams** (e.g. "Tier 2 Support") that `transfer_to_team` targets by name, and an AI handoff reaches only that team — a push is refused when `target` names a team neither the hub nor the file's `teams:` holds
-- **Hub Admin** — full hub config access. **Org Owner/Admin** — org level (credentials, hubs, reading billing; only the owner changes billing, deletes a production base, or mints a base token that can write bases). Access is per-level, not inherited (an org admin isn't automatically a hub admin)
-- **Access values** — which records of a base each org member, hub, hub admin, team member, hub user and agent may reach, per access dimension; set in the app (an agent's also as `access_values` in its YAML). They filter only record types whose `x-access` is in `enforce` mode: see [`references/bases/access.md`](references/bases/access.md)
-- **Contact access control** — with `non_app_permission: require_permission`, unknown channel contacts are held `pending` (localized auto-reply, overridable via `access_request_message`) until approved/blocked by the role in `access_approval_role`
+A team's own settings, not its members, are also in `hub.yaml` `teams:`. `teams: []` deletes every team and its members; leaving the key out changes nothing; a list that leaves a team out keeps it and warns.
+
+Read [`references/hub-and-agent-yaml.md`](references/hub-and-agent-yaml.md#teams) before editing `teams:`.
 
 ## Hub Environments
 
-| Environment | Description |
-|-------------|-------------|
-| `preview` | Default. Editable workspace for configuring and testing |
-| `production` | Read-only. Serves live traffic. Changes flow from preview via publish/sync |
+A hub starts as a **preview**, the test version you edit and push. Publishing (`wayai publish`, after a push) creates its **production** hub, then updates it: the live version, read-only, changed only by publishing.
 
-**Lifecycle:**
-1. New hubs start as `preview` — edit freely. `wayai create --label <l>` (or `wayai push --label <l>` on auto-create) names the first preview at creation. An API token creates a hub only when its grants cover every hub of the organization in preview with `hub:write`, otherwise `403`. `wayai create` / `wayai push` send no tags when they create the hub, so a token limited by tag cannot create one through the CLI — use an org-wide token or the UI
-2. **Publish** (CLI `wayai publish`, or UI) — first promotion creates a `production` hub cloned from preview
-3. **Sync** (CLI `wayai publish` / alias `wayai sync`, or UI) — pushes subsequent preview changes to the linked production. The one command auto-detects first-publish vs sync; it confirms by default (shows the preview→production diff) and `-y` skips the prompt. Promotes the pushed **preview** state, so `wayai push` first
-4. **Replicate Preview** (CLI `wayai replicate [hub] --label <l>` or UI) — creates a new sibling preview (from a preview or production) for experimentation
-5. **Relabel** (CLI `wayai relabel <label>` / `--clear`, or UI) — set/clear a preview's `preview_label` (the sibling disambiguator). NOT editable via `hub.yaml` + push — it's server-owned
+`wayai pull` also writes production as a read-only mirror folder (no `--<label>` suffix), which `wayai push` refuses.
 
-Production is read-only — all config mutations flow through preview. Multiple previews can link to the same production (many-to-1). Channel uniqueness is enforced on production only — previews can share phone/email/SID with their production.
-
-Publishing and syncing write the production hub, so an API token (`wayai login --token`) publishes only when its grants cover that hub with `hub:write`. Once the preview is published, the preview→production diff `wayai publish` shows first reads that hub, so the token also needs `hub:read` on it. A token limited to the preview, by hub or to the `preview` environment, is refused with `403`. A first publish creates the production hub, so the token needs access to every hub of the organization in production (and, if it is limited by tag, to the preview's tags). A sync leaves the preview's tags on the production hub, so a token limited by tag needs `hub:write` there at both the tags the production hub has now and the preview's. Signed-in people publish as before.
-
-WhatsApp/Instagram/Telegram channels can be exercised on a preview before publishing — register a tester via a `#test CODE` claim code (see `references/connections.md` → Channel → "Testing a channel on a preview before publishing").
-
-Only preview hubs are editable. `wayai pull` also writes the linked production hub as a **read-only mirror** folder (bare slug — no `--<label>` suffix — with a marker comment in `hub.yaml`) so the live production config is browsable alongside the preview; `wayai push` refuses it and it's excluded from auto-select. Use `wayai diff --production` for a clean preview-vs-production diff.
+Read [`references/cli-commands.md`](references/cli-commands.md#preview-and-production) before publishing, replicating or relabelling, or using an API token.
 
 ## Hub Settings
 
-| Setting | Values | Default | Description |
-|---------|--------|---------|-------------|
-| `non_app_permission` | `everyone`, `require_permission`, `not_allowed` | `everyone` | Who can reach hub via external channels |
-| `timezone` | IANA timezone | — | For scheduling and display |
-| `language` | `en`, `pt`, `es` | `en` | Language for hub-sent text (e.g. the pending-access notice on `require_permission` channels) |
-| `access_approval_role` | `admin`, `team` | `admin` | Who may approve/block a pending contact: hub admins only, or also support team members |
-| `access_request_message` | string | — | Optional override for the "your access is pending approval" auto-reply (else a localized default by `language`) |
-| `display_names` | map of `en` / `pt` / `es` → string (≤120 chars) | — | The hub's name as its end users see it, per app language. Team and admin views keep `name` |
-| `welcome_messages` | map of `en` / `pt` / `es` → string (≤1000 chars) | — | The greeting an end user sees before their first message, per app language |
-| `starter_questions` | map of `en` / `pt` / `es` → list of up to 4 strings (≤120 chars each) | — | Suggested first messages an end user can tap to send, per app language |
-| `auto_close_inactive_days` | `1`–`180` | `7` | Days of inactivity (no user/team message) before a conversation is force-closed. Every hub has one |
-| `conversation_retention_days` | `1`–`30` | `7` | Days an ended conversation's DO stays alive for post-hoc `annotate` — and an eval call's page ([evals.md → Call evals](references/evals.md#call-evals-voice-calls)) — before cleanup (archival still happens at close) |
-| `ended_index_retention_days` | `1`–`730` | `365` | Days an ended conversation stays listed in the hub index. Bounds the Ended tab and how far back `{{previous_conversations(N)}}` reaches |
-| `eval_retention_days` | `0`–`3650`, or `null` | platform default (90) | Days a finished eval session (its runs, results and eval conversations) is kept before retirement. `0` keeps sessions forever. **Omitting the field leaves the current value unchanged** — write `eval_retention_days: null` to clear an override and go back to the platform default. Retirement deletes transcripts permanently — eval scores in Analytics survive |
-| `end_user_daily_message_limit` | `1`–`10000`, or `null` | no limit | Messages one end user may send the hub in the WayAI app in a 24-hour window, which starts with their first counted message. Past it, their sends are refused until the window ends, and the app tells them why. Only end users are counted — never your team's messages, nor your organization's members or the hub's admins. Other channels are not limited. **Omitting the field leaves the current value unchanged**; `null` removes the limit |
+A hub's settings are under `hub:` in `hub.yaml`: who may reach it from outside the app, timezone, language, what end users see (name, greeting, starter questions), how long conversations are kept, and a daily message limit per end user. The greeting (`welcome_messages`) and the other end-user texts take one entry per app language: set each one its end users use.
 
-**End-user presentation** (`display_names`, `welcome_messages`, `starter_questions`): each viewer gets the entry for their app language, else the hub's `language`, else any language the map holds — so set every language your end users use, or a missing one shows another language's entry; the name falls back to `name` only when `display_names` is empty. Locales other than `en`, `pt` and `es` are refused. Omitting a map leaves it unchanged; `null` or `{}` clears it. They change only what end users see in the app: the agent's instructions, `name` and the `ai_*` notices are not translated by them. The web and mobile apps show the name on the end user's Chat list (search finds either name) and thread header, and the welcome and starter questions on a thread with no message yet; tapping a question sends it as the first message. Support, Kanban and every team or admin view keep `name`. Hub admins can also edit all three per language in the web app's hub settings (Overview → End-user presentation).
+Read [`references/hub-and-agent-yaml.md`](references/hub-and-agent-yaml.md#hub-settings) before changing a setting.
 
 ## First-time setup (cold start)
 
 The user's entry point is `wayai.pro`, whose onboarding section carries the install command and the example prompt. Once the skill loads (here), this section and [`references/first-time-setup.md`](references/first-time-setup.md) drive everything from "skill loaded" to "hub responding to test messages." The agent must self-bootstrap from these two alone — returning users (second hub, new project) skip the page.
 
-**Always start by running `wayai status --json`.** It returns a single state snapshot. Branch from the result; re-run between steps to confirm progress before moving on (idempotent).
+**Always start with row 1: get the CLI current, then run `wayai status --json`.** It returns a single state snapshot. Branch from the result; re-run between steps to confirm progress before moving on (idempotent).
 
 Read [`references/first-time-setup.md`](references/first-time-setup.md) before setting up a new person, organization, workspace or first hub: it holds the rest of the state machine (rows 2–10: sign-in, organization, git repository, workspace scope, the assistant's goal, the AI provider key, OAuth connections, generating, pushing and testing the hub, going live), the handoff phrasing, the deeplinks and the rules. Rows 1–1c below run every session.
 
@@ -404,7 +334,7 @@ Read [`references/first-time-setup.md`](references/first-time-setup.md) before s
 
 | # | Detection (from `status --json` or env) | Action |
 |---|---|---|
-| 1 | CLI missing (`wayai --version` not found) | Agent runs `npm i -g @wayai/cli@latest`. |
+| 1 | Every session, before `status --json` | Agent runs `wayai update`, or `npm i -g @wayai/cli@latest` when `wayai --version` is not found. |
 | 1b | No harness skill install present at project root (none of `<root>/.claude/skills/wayai/SKILL.md`, `<root>/.opencode/skills/wayai/SKILL.md`, `<root>/.agents/skills/wayai/SKILL.md` exists, where `<root>` is `git rev-parse --show-toplevel` or cwd if not in a git repo) | **If you are Claude Code, first `mkdir -p <root>/.claude`** — the `skills` installer links Claude Code's `.claude/skills/wayai` only when `.claude/` already exists, else it silently skips it while still printing "symlinked: Claude Code". Then run `npx skills add wayai-pro/wayai-skill --skill wayai -y` from `<root>`. After it completes, verify **your own harness's** path resolves (Claude Code → `<root>/.claude/skills/wayai/SKILL.md`, following the symlink; other harnesses → `<root>/.agents/skills/wayai/SKILL.md`). If it resolves, re-read the installed `SKILL.md` and continue in the same turn. If it doesn't but `<root>/.agents/skills/wayai/SKILL.md` exists, self-heal: `mkdir -p <root>/.claude/skills && ln -sfn ../../.agents/skills/wayai <root>/.claude/skills/wayai`, then re-verify. If still nothing, surface the install error and halt — do not silently exit (would loop on re-entry). |
 | 1c | `skill.installed: true`, `skill.latest` is set, and `skill.latest` is newer than `skill.version` (CLI nightly check populates `skill.latest`) | Agent runs `npx skills add wayai-pro/wayai-skill --skill wayai -y` from `<root>` to refresh the install in place, then re-reads the refreshed `SKILL.md` and continues in the same turn. On install failure, surface the error to the user and continue with the existing skill. |
 
@@ -547,7 +477,7 @@ Read [`references/hub-and-agent-yaml.md`](references/hub-and-agent-yaml.md) befo
 - **Read-only fields:** `hub_id`, `hub_environment`, `id` — set by `wayai pull`, never edit
 - **Connection auto-creation:** a non-OAuth connection in `hub.yaml` with no `credential:` links the one org credential of its `authentication_type` created for its `service` (`wayai create-credential --service`). A credential naming no service is never picked, nor one for another service; with none or several, the push creates the connection without its key and warns — add `credential: "<name>"`, or enter the key on the connection. A REST API, External Resources or MCP Server connection's key is entered on the connection instead, never as an org credential ([`references/connections.md`](references/connections.md#keys-entered-on-the-connection-rest-api-external-resources-mcp-server)). OAuth connections (WhatsApp, Instagram, MCP OAuth) must already exist (UI setup — see OAuth connection handoff) — referenced by name only
 - **Production credentials:** a connection copies its credential into production on publish/sync by default. Set `sync_credentials_to_production: false` to keep production's credential separate, then set it directly with `wayai set-connection-credential` (production is otherwise read-only). A Base Toolset connection's token is never copied, whatever the flag says: always set production's own. Nor is a hosted agent connection's webhook signing secret (`Claude Agent (Managed)`): each hub registers its own endpoint and sets its own. See [`references/connections.md`](references/connections.md#credential-propagation-to-production-sync_credentials_to_production)
-- **Org tags:** `hub.tags` (slug names, created in the UI first) gate which org credentials the hub can resolve (matching rule in Connections & Credentials above). Only an organization admin may change them; a push that leaves them as they are works for anyone. A tag's slug is permanent — the UI edits only its display name and color — so these lists never need rewriting. See [`references/connections.md`](references/connections.md#organization-tags)
+- **Org tags:** `hub.tags` (slug names, created in the UI first) gate which org credentials the hub can resolve. Only an organization admin may change them; a push that leaves them as they are works for anyone. A tag's slug is permanent — the UI edits only its display name and color — so these lists never need rewriting. See [`references/connections.md`](references/connections.md#organization-tags)
 - **Tool groups:** `native` (platform built-ins by name), `delegation` (agent-to-agent/team handoff), `custom` (HTTP endpoints with connection), `mcp` (tools from an MCP Server connection, by `name` + `connection` — push discovers + assigns; see references/agents/native-tools.md). Designing *which* params/tools to expose: [`references/agents/tool-principles.md`](references/agents/tool-principles.md)
 - **Names are foreign keys:** cross-entity references resolve by display name at push/runtime — agent `connection:`, delegation `target:` (agent name or team name), agent `skills[].name`, eval `agent:`, custom tool `connection:`. A dangling name fails the push or the runtime call — when renaming anything, update its referrers in the same edit. A delegation to an agent or team the same push creates is written by the next push: the push warns which ones, so push again
 - **Renaming:** change the `name` field — the stable `id` ensures it's detected as a rename, not delete + create. A custom tool whose `config` states a name, as every pulled one does, is renamed by `config.name`: `name` alone renames nothing ([Names in a file](references/agents/custom-tools.md#names-in-a-file)). For agents, `wayai push` auto-renames the `.yaml` and `.md` files. With no `id`, a new name is a delete + create (a summarizer's or an evaluator's entry updates the row of its role instead), and a push can fail partway: an agent is removed even when a tool of the new one is refused (the push says so; the removed agent does not come back, so fix the tool and push again), while a skill or a new skill file refused keeps every skill that push removes, with its agents' links, until a push creates them all
