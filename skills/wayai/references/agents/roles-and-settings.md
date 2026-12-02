@@ -11,6 +11,7 @@ Deep reference for choosing an agent role, structuring delegation, and configuri
 - [Per-Connector `settings`](#per-connector-settings)
 - [Response Format (Structured Output)](#response-format-structured-output)
 - [Evaluation Variables](#evaluation-variables)
+- [Summarizer (`summarizer` only)](#summarizer-summarizer-only)
 - [Voice Agent (`pilot_voice` only)](#voice-agent-pilot_voice-only)
 - [Monitor Configuration (`monitor` only)](#monitor-configuration-monitor-only)
 - [`enabled` Behavior](#enabled-behavior)
@@ -31,6 +32,26 @@ WayAI agents operate on three tracks. The conversation's `current_responder_type
 
 The Pilot agent's response is delivered through the channel; the Copilot agent's response surfaces in the team UI as a suggestion (no channel delivery). The `consultant` role is track-independent but foreground: it runs only when people (or agents) consult it in visible threads, and its turns bill as normal operations.
 
+### AI modes and the conversation
+
+Hub-level `ai_mode` sets what the AI does:
+
+| Mode | Behavior |
+|------|----------|
+| `pilot` | AI handles end users autonomously |
+| `copilot` | AI suggests responses to the support team (no channel delivery) |
+| `pilot+copilot` | Switches dynamically based on who currently responds |
+| `turned_off` | AI disabled; humans only |
+
+A **conversation** is the runtime session between an end user and the hub (config entities define behavior; conversations and messages are what they act on):
+
+- `conversation_status`: `agent` (AI handles it) | `team` (human team handles it) | `ended` (closed + archived)
+- Status selects the active agent **track**: status `agent` → **Pilot** track replies to the end user through the channel; status `team` (with `copilot`/`pilot+copilot` mode) → **Copilot** track drafts suggestions the team sees in `/support`
+- Track switches: the `transfer_to_team` tool (agent → team) or a team handback in the support UI (team → agent). `transfer_to_agent`/`consult_agent` move between agents *within* a track
+- Close paths: the agent's `close_conversation` tool, transitioning into an `isTerminalStatus` kanban status (any surface — agent or harness tool, team drag-drop, REST), the team UI, or the hub's `auto_close_inactive_days`. Ended conversations are archived and listed in the Ended tab; within `conversation_retention_days` they still accept post-hoc `wayai conversations <id> annotate`
+
+Kanban status is orthogonal to all of this: it tracks *workflow stage* (custom slugs like `qualified`), not who is responding.
+
 `pilot_voice` is the voice of live calls (see [`../calls.md`](../calls.md)). It speaks on the pilot track's behalf, but it is not a responder: no text turn, eval run or transfer ever runs it, and the hub's pilot answers every question it hands over. See [Voice Agent](#voice-agent-pilot_voice-only).
 
 ---
@@ -48,7 +69,7 @@ The Pilot agent's response is delivered through the channel; the Copilot agent's
 | `monitor` | 1 per firing trigger | No (silent observer) | n/a | Excluded from message routing. At most one ENABLED monitor on each trigger except `manual`, `automation_fire` and `automation_item`, which take any number — see [One enabled monitor per trigger](#one-enabled-monitor-per-trigger) |
 | `conversation_evaluator` | 1 | No (async) | n/a | Scores entire conversation after close. A push never deletes one its file does not name, and that one keeps its connection, its tools' connections and its skill links |
 | `message_evaluator` | 1 | No (async) | n/a | Scores each message. A push never deletes one its file does not name, and that one keeps its connection, its tools' connections and its skill links |
-| `summarizer` | 1 | No (async post-turn) | n/a | Auto-provisioned with the first pilot/copilot, on its connection — not when that is a hosted agent connection, where a summarizer never runs (add one on a model connection); rolling `conversation_summary` state (see SKILL.md). A push never deletes one its file does not name: set `enabled: false` to turn it off |
+| `summarizer` | 1 | No (async post-turn) | n/a | Auto-provisioned with the first pilot/copilot, on its connection — not when that is a hosted agent connection, where a summarizer never runs (add one on a model connection); rolling `conversation_summary` state (see [Summarizer](#summarizer-summarizer-only)). A push never deletes one its file does not name: set `enabled: false` to turn it off |
 | `consultant` | Multiple | No (consulted on demand) | n/a | Track-independent; consulted by people (and agents) in visible consult threads. **An advisor advises an AI mid-turn and is invisible; a consultant is consulted by people (and agents) in visible threads.** Never a track responder and never a `transfer_to_agent`/`consult_agent` target. The support team consults one by tagging it in the support composer ([support-inbox.md](../support-inbox.md#consulting-a-consultant)) |
 | `pilot_voice` | Multiple (one answers calls) | No (the voice of live calls) | n/a | Talks with the caller on a live voice call and, as its instructions tell it, hands questions to the conversation's pilot-track agent. Binds only a Realtime connection. Never a text responder, eval responder or delegation target. Calls use the earliest-created enabled one on a usable connection — see [Voice Agent](#voice-agent-pilot_voice-only) |
 
@@ -123,6 +144,14 @@ tools:
 > **Limbo footgun.** The two transfer tools have *opposite* announcement rules. Pre-announcing a `transfer_to_agent` adds a redundant "I'll forward you" before the specialist's immediate reply. Pre-announcing a `transfer_to_team` — then staying silent because the agent "already said it" — leaves the user in limbo: the team has been notified, but the user never gets a closing confirmation. Rule of thumb: **`transfer_to_agent` → say nothing; `transfer_to_team` → say it *after*.**
 
 See [native-tools.md](native-tools.md) for the full parameter list.
+
+### Handoff context engineering
+
+When a conversation changes hands — `transfer_to_agent` or `transfer_to_team` — whoever resumes rebuilds history from scratch, where **every prior agent's turns appear as undifferentiated `assistant` messages** and the human team's turns appear unattributed (the model can't tell which turns it authored vs. inherited). The runtime closes that gap automatically — author your agents to cooperate with it:
+
+- **The runtime persists a durable custody marker** (`This conversation was handed off from X to Y.`) on each `transfer_to_agent` and `transfer_to_team`, and delivers a **one-time continuation note** to a receiving *agent's* first turn (agent→agent only — a team handoff has no AI receiver to brief). You don't write these — so **don't** put "you were just transferred this conversation" framing in an agent's instructions; it's handled and would double up.
+- **Always open each agent's instructions with its identity** — `You are <Agent Name>, the <role/purpose>…`. The runtime reinforces identity at the handoff moment, but the system prompt is the strongest signal and the only one present on every steady-state turn; the custody marker ("…to Y") only lands if the agent knows it *is* Y.
+- **A specialist must do work, not bounce.** The runtime **blocks** delegating back to any agent that already held the conversation earlier in the same turn (A→B→A and longer revisits) — the transfer is refused with an error telling the agent to complete the task, transfer to a *different* agent, or return control to the user. So don't write a `*_specialist` whose instructions reflexively hand the conversation back to its delegator; it'll just hit the guard. (The chain resets each user turn, so re-routing to an earlier agent on a *later* turn is fine.)
 
 ---
 
@@ -420,7 +449,21 @@ outside this list is refused when you save, on every path.
 
 ---
 
-## Summarization Threshold (`summarizer` only)
+## Summarizer (`summarizer` only)
+
+The summarizer keeps a rolling JSON summary of older messages, stored as conversation state with reserved slug `conversation_summary`. Non-background agents see the summary as a `<conversation_summary>` block and can call `expand_summary(section_id)` to fetch original messages. Edit `agents/summarizer.yaml` to change its model or system prompt.
+
+**The summary's schema** is user-editable and round-trippable like any other state; extra fields beyond the anchors are allowed, but the anchors are load-bearing. It must satisfy the anchor invariant:
+
+- Every section must require each of `sections[].id`, `message_id_start` and `message_id_end`, all three listed in `required` at `properties.sections.items`; a keyword that only implies them (`dependentRequired`, `minProperties`, one branch of a `oneOf`) is refused.
+- The root must be held to type `object`, `sections` to `array`, each section to `object`, and each of the three to `string` with a `minLength` of at least 1, declared at `properties.sections.items.properties`: a type that also takes `null`, no type, an anchor under `additionalProperties`, or a `pattern` in place of `minLength` is refused.
+- The schema is judged as stored, where an object node without `additionalProperties` takes only the properties it lists: each section must also take the `topic` and `summary` the summarizer writes, so list them in its `properties` as the seeded schema does, and an `allOf`, `anyOf` or `oneOf` member that gives only `type: "object"` takes no field.
+- A `$ref` is judged where it points, so a node it names is held to these rules and closed the same way, and a keyword the check does not support (`prefixItems`, `patternProperties`, `if`, `not`, …) is refused there too.
+- The schema may hold at most 10,000 subschemas, counting each `$ref` as what it names every time it is used and every `anyOf` and `oneOf` branch; a recursive one (a `$ref` that reaches a node holding it, or `$recursiveRef`) is refused.
+
+**In the hub folder:** `hub.yaml` need not name this state: a push never removes it, and an entry for it edits the one the first pilot/copilot seeds, in the push that seeds it. Nor need `agents/` name this agent: a push leaves it and warns. To turn it off, set `enabled: false` in its entry; removing its files does not delete it, and a pull writes them back. To delete it, use the agent's settings; a new pilot or copilot seeds it again.
+
+### Summarization threshold
 
 `summarization_threshold_tokens` is a setting on the **`summarizer` agent** — the rolling summarizer fires async post-turn once a turn's effective input tokens (input + cache_read + cache_creation) reach this value. Default 120000; min 1000, max 1000000. Round-trips via `wayai pull` / `wayai push` as a top-level key on the summarizer agent:
 

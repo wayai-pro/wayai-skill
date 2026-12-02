@@ -1,6 +1,6 @@
 # `hub.yaml` and agent YAML shapes
 
-The annotated shapes of a hub folder's `hub.yaml` and `agents/<slug>.yaml`. Plain paths in their comments (`references/…`) are from the skill's folder; section names without a file ("see Hub Settings", "see Skills", "Hub delegation") are sections of SKILL.md.
+The annotated shapes of a hub folder's `hub.yaml` and `agents/<slug>.yaml`. Plain paths in their comments (`references/…`) are from the skill's folder; section names without a file ("see Hub Settings", "see Skills") are sections of SKILL.md.
 
 ## Table of Contents
 - [`hub.yaml` Shape](#hubyaml-shape)
@@ -131,7 +131,7 @@ tools:
       target: Tier 2 Support
     # Hub-as-agent: hand a self-contained request to ANOTHER hub in this org.
     # `target` is a PRODUCTION (published) hub name. context_boundary is required
-    # reading — see "Hub delegation" in SKILL.md.
+    # reading — see references/agents/native-tools.md#delegate_to_hub.
     - type: hub
       tool: delegate_to_hub
       target: Billing Hub

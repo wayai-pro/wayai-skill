@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.620
+version: 7.0.621
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -162,54 +162,27 @@ Decision: external channels (WhatsApp/Instagram/Email/Telegram) needed → `chat
 
 ## AI Modes & the Conversation Model
 
-Hub-level `ai_mode` sets what the AI does:
+The hub's `ai_mode` decides who answers its customers: `pilot` (the AI answers), `copilot` (the AI drafts replies for the team, and nothing reaches the customer), `pilot+copilot` (the AI answers until the team takes the conversation, then drafts) or `turned_off` (only people answer). Tell the user what the mode does, never its value. A conversation is with the AI, with the team, or ended.
 
-| Mode | Behavior |
-|------|----------|
-| `pilot` | AI handles end users autonomously |
-| `copilot` | AI suggests responses to the support team (no channel delivery) |
-| `pilot+copilot` | Switches dynamically based on who currently responds |
-| `turned_off` | AI disabled; humans only |
+An agent's reply is delivered by itself: there is no tool for sending a message, and tools are for everything else.
 
-A **conversation** is the runtime session between an end user and the hub (config entities define behavior; conversations and messages are what they act on):
-
-- `conversation_status`: `agent` (AI handles it) | `team` (human team handles it) | `ended` (closed + archived)
-- Status selects the active agent **track**: status `agent` → **Pilot** track replies to the end user through the channel; status `team` (with `copilot`/`pilot+copilot` mode) → **Copilot** track drafts suggestions the team sees in `/support`
-- Track switches: the `transfer_to_team` tool (agent → team) or a team handback in the support UI (team → agent). `transfer_to_agent`/`consult_agent` move between agents *within* a track
-- Close paths: the agent's `close_conversation` tool, transitioning into an `isTerminalStatus` kanban status (any surface — agent or harness tool, team drag-drop, REST), the team UI, or the hub's `auto_close_inactive_days`. Ended conversations are archived and listed in the Ended tab; within `conversation_retention_days` they still accept post-hoc `wayai conversations <id> annotate`
-- An agent's reply text is delivered automatically — **there is no send-message tool**; tools exist for actions beyond replying
-
-Kanban status is orthogonal to all of this: it tracks *workflow stage* (custom slugs like `qualified`), not who is responding.
+Read [`references/agents/roles-and-settings.md`](references/agents/roles-and-settings.md#role-tracks) before changing who answers: the conversation's states, how it moves between the AI and the team, and how it closes.
 
 ## Agent Roles
 
-| Role | Track | Per Hub | Description |
-|------|-------|---------|-------------|
-| `pilot` | Pilot | 1 | Responds to end users autonomously |
-| `copilot` | Copilot | 1 | Suggests responses to the support team |
-| `pilot_specialist` / `copilot_specialist` | Both | Multiple | Delegation target — full transfer via `transfer_to_agent` |
-| `pilot_advisor` / `copilot_advisor` | Both | 1 each | Advisory input via `consult_agent`; returns control. Runs only on a model connection, never a hosted agent connection |
-| `monitor` | Background | 1 per firing trigger | Observes silently, and on `user_message` its rules may act — briefing the answering agent with a note you wrote, running another monitor for a closer look, or handing the conversation to another agent or to a human team, all taking effect on that same message. On `assistant_reply` it is a reply gate: it reads the drafted reply before anything is sent and can hold it for the team or have the agent rewrite it once. On `call_utterance` it watches a live voice call and can steer the voice with a note you wrote. On `automation_fire` it is an automation's gate: before each run it decides to run it, run it with another agent, or skip it; on `automation_item`, for each contact of a list's run, to start it, start it with another agent, or skip it. At most one enabled monitor on each trigger except `manual` (any number — they run only when another monitor calls them) and the two automation gates (any number — each automation names its own) |
-| `conversation_evaluator` / `message_evaluator` | Background | 1 each | Async quality assessment; excluded from normal routing. Their `evaluation_variables` feed Analytics; the `message_evaluator` also scores eval runs |
-| `summarizer` | Background | 1 | Auto-provisioned with the first pilot/copilot, on its connection unless that is a hosted agent connection (a summarizer runs only on a model connection). Rolling JSON summary of older messages, stored as conversation state with reserved slug `conversation_summary`. Fires async post-turn when effective input tokens cross the summarizer agent's `summarization_threshold_tokens` (default 120000; see below). Non-background agents see the summary as a `<conversation_summary>` block and can call `expand_summary(section_id)` to fetch original messages. Schema is user-editable but must satisfy the anchor invariant: every section must require each of `sections[].id`, `message_id_start` and `message_id_end`, all three listed in `required` at `properties.sections.items`; a keyword that only implies them (`dependentRequired`, `minProperties`, one branch of a `oneOf`) is refused. The root must be held to type `object`, `sections` to `array`, each section to `object`, and each of the three to `string` with a `minLength` of at least 1, declared at `properties.sections.items.properties`: a type that also takes `null`, no type, an anchor under `additionalProperties`, or a `pattern` in place of `minLength` is refused. The schema is judged as stored, where an object node without `additionalProperties` takes only the properties it lists: each section must also take the `topic` and `summary` the summarizer writes, so list them in its `properties` as the seeded schema does, and an `allOf`, `anyOf` or `oneOf` member that gives only `type: "object"` takes no field. A `$ref` is judged where it points, so a node it names is held to these rules and closed the same way, and a keyword the check does not support (`prefixItems`, `patternProperties`, `if`, `not`, …) is refused there too. The schema may hold at most 10,000 subschemas, counting each `$ref` as what it names every time it is used and every `anyOf` and `oneOf` branch; a recursive one (a `$ref` that reaches a node holding it, or `$recursiveRef`) is refused. `hub.yaml` need not name this state: a push never removes it, and an entry for it edits the one the first pilot/copilot seeds, in the push that seeds it. Nor need `agents/` name this agent: a push leaves it and warns. To turn it off, set `enabled: false` in its entry; removing its files does not delete it, and a pull writes them back. To delete it, use the agent's settings; a new pilot or copilot seeds it again |
-| `pilot_voice` | Pilot (voice of live calls) | Multiple (one answers calls) | The voice of the hub's live AI voice calls: talks with the caller and, as its instructions tell it, hands questions to the pilot, which answers. Binds only a Realtime connection; no text turn, eval run or transfer ever runs it — see [Voice Calls](#voice-calls) |
-| `consultant` | Track-independent (on-demand) | Multiple | Consulted by people (and agents) in visible consult threads. Never a pilot/copilot responder, never auto-fired, and never a transfer/advisor target. *An advisor advises an AI mid-turn and is invisible; a consultant is consulted by people (and agents) in visible threads.* Consult turns bill as normal foreground operations. The support team consults one by tagging it in the support composer ([support-inbox.md](references/support-inbox.md#consulting-a-consultant)) |
+Each agent has one role, which decides when it runs:
 
-`transfer_to_agent` targets **any same-track agent** — a `*_specialist` *or* the entry `pilot`/`copilot`, so the pilot can act as a **hub-and-spoke router** (specialists transfer cross-domain requests back to it for re-dispatch). Cross-track, advisor, consultant, and background roles are never transfer targets.
+- `pilot` answers customers and `copilot` drafts for the team (one each). A `pilot_specialist` or `copilot_specialist` takes the conversation over for one topic; a `pilot_advisor` or `copilot_advisor` answers the agent mid-turn, unseen.
+- A `consultant` answers people or agents in a consult thread the team sees.
+- A `monitor` watches silently on one trigger and may brief the answering agent, hand the conversation off, hold a drafted reply, steer a live call, or gate an automation.
+- The evaluators score replies and conversations; the `summarizer`, added by itself, condenses long ones; `pilot_voice` is the voice of [calls](#voice-calls).
 
-For role flow, delegation, and settings depth, see [`references/agents/roles-and-settings.md`](references/agents/roles-and-settings.md).
+On every agent task:
 
-### Handoff context engineering
+- Open each agent's instructions with who it is: `You are <name>, the <purpose>.`
+- Only a pilot, a copilot or their specialists run on a hosted agent connection (`Claude Agent (Managed)`). Every other role needs a model connection, except `pilot_voice`, which takes only a Realtime connection.
 
-When a conversation changes hands — `transfer_to_agent` or `transfer_to_team` — whoever resumes rebuilds history from scratch, where **every prior agent's turns appear as undifferentiated `assistant` messages** and the human team's turns appear unattributed (the model can't tell which turns it authored vs. inherited). The runtime closes that gap automatically — author your agents to cooperate with it:
-
-- **The runtime persists a durable custody marker** (`This conversation was handed off from X to Y.`) on each `transfer_to_agent` and `transfer_to_team`, and delivers a **one-time continuation note** to a receiving *agent's* first turn (agent→agent only — a team handoff has no AI receiver to brief). You don't write these — so **don't** put "you were just transferred this conversation" framing in an agent's instructions; it's handled and would double up.
-- **Always open each agent's instructions with its identity** — `You are <Agent Name>, the <role/purpose>…`. The runtime reinforces identity at the handoff moment, but the system prompt is the strongest signal and the only one present on every steady-state turn; the custody marker ("…to Y") only lands if the agent knows it *is* Y.
-- **A specialist must do work, not bounce.** The runtime **blocks** delegating back to any agent that already held the conversation earlier in the same turn (A→B→A and longer revisits) — the transfer is refused with an error telling the agent to complete the task, transfer to a *different* agent, or return control to the user. So don't write a `*_specialist` whose instructions reflexively hand the conversation back to its delegator; it'll just hit the guard. (The chain resets each user turn, so re-routing to an earlier agent on a *later* turn is fine.)
-
-### Summarizer agent config
-
-The summarizer agent exposes `summarization_threshold_tokens` (default 120000, min 1000, max 1000000) as a top-level key in `agents/summarizer.yaml`. Lower it for testing; raise it for very long conversations. The summarizer's `connection` defaults to the pilot's (none when the pilot's is a hosted agent connection: add a summarizer on a model connection); edit `agents/summarizer.yaml` to change its model or system prompt. The `conversation_summary` state's schema is round-trippable like any other state — extra fields beyond the anchors are allowed but the anchors are load-bearing. (Previously a hub-level `hub.yaml` setting — relocated to the summarizer agent.)
+Read [`references/agents/roles-and-settings.md`](references/agents/roles-and-settings.md) before choosing a role, wiring hand-offs, or writing a monitor, an evaluator or a summarizer.
 
 ## Connections & Credentials
 
@@ -242,74 +215,29 @@ Channel uniqueness (phone / page / inbound address) is enforced across **product
 
 ## Voice Calls
 
-A `chat` hub can take **live AI voice calls** from the web app's chat view: the caller presses **Start a voice call**, hears a notice that they are talking to an AI (WayAI's, or the voice agent's own opening in that language), and talks with a voice. Any hub can be set up for them. **WayAI can turn voice calls off platform-wide**, and while they are off, `wayai push` refuses to create a Realtime connection or a `pilot_voice` agent, or to turn on any of the pieces below, with `Voice calls are not enabled for this platform, so …` — stop and tell the user when you see it.
+A `chat` hub can take live AI voice calls from the web app's chat. The voice is a `pilot_voice` agent on a Realtime connection, on the organization's own OpenAI key; the hub's pilot answers each question the voice hands it. The voice follows only its own instructions, so they must hand every question to the pilot.
 
-- **The voice** is a `pilot_voice` agent on a **Realtime** connection (OpenAI GPT-Live, on the organization's own OpenAI project key). Its settings are its voice, language, call limits, whether calls are recorded (off by default), whether it says progress cues while an answer is awaited, and the wording of its fixed lines (greeting, cues, repeat, apology, timeout); its instructions are the only rules it follows: how to talk, and handing every question to the pilot (start from [the example](references/calls.md#setting-up-a-hub-for-calls))
-- **Answers come from the hub's pilot** when the voice hands it the question, as its instructions should tell it to; the pilot runs a normal turn — tools, monitors, reply gate — for each question the voice hands over. The same rules as text decide whether the AI may answer, and the call ends when they stop allowing it (a transfer to the team, a takeover, a close, …)
-- **Actions with side effects wait for the caller's spoken yes**; a `call_utterance` monitor can **steer** the voice mid-call; `wayai run-eval --call-mode` and `wayai eval call` evaluate calls
-- **Billing:** each question the voice hands over bills 1 operation, plus a per-minute rate for the call's connected minutes
+If a push answers `Voice calls are not enabled for this platform, so …`, stop and tell the user: WayAI has turned calls off, and nothing in the hub turns them on.
 
-Setup, endings, what the team sees, recording, billing and limits: [`references/calls.md`](references/calls.md).
+Read [`references/calls.md`](references/calls.md) before setting up calls: what a hub needs, the voice's starting instructions, recording, endings and billing.
 
 ## Tools
 
-Capabilities assigned per agent in `agents/<slug>.yaml`. Remember: replying with text needs no tool — tools are for everything else.
+Each agent lists its own tools in `agents/<slug>.yaml` under `tools:`:
 
-| Type | Source | How |
-|------|--------|-----|
-| Native | Platform built-ins (e.g., `update_kanban_status`, `get_state`, `send_files`, `close_conversation`, `read_file`) | Listed by name under `tools.native` |
-| Custom | HTTP endpoints you define | Defined under `tools.custom` with `description`, `connection`, `method`, `path`, `config` |
-| MCP | Tools from connected MCP servers | Dual-origin — declared per-agent under `tools.mcp` **and/or** assigned in the Platform UI. `wayai push` discovers + assigns in one run; a present `mcp` key (even `[]`) is authoritative, an omitted one preserves UI-assigned tools. See [native-tools.md](references/agents/native-tools.md#mcp-tools) |
-| Delegation | Agent-to-agent (`transfer_to_agent`, `consult_agent`, `start_consult_thread`), agent-to-team (`transfer_to_team`), or agent-to-**hub** (`delegate_to_hub`, `start_consult_thread`) | Declared under `tools.delegation` with `target` (agent display name, team name, or hub name — a hub name resolves only among the hubs an API token's grants cover; name any other hub by `target_id`) |
+- `native`: the platform's built-in tools, by name. A name missing from the catalog does not exist.
+- `custom`: your HTTP endpoints, on a REST API connection.
+- `mcp`: an MCP server's tools, assigned one by one.
+- `delegation`: hand the conversation to an agent or a team, consult an advisor, or ask a consultant or another hub (`start_consult_thread`, `delegate_to_hub`, set in files only).
 
-Any of these entries takes `enabled: false` to turn its tool off, and `wayai pull` writes it on a tool that is off. On a native, MCP or delegation entry, leaving the key out leaves the tool as it is ([A disabled tool does not run](references/agents/native-tools.md#usage-requirements)).
+Decide before building:
 
-Meta tools (`get_tool_schema`, `execute_tool`) let agents call tools whose schemas are excluded from the inline list. Full native catalog + params: [`references/agents/native-tools.md`](references/agents/native-tools.md); custom tool schema: [`references/agents/custom-tools.md`](references/agents/custom-tools.md); designing *which* tools/params to expose: [`references/agents/tool-principles.md`](references/agents/tool-principles.md).
+- **The fewest tools that do the job.**
+- **What a consult to another hub carries** (`context_boundary`): the request only, a summary, or the whole customer transcript. Hubs differ in who may see it: choose it each time.
 
-### Hub delegation (`delegate_to_hub`)
+On every tool task: `enabled: false` turns a tool off. Deleting the key from a native, MCP or delegation entry leaves the tool as it is.
 
-Treats **another hub as a consultant**. The tool spawns a task conversation in the target hub, and that hub's answer comes back **asynchronously** as a message in the consult thread the request came from — so the tagging agent's turn ends immediately and must not wait for a result.
-
-```yaml
-- type: hub
-  tool: delegate_to_hub
-  target: Billing Hub        # a PRODUCTION (published) hub in the same organization
-  context_boundary: summary  # instruction | summary | transcript
-```
-
-- **`target` must be a published (production) `hub_type: task` hub in the same organization.** Production because it matches branching semantics; **task** because a task hub gives each request its own conversation — a `chat` hub keeps one conversation per user, so every delegation would pile into a single thread and mix customers. A cross-org, unpublished, or chat-type target fails the push (and, at runtime, the tool call). With an API token, `target` resolves by name only among the hubs the token's grants cover with `hub:read` in production, and the push error lists only those; a token limited to some hubs, to tags, or to the `preview` environment names any other target by `target_id`, the target hub's id (`wayai pull` writes each existing hub delegation with its `target_id`, and its `target` as the hub's name, or as the id again for a hub the token's grants do not cover).
-- **The target hub must CLOSE the spawned conversation** — its close is the completion signal. The request text instructs it to, but a target whose agents can never close (no `close_conversation` tool, no terminal kanban status) will leave the asker waiting. (An **agent-started** consult carries an expiry — see `start_consult_thread`; a team-started hub delegation does not, so give the target hub a way to finish.)
-- **`context_boundary` is a data-sensitivity decision, not a tuning knob.** Hubs can differ in team membership and what they may see, so choose deliberately — there is no safe default that fits every pair of hubs:
-
-| Value | What crosses into the target hub |
-|---|---|
-| `instruction` | Only the agent's own request. Nothing from the conversation. |
-| `summary` (default) | The request + the rolling conversation summary. |
-| `transcript` | The request + the full customer transcript. |
-
-  Internal consult traffic never crosses at any setting, and the model can neither choose the target nor widen the boundary — both are admin config.
-- **Only available inside a consult thread**, which is where the result is delivered — so assign it to a `consultant`-role agent. A result arriving after the conversation is closed is dropped (the thread is recorded as `cancelled_at_close`).
-- **Configured via CI/YAML only in v1** — the Platform UI's tool "Add" grid omits it until the hub picker and boundary control ship, because attaching it needs both choices above.
-
-### Agent-initiated consults (`start_consult_thread`)
-
-Lets a **non-background agent** put a question to a configured consultant (or partner hub) in a consult thread the support team can see — the third initiator of the one consult substrate, alongside a human tagging a consultant and an agent delegating to a hub.
-
-```yaml
-- type: agent
-  tool: start_consult_thread
-  target: Billing Expert     # a `consultant`-role agent on this hub
-```
-
-- **The mode follows the target.** A same-hub consultant answers inside the tool call; a partner hub answers **asynchronously** — the asking agent ends its turn ("I'll check and get back to you") and is brought back automatically when the answer lands. A slow sync consult converts to async by itself, so agent instructions must handle "the answer will follow" for any target. A consultant, like every role but a pilot, a copilot or their specialists, runs only on a model connection, never on a hosted agent connection (`Claude Agent (Managed)`): saving one there is refused, and one consulted there, or with no connection, is refused before anything is sent.
-- **A partner-hub target (`type: hub`) resolves like a `delegate_to_hub` target.** With an API token, `target` resolves by name only among the hubs the token's grants cover with `hub:read` in production; a token limited to some hubs, to tags, or to the `preview` environment names any other partner hub by `target_id`, the hub's id.
-- **Consultant→consultant chains are off by default, and sync-only when enabled** — set `allow_consultant_chain: true` on the tool to permit them, against a same-hub consultant. `monitor`, the evaluators, and `summarizer` can never initiate.
-- **Budgets are enforced**: consult chain depth, plus cycle refusal in both directions (agent A → B → A inside a hub, hub A → B → A across hubs), a cap per LLM call, and a durable cap per conversation. Every consult turn bills a foreground operation, so these caps are what stop an agent multiplying cost unattended.
-- **Nothing stays pending forever**: an unanswered consult expires and brings the asker back with a timeout notice; a consult outstanding when the conversation closes is recorded `cancelled_at_close`.
-- **The team cannot post in an agent-started thread** — Support shows it as a record, and a team member's consult always goes to a thread the team started.
-- **Configured via CI/YAML only in v1**, like `delegate_to_hub`.
-
-Full parameters and YAML shapes: [`references/agents/native-tools.md`](references/agents/native-tools.md#start_consult_thread).
+Read [`references/agents/native-tools.md`](references/agents/native-tools.md) before assigning a built-in, MCP or delegation tool, and [`references/agents/custom-tools.md`](references/agents/custom-tools.md) before writing a custom one.
 
 ## Kanban & States
 
@@ -331,19 +259,11 @@ Full field specs, constraint matrix, warnings, and a complete example: [`referen
 
 ## Skills
 
-Skills attached to agents. Content lives as real files under `skills/<skill_name>/` (the filesystem is the source of truth **for skill content**); `hub.yaml` `skills:` declares only name, `skill_name` and description.
+A **skill** is a folder of instructions and files an agent reads when a task calls for it: a `SKILL.md` whose description says when to use it, plus optional references. It lives in the hub's `skills/<skill_name>/`, is declared in `hub.yaml` `skills:`, and is linked to each agent that uses it. Skills an organization shares across hubs live in `wayai-ws/org/` (`wayai org pull` / `push`). Documents (an FAQ, a catalog, a policy) are not skills: they go in a [base](#bases-the-data-surface)'s knowledge base.
 
-| Type | What | Runtime behavior |
-|------|------|------------------|
-| `skill` | Versioned capability package — `SKILL.md` (frontmatter `name` + `description`) + optional `references/` | The agent reads its files at `skills/<skill_name>/…` (`list_files`, `read_file`, `{{file_content(skills/…)}}`); a skill cited under `resources/` in any text agents act on (instructions, settings, monitor notes, automations, kanban follow-ups, custom tools, skill descriptions) is refused on save and push. Injected as a callable tool (default, works on all providers), or run natively in a provider container (`use_native_integration: true`, Anthropic/OpenAI only; auto-syncs to the provider on `wayai push`, `wayai sync-skills` re-syncs after failures or late-added connections) |
+Push is declarative: removing a skill from `hub.yaml`, the last one too, deletes it.
 
-Knowledge resources are retired: documents (FAQ, catalogs, policies) live in the organization's knowledge base, read by agents at `data/<file type>/…` through a Base Toolset connection ([Bases](#bases-the-data-surface)). A skill takes no `type`.
-
-Agents link skills in `agents/<slug>.yaml` under a `skills:` block (by name and `skill_id`, with `priority`). Org-level skills shared across hubs live in `wayai-ws/org/` (`skills.yaml` + `skills/<skill_name>/`) via `wayai org pull/push` (push fans out to linked hubs). Push is declarative: removing a skill from `hub.yaml` (the last one too) deletes it.
-
-**Folders pulled before skills** hold `resources:` (in `hub.yaml` and the agent files) and a `resources/` folder (`org/resources.yaml` for an organization). `wayai push`, `diff` and `publish` (and `org push`/`org diff`) refuse them before sending anything; `wayai pull` (`wayai org pull`) converts them, and stops, naming it, on anything in `resources/` that is not the folder of a skill it writes, or already in its `skills/` (a knowledge backup: move it out of the workspace). This needs `@wayai/cli` 0.3.234 or later (`wayai update`): an older CLI's push of an old-layout folder is refused with a `400` naming it, its push of a converted folder changes no skill, its `wayai pull` over an old-layout folder gets the same `400` on its comparison and cannot list its changes (update before pulling), and its `wayai org pull`/`push`/`diff` and `sync-skills` get a `404` (the old paths are gone). Details: [`references/skills.md`](references/skills.md#folders-pulled-before-skills-resources).
-
-File handling (text vs binary, 10 MB cap), skill authoring, execution modes: [`references/skills.md`](references/skills.md).
+Read [`references/skills.md`](references/skills.md) before writing or linking a skill: its files and limits, how an agent runs it, and old folders.
 
 ## Bases (the Data surface)
 
@@ -365,19 +285,15 @@ On every base task:
 
 ## Evals
 
-Test scenarios that run the **real** agent with its **real** tools and score the result. The primitives:
+An **eval** runs the real agent, with its real tools, on a scenario and scores the reply. Use evals to test a change before it ships; to see how a live hub does, use [Analytics](#analytics).
 
-- **Scenario** (`evals/<name>.yaml` or `evals/<set>/<name>.yaml`) — optional multi-turn `history`, one `input`, an `expected` response (text and/or `tool_calls`), optional `evaluator_instructions`. Scored by the hub's `message_evaluator` agent; a required-but-skipped tool call fails the eval even when the reply text reads fine
-- **Scenario set** — first-level subfolder (one level only). `wayai run-eval` runs exactly one set per session, whole or narrowed to chosen scenarios with repeatable `--eval` (and `--runs` for chosen repetitions) — the cheap loop when a change touches a few scenarios of a large set
-- **Journey** (`journeys/<slug>.yaml`, flat folder) — a stored happy-path transcript that materializes one derived eval per agent turn. The default way to build broad regression coverage: `wayai eval journey capture <conversation_id>`, then `wayai pull` (syncs server-minted step ids)
-- **Per-run `variables`** + `runs: N` — reliability is a distribution, not a 1/1 sample; each run resolves `{{var(name)}}` against its own disjoint row
-- **Seed `fixture:`** — for any eval that *writes*: names a [base](references/bases/README.md) fixture the platform LEASES for the session — resetting it on acquire, clearing it on release — so runs start from a known baseline instead of the last run's residue. One preview base admits **one eval session at a time**: a second launch is refused with `fixture_target_in_use` (409) rather than allowed to corrupt the first, and `run-eval` waits it out by default — as it does `fixture_seed_unavailable` (409), the base briefly refusing the lease under its own write backpressure
-- **Seed `initial_state:`** — pre-populate user-scope WayAI [state](references/states.md) (a recurring-customer record, a saved profile) before `input` runs, so behavior that depends on memory of prior conversations is testable; isolated + torn down per session like `fixture:`
-- **Declare the persons `person:`** — the person ids or contact ids a scenario's runs, or a journey's steps, are for, as the conversation's customer, so the agent's calls in the eval reach the records whose person fields hold one of them; honoured on preview hubs only; its old alias `customer_contact_id:` is refused ([`references/evals.md`](references/evals.md#declare-the-persons-person))
-- **Capture** — `wayai eval capture <conversation_id>` freezes a production conversation's last exchange into a scenario YAML
-- **Call evals** (voice calls) — `wayai run-eval --call-mode` and `wayai eval call`: [`references/evals.md`](references/evals.md#call-evals-voice-calls)
+Decide before building:
 
-Good practice for tool-dependent evals: compose **journey + `fixture:` + `variables`** for repeatable, parallel runs, and phrase `evaluator_instructions` as **functional outcomes, not raw call counts** ("one successful booking", not "exactly one `book_appointment` call") — tools fail transiently, and a correct agent retries. Full YAML shapes, seed-connection setup, run pacing, and authoring/interpreting principles: [`references/evals.md`](references/evals.md).
+- **Scenarios** (`evals/`) for single cases, **journeys** (`journeys/`, captured from a real conversation) for whole flows.
+- **An eval that writes data** starts from a base fixture (`fixture:`), so each run starts clean.
+- **Expectations are outcomes** ("one booking made"), not a count of tool calls.
+
+Read [`references/evals.md`](references/evals.md) before writing or running evals: the file shapes, seeding, running part of a set, call evals and reading results.
 
 ## Automations
 

@@ -517,7 +517,7 @@ The transcript announces that conversation's files by path (`  [files: conversat
 
 ### expand_summary
 
-Retrieve the original messages behind a section of the rolling `<conversation_summary>` block (see the summarizer role in SKILL.md → Agent Roles). An unknown `section_id` returns `available_section_ids` for retry.
+Retrieve the original messages behind a section of the rolling `<conversation_summary>` block (see [roles-and-settings.md → Summarizer](roles-and-settings.md#summarizer-summarizer-only)). An unknown `section_id` returns `available_section_ids` for retry.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
