@@ -238,7 +238,7 @@ only and has no CLI or config-as-code equivalent.
 
 ## CLI Access
 
-CLI command reference and flags live in the skill's **Common CLI Commands** section ([cli-commands.md](cli-commands.md#common-cli-commands)); this file stays focused on the conceptual model.
+Each command's flags are in its own help (`wayai analytics --help`), and [cli-commands.md](cli-commands.md#common-cli-commands) indexes the commands; this file stays focused on the conceptual model.
 
 ## Raw SQL & Cost Analysis
 
@@ -425,4 +425,4 @@ For cost and per-message spend, and for anything these fixed shapes cannot expre
 | `wayai conversations <id> observability` | Per-turn record: prompt, completion, tool calls, tokens |
 | `wayai conversations <id> annotate` | Record a post-hoc business outcome as a dimension |
 
-Flags and full syntax live in [cli-commands.md → Common CLI Commands](cli-commands.md#common-cli-commands).
+Flags and full syntax are in the command's own help (`wayai analytics --help`, `wayai conversations --help`).

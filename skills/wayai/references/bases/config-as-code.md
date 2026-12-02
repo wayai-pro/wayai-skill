@@ -193,7 +193,7 @@ Re-running `create-preview` re-applies config onto an existing preview and leave
 Pass `--create-only` to fail instead — which is what you want for a throwaway per-run base, where
 landing on someone else's would corrupt both runs.
 
-Promote, and roll back, on the user's yes to a dry run ([README.md](README.md#agent-guidelines-for-base-work)). A promotion carries config, never records: records reach production by `wayai records export` and `wayai bases import run` ([records.md](records.md#bulk-import)). Promote selectively with `--record-types`/`--triggers`/`--inbound-webhooks`/`--file-types`:
+Promote only on the user's yes to a dry run; roll back only on their yes after naming the promotion and what it reverts (`rollback` has no dry run) ([README.md](README.md#agent-guidelines-for-base-work)). A promotion carries config, never records: records reach production by `wayai records export` and `wayai bases import run` ([records.md](records.md#bulk-import)). Promote selectively with `--record-types`/`--triggers`/`--inbound-webhooks`/`--file-types`:
 each narrows its own kind, and a kind you do not name is promoted in full. `promotions` lists prior
 promotions and `rollback` reverts one by id. Promotion is blocked if it would break a published
 toolset, remove a file type production still holds files of, change the `cascade` flag of a

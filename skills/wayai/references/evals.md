@@ -388,7 +388,10 @@ wayai run-eval --eval a --runs 2,6       # run only repetitions 2 and 6 of one s
 wayai run-eval --pacing conservative     # slower run pacing (see below)
 wayai run-eval --pacing 1500             # custom interval: 1500ms between runs
 wayai run-eval -y                        # don't ask before the fixture reset touches records it does not own
+wayai run-eval -y --json                 # the run and its results as one document, to read before the next step
 ```
+
+An agent reads a run's outcome from `--json` ([Reading a result](cli-commands.md#reading-a-result)): a finished run exits 0 whatever its evals scored, so the results are in the document, not the exit code.
 
 A run session targets **exactly one scenario set**. With no flag the hub's sole enabled set runs; on a multi-set hub the run fails with `ambiguous_scenario_set` — pick one with `--set`.
 

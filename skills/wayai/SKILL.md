@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.624
+version: 7.0.625
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -51,7 +51,7 @@ Ask first, or hand the step to the person, only for these kinds of things (categ
 
 ## How to talk to the user
 
-Speak in outcomes, not mechanics: what the assistant now does, not which files or commands changed. Show no commands, file names, YAML, ids or diffs unless the user asks or uses those words first, or an ask-first rule needs them shown (the changes a community push or base promote would make, the two organization ids to choose between). Speak only at a handoff (something only the person can do or decide) and in the final report; do not narrate your own steps.
+Speak in outcomes, not mechanics: what the assistant now does, not which files or commands changed. Show no commands, file names, YAML, ids or diffs unless the user asks or uses those words first, or an ask-first rule needs them shown (the changes a community push or base promote would make, the two organization ids to choose between). Speak only at a handoff (something only the person can do or decide) and in the final report; do not narrate your own steps. Any line you do write while you work follows the same rule as the report: it says what is happening for the person, in their words ("Setting up your bakery's assistant", "Sending it a test question"), and never names a file, folder or path, a file format, a command, a setting or its value, or a step of this skill.
 
 | Platform term | Say |
 |---|---|
@@ -66,7 +66,7 @@ Speak in outcomes, not mechanics: what the assistant now does, not which files o
 | organization, workspace | your account; this project |
 | `ai_mode` | whether the AI answers or your team does |
 
-End with a three-line report and no question: **what it does now**; **how to try it** (the test message and its reply); **what is still needed from you** ("nothing" when nothing is).
+End with a three-line report, with no file location and no word about commits, and no question: **what it does now**; **how to try it** (the test message and its reply); **what is still needed from you** ("nothing" when nothing is).
 
 ## Quick Decision: What Can I Do?
 
@@ -346,8 +346,8 @@ Read [`references/first-time-setup.md`](references/first-time-setup.md) before s
 3. **Pull** — `wayai pull -y` (sync local files from platform; catches out-of-band changes)
 4. **Read context** — read `wayai-ws/hubs/<hub>/AGENTS.md` for this hub's notes (purpose, decisions, ongoing work); if you're also working a base, read `wayai-ws/bases/<base>/AGENTS.md` too. AGENTS.md-aware harnesses (Claude Code, Codex, Cursor, OpenCode, Aider) auto-load `AGENTS.md` natively, but don't rely on it — see [Hub-Folder Memory](#hub-folder-memory). **Retire an obsolete root bootstrap while you're here** — see [Retiring the old root `AGENTS.md`](#retiring-the-old-root-agentsmd)
 5. **Edit** — modify `hub.yaml`, `agents/*.yaml`, `agents/*.md`
-6. **Push** — `wayai push -y` (apply to preview hub; auto-pulls server-assigned IDs back)
-7. **Test** — `wayai send-message "Hello"`; on a bad reply fix and test again ([Decide vs ask](#decide-vs-ask))
+6. **Push** — `wayai push -y --json` (apply to preview hub; auto-pulls server-assigned IDs back). Read the outcome from the document: [Reading a result](references/cli-commands.md#reading-a-result) holds the `--json` contract and the minimum CLI version
+7. **Test** — `wayai send-message --json "Hello"`; read its `status` and `agent_reply`, and on a bad reply fix and test again ([Decide vs ask](#decide-vs-ask))
 8. **Report** — the three-line report ([How to talk to the user](#how-to-talk-to-the-user)). Do not commit unless the user asks
 9. **Go live** — `wayai publish` (or the platform UI) when the user asks: shows the preview→production diff, confirms, then first-publishes (clones preview → new production hub) or syncs subsequent changes. `push` first — it promotes the pushed preview state, not unpushed local edits
 
@@ -355,8 +355,8 @@ Read [`references/first-time-setup.md`](references/first-time-setup.md) before s
 1. **Credentials** — `wayai create-credential --name "openai-key" --service OpenAI` (one-time per org per credential)
 2. **Init** — `wayai init` (interactive) or `wayai init --org <uuid>`
 3. **Create files** — `wayai-ws/hubs/<hub>/hub.yaml` + `agents/*.yaml` + `agents/*.md`
-4. **Create** — `wayai create -y` creates the hub, non-OAuth connections, and applies all config (auto-binds the worktree). `create <folder>` when the workspace has more than one hub folder. (`wayai push -y` also auto-creates when it resolves to a single new folder; in a multi-hub workspace it requires `--hub`, so `create` is the explicit, unambiguous verb.)
-5. **Test** — `wayai send-message "Hello"`
+4. **Create** — `wayai create -y --json` creates the hub, non-OAuth connections, and applies all config (auto-binds the worktree). `create <folder>` when the workspace has more than one hub folder. (`wayai push -y` also auto-creates when it resolves to a single new folder; in a multi-hub workspace it requires `--hub`, so `create` is the explicit, unambiguous verb.)
+5. **Test** — `wayai send-message --json "Hello"`
 
 After the hub exists, follow the existing-hub workflow.
 
@@ -384,8 +384,8 @@ Read [`references/retiring-root-agents-md.md`](references/retiring-root-agents-m
 
 ## Common CLI Commands
 
-Every `wayai` command with its flags, one line each: hubs, bases, communities, case types, evals, conversations, analytics, reports. `pull`/`push` are one verb each, routed by workspace subtree; `wayai publish` promotes a hub while `wayai bases promote` promotes a base, and the two are never substituted for each other.
-Read [`references/cli-commands.md`](references/cli-commands.md) before running a command whose flags you have not checked in this session.
+Each command prints its own flags and examples: `wayai <command> --help`, which runs nothing. [`references/cli-commands.md`](references/cli-commands.md) indexes every command (what it is for, when to reach for it) with the rules no help carries. `pull`/`push` are one verb each, routed by workspace subtree; `wayai publish` promotes a hub while `wayai bases promote` promotes a base, and the two are never substituted for each other.
+Read the index before running a command you have not used in this session, and the command's `--help` before a flag you have not checked.
 
 ### Worktree scope
 
@@ -544,6 +544,6 @@ One reference per domain, following the hub navigation order. Concepts live in t
 | **Navigation** | [`references/navigation.md`](references/navigation.md) | App URL surface (`/chat`, `/support`, `/community`, `/join`, `/settings/...`), hub-detail tabs, query-string deep links — any time you hand the user a URL; how links open in the mobile apps, and the desktop app (where to get it, what it adds over a browser, its settings) |
 | **AGENTS.md files** | [`references/agents-md-template.md`](references/agents-md-template.md) | The per-hub / per-base folder memory pattern — what belongs in an `AGENTS.md`, and which of the two the CLI seeds |
 | **First-time setup** | [`references/first-time-setup.md`](references/first-time-setup.md) | Setting up from scratch: the state machine past the every-session update (rows 2–10), the handoff phrasing, the onboarding deeplinks and rules |
-| **CLI commands** | [`references/cli-commands.md`](references/cli-commands.md) | Every `wayai` command and its flags; the worktree scope (how it fills, what it refuses, changing it) |
+| **CLI commands** | [`references/cli-commands.md`](references/cli-commands.md) | An index of every `wayai` command and the rules its help does not carry; reading a result (`--json`); the worktree scope (how it fills, what it refuses, changing it); preview and production |
 | **Hub and agent YAML** | [`references/hub-and-agent-yaml.md`](references/hub-and-agent-yaml.md) | The annotated `hub.yaml` and `agents/<slug>.yaml` shapes |
 | **Root `AGENTS.md`** | [`references/retiring-root-agents-md.md`](references/retiring-root-agents-md.md) | Retiring a repo-root `AGENTS.md` an older CLI seeded: delete it, or replace it with a pointer, by harness |

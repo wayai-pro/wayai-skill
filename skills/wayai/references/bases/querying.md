@@ -1,6 +1,6 @@
 # Querying & search
 
-Deep how-to for reading a base: the `wayai bases sql` surface and its mandatory scoping, a worked SQL example gallery, `search`-field tuning (`x-search`), and datetime/timezone configuration. Open it when a read needs more than a single filter, when approximate matching returns the wrong things, or when datetimes come back in an unexpected zone. The entity model, the Filter DSL operators, and the day-to-day command shapes live in [`../../SKILL.md`](../../SKILL.md) and [`records.md`](records.md).
+Deep how-to for reading a base: the `wayai bases sql` surface and its mandatory scoping, a worked SQL example gallery, `search`-field tuning (`x-search`), and datetime/timezone configuration. Open it when a read needs more than a single filter, when approximate matching returns the wrong things, or when datetimes come back in an unexpected zone. The entity model and the Filter DSL operators live in [`README.md`](README.md) and [`records.md`](records.md); the day-to-day commands are indexed in [`../cli-commands.md`](../cli-commands.md#common-cli-commands).
 
 ## Table of Contents
 
