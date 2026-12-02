@@ -615,6 +615,8 @@ See [agents/native-tools.md](agents/native-tools.md) for available tools and the
 
 > **Important:** The Wayai connection is **automatically created and enabled** when a hub is created. No manual setup required.
 
+`hub.yaml` does not have to list it: `wayai pull` writes its block into `connections:`, and a push of a file without that block leaves the connection in place.
+
 This is the core native toolset providing:
 - **Conversation management:** Close conversations, transfer to team, update kanban status, schedule followups
 - **Agent orchestration:** Transfer to agent, consult agent
