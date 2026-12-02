@@ -409,9 +409,18 @@ if (status?.enum) statusSelect.replaceChildren(...status.enum.map((value) => new
 
 A base's `create` tool called with the `external_id` of a record that already exists **replaces that record whole**: every field the call leaves out is erased. So a form that shows only some of a record's fields must save through an `update` tool, which changes only the fields it sends, or through a create-only `create` that refuses a record already there with a 409 ([`create`, `update` and create-only](bases/toolsets.md#create-update-and-create-only)). A record write's answer carries `created`: `true` when the call made the record, `false` when it wrote over one.
 
+### Loading a Whole Catalogue
+
+A page that needs a whole list before it can draw (the plans of a coverage grid, the options of a picker, a price table) reads it in one call, never by walking a cursor-paged tool page after page. Each call is a round trip of its own, and one call against the [Limits](#limits): a list read 100 rows at a time waits for each page in turn, before the page can draw.
+
+- **Give it its own `list` Action without `expose_cursor`**, with `default_limit` at or above the list's size, at most 1000 ([Machinery params](bases/toolsets.md#machinery-params-hidden-by-default-expose_--default_)), and `default_fields` naming only the fields the page shows. Call it once, as the page starts, and draw from the answer's `data`.
+- **Its answer is never cut by size**, as a cursor page is at 256 KiB: it holds every matching row up to `default_limit`, carried twice (as `structuredContent` and as text). `wayai page check` reports its time and size.
+- **When the list outgrows it**, the answer holds `default_limit` rows and says so: `truncated: true` and a `truncation_note` beside `data`. Check `truncated`, and say on the page that the list is incomplete; never show a cut list as the whole one. Then narrow it with a filter.
+- **A list that can pass 1000 rows, or one the person scrolls** and loads more of as they reach its end, is a long list: read it a page at a time ([Showing a Long List](#showing-a-long-list)).
+
 ### Showing a Long List
 
-A page that shows a long list (stock, orders) reads it a page at a time, sorted and filtered by the server, through a `list` Action made for it with `expose_cursor: true`. [Lists a person scrolls](bases/toolsets.md#lists-a-person-scrolls-expose_cursor) has the Action, its arguments and how its cursor behaves. Never read a whole list, or a base, into the page.
+A page that shows a long list (stock, orders) reads it a page at a time, sorted and filtered by the server, through a `list` Action made for it with `expose_cursor: true`. [Lists a person scrolls](bases/toolsets.md#lists-a-person-scrolls-expose_cursor) has the Action, its arguments and how its cursor behaves. Never read a whole base into the page.
 
 - **Set it up:** upsert the Action, sync the connection's tools (`wayai sync-mcp --connection "<name>"`) so its tool list has `cursor` and `limit`, name the tool in `page.yaml`, and push. Until the tool list has them, a call sending either is refused with `VALIDATION_ERROR`, nothing sent, and `tools/list` shows the tool without them.
 - **The first page:** call the tool with its filters, its sort and a `limit`. The answer's `structuredContent` (and its text, the same JSON) holds the rows in `data` and, while more follow, `meta.next_cursor`.
@@ -828,6 +837,7 @@ The sandbox keeps page code from ever running with the WayAI app's origin or sig
 | Tools per page | 50 |
 | `tools/list` answer | The input schemas of at most 50 tools, 1 MiB of JSON |
 | One page of a list a person scrolls | `limit` rows, at most 100, and 256 KiB of them ([Showing a Long List](#showing-a-long-list)) |
+| A whole catalogue in one call | `default_limit` rows, at most 1000 ([Loading a Whole Catalogue](#loading-a-whole-catalogue)) |
 | A file saved for the person (`ui/download-file`) | One CSV or plain-text file, 5 MiB of UTF-8, a 120-character name |
 | Files a person is asked to save | 10 in any 10 minutes, across the pages open in one app window |
 | A copy of the view to print (`wayai/print`) | 5 MiB of UTF-8, `data:` images included |

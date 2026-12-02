@@ -463,7 +463,7 @@ wayai actions upsert search_invoices --base my-base --record-type invoices --ope
 ```
 
 - `default_fields` takes the same shape as the `fields` param — a comma-separated string or an array.
-- A hidden `limit` defaults to a generous page and surfaces a `"truncated"` flag in the response if it caps the result, so rows are never silently dropped. Set `default_limit` when you know the right page size, and `default_fields` to keep large records from filling the agent's context.
+- A hidden `limit` defaults to a generous page and surfaces a `"truncated"` flag in the response if it caps the result, so rows are never silently dropped. Set `default_limit` (1 to 1000) when you know the right page size, and `default_fields` to keep large records from filling the agent's context.
 - An **empty result** where the agent itself narrowed the search carries an `"empty_result_hint"` naming the parameters it supplied (names only, never values) with the recovery that actually works: verify the value for a required parameter, drop it for an optional one, simplify a raw `filter`. This is what breaks the guess → zero rows → guess-again retry loop. An empty page the agent did **not** cause gets no hint: no filters supplied, only a `base_filter` it cannot see, or a page past the last row.
 - Expose a param only when the agent genuinely needs to drive it. `"expose_filter": true` restores the raw Filter-DSL escape hatch for OR / nesting the typed params cannot express.
 - `"agent_minimal": true` named the old opt-in preset for this behavior. It is still accepted (existing config keeps working) but does nothing, since hiding is now the default — omit it in new Actions.
