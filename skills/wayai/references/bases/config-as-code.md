@@ -193,7 +193,7 @@ Re-running `create-preview` re-applies config onto an existing preview and leave
 Pass `--create-only` to fail instead — which is what you want for a throwaway per-run base, where
 landing on someone else's would corrupt both runs.
 
-Promote only on the user's yes to a dry run; roll back only on their yes after naming the promotion and what it reverts (`rollback` has no dry run) ([README.md](README.md#agent-guidelines-for-base-work)). A promotion carries config, never records: records reach production by `wayai records export` and `wayai bases import run` ([records.md](records.md#bulk-import)). Promote selectively with `--record-types`/`--triggers`/`--inbound-webhooks`/`--file-types`:
+Promote only on the user's yes to a dry run; roll back only on their yes after naming the promotion and what it reverts (`rollback` has no dry run) ([README.md](README.md#agent-guidelines-for-base-work)). A promotion carries config, never records or seed fixtures: records reach production by `wayai records export` and `wayai bases import run` ([records.md](records.md#bulk-import)). Promote selectively with `--record-types`/`--triggers`/`--inbound-webhooks`/`--file-types`:
 each narrows its own kind, and a kind you do not name is promoted in full. `promotions` lists prior
 promotions and `rollback` reverts one by id. Promotion is blocked if it would break a published
 toolset, remove a file type production still holds files of, change the `cascade` flag of a
@@ -294,7 +294,7 @@ wayai seed get <name> --base <preview>
 - **`adopt_record_types` takes such records over on purpose, and so does `exclusive_record_types`.** For a listed record type, a record
   sharing a row's external id is overwritten with the fixture's data and becomes the fixture's: the
   next `clear`, and a lease's release, removes it with the fixture's own rows. `reset` counts it in
-  `unowned_records.taken_over`. Opt-in, per fixture; it promotes with the fixture like its other fields. A
+  `unowned_records.taken_over`. Opt-in, per fixture. A
   type in `exclusive_record_types` is taken over the same way without being listed here: the fixture
   already owns every record of that type (its reset removes all the others), so an agent re-creating a
   seeded record there never fails the next run.
@@ -320,8 +320,10 @@ wayai seed get <name> --base <preview>
   counts those it removed (`removed`, of an exclusive record type) and those it took over
   (`taken_over`, of an adopted or exclusive type), with a count per record type, so a run learns what
   it touched beyond its own rows.
-- **Preview-only.** `apply`/`reset`/`clear` refuse production. The *definition* promotes with the base
-  like any other config; the data ops stay preview-scoped.
+- **Preview-only.** `apply`/`reset`/`clear` refuse production, and the *definitions* stay on the
+  preview: a promotion never carries them and a rollback restores none. A preview created from
+  another preview copies its fixtures; one created from production starts without them (the answer
+  warns when it left some behind), so push them from your config files.
 - **No trigger side-effects.** Applying or resetting a fixture is baseline setup and fires no
   triggers, so restoring data cannot cascade.
 

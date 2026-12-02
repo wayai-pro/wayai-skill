@@ -17,8 +17,8 @@ Organization                       ← account boundary; base tokens
 └── Base (production | preview)    ← one per app, domain, or tenant
     ├── CONFIG — edit in a PREVIEW, ship with PROMOTE (on the user's yes):
     │     record types (+ their external sources) · relationship types
-    │     · triggers · inbound webhooks · Actions · toolsets · seed fixture definitions
-    │     · file types
+    │     · triggers · inbound webhooks · Actions · toolsets · file types
+    │     (seed fixture definitions are config too, but stay on the preview: never promoted)
     └── DATA — read/write on ANY base, production included:
           records · relationships · files · attachments · batch writes
           (seed apply/reset/clear and seed leases run only on previews)
@@ -53,7 +53,7 @@ relationship**. Files repeat the pattern (**file type → file**).
 | **Executor** | A small HTTP service **you** deploy for what the platform can't call directly (custom logic, mTLS, SOAP, binary creds); receives a webhook trigger's deliveries signed once its signing secret is set; a source's calls are not signed yet | [executors.md](executors.md) |
 | **Action** | One record type + one operation, shaped and guarded (`filterable_fields`, `writable_fields`, `precondition`, `binding`) — or a **composite** of atomic multi-record steps, or a **SQL Action**: a fixed read-only query over the record types it declares, with typed parameters the agent fills. Its id is the agent-facing tool name | `wayai actions` — [toolsets.md](toolsets.md) |
 | **Toolset** | A curated MCP server composed of Action references (plus relationship, file, batch and SQL tools), served at `https://data-mcp.wayai.pro/t/<slug>/mcp` | `wayai toolsets` — [toolsets.md](toolsets.md) |
-| **Seed fixture / lease** | Named, reversible records+relationships baseline for hermetic agent evals. Definitions are config; `apply`/`reset`/`clear` are preview-only data operations. An actor-bound lease exclusively resets, owns, and clears fixture state for one eval run | `wayai seed` — [config-as-code.md](config-as-code.md) |
+| **Seed fixture / lease** | Named, reversible records+relationships baseline for hermetic agent evals. Definitions are config a preview keeps (a promotion never carries them); `apply`/`reset`/`clear` are preview-only data operations. An actor-bound lease exclusively resets, owns, and clears fixture state for one eval run | `wayai seed` — [config-as-code.md](config-as-code.md) |
 | **Base API token** | `rec_…` credential: grant-scoped (bases × record types × environments × permissions) or **toolset-bound** (its authorization IS one toolset's tool surface) | `wayai bases tokens` — [toolsets.md](toolsets.md) |
 | **Credential** | A secret held by a base, such as an API key, that its sources name as `credential:<name>` and place in a request header. Written after the source that names it, and stored with a rule derived from those sources: where it may be sent. Write-only | `wayai bases credentials` — [toolsets.md](toolsets.md#credentials-behind-a-bases-integrations) |
 
