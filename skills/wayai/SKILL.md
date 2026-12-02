@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.612
+version: 7.0.613
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -37,7 +37,7 @@ WayAI is where AI agents and people work together — serving your customers and
 
 ## Decide vs ask
 
-Default: act. Infer what is wanted from the request and pick defaults for the rest — a name from the business, the app's web chat as the channel, the AI provider whose key the organization already holds (a push links it by itself and warns when there is none or several), placeholder details the report names for the user to fill in. Build in preview, verify with `wayai send-message`, and on a bad reply fix and test again, at most five tries; then report what still fails. A change or a "why is it not working" is the same loop: diagnose, fix in preview, verify, report. A change that names no content ("change the greeting") is still a go-ahead: write it yourself, ship it, and say in the report what you chose. A request that names the job ("a support assistant for my bakery") is a known hub goal: state-machine row 5 asks nothing.
+Default: act. Infer what is wanted from the request and pick defaults for the rest — a name from the business, the app's web chat as the channel, the AI provider whose key the organization already holds (a push links it by itself and warns when there is none or several), placeholder details the report names for the user to fill in. Build in preview, verify with `wayai send-message`, and on a bad reply fix and test again, at most five tries; then report what still fails. A change or a "why is it not working" is the same loop: diagnose, fix in preview, verify, report. A change that names no content ("change the greeting") is still a go-ahead: write it yourself, ship it, and say in the report what you chose. A request that names the job ("a support assistant for my bakery") is a known hub goal: [state-machine row 5](references/first-time-setup.md#state-machine) asks nothing.
 
 Ask first, or hand the step to the person, only for these kinds of things (categories, not a full list) — and every ask-first rule below or in a reference still holds:
 
@@ -490,15 +490,11 @@ Only preview hubs are editable. `wayai pull` also writes the linked production h
 
 ## First-time setup (cold start)
 
-The user's entry point is `wayai.pro`, whose onboarding section carries the install command and the example prompt. Once the skill loads (here), this section drives everything from "skill loaded" to "hub responding to test messages." The agent must self-bootstrap from this section alone — returning users (second hub, new project) skip the page.
+The user's entry point is `wayai.pro`, whose onboarding section carries the install command and the example prompt. Once the skill loads (here), this section and [`references/first-time-setup.md`](references/first-time-setup.md) drive everything from "skill loaded" to "hub responding to test messages." The agent must self-bootstrap from these two alone — returning users (second hub, new project) skip the page.
 
 **Always start by running `wayai status --json`.** It returns a single state snapshot. Branch from the result; re-run between steps to confirm progress before moving on (idempotent).
 
-### Phrasing templates (use verbatim)
-
-- **Agent action** — act silently ([How to talk to the user](#how-to-talk-to-the-user)).
-- **User handoff** — exactly one URL, one action, one return signal:
-  - "Open `<URL>`. Do `<one action>`. Tell me when done."
+Read [`references/first-time-setup.md`](references/first-time-setup.md) before setting up a new person, organization, workspace or first hub: it holds the rest of the state machine (rows 2–10: sign-in, organization, git repository, workspace scope, the assistant's goal, the AI provider key, OAuth connections, generating, pushing and testing the hub, going live), the handoff phrasing, the deeplinks and the rules. Rows 1–1c below run every session.
 
 ### State machine
 
@@ -507,34 +503,6 @@ The user's entry point is `wayai.pro`, whose onboarding section carries the inst
 | 1 | CLI missing (`wayai --version` not found) | Agent runs `npm i -g @wayai/cli@latest`. |
 | 1b | No harness skill install present at project root (none of `<root>/.claude/skills/wayai/SKILL.md`, `<root>/.opencode/skills/wayai/SKILL.md`, `<root>/.agents/skills/wayai/SKILL.md` exists, where `<root>` is `git rev-parse --show-toplevel` or cwd if not in a git repo) | **If you are Claude Code, first `mkdir -p <root>/.claude`** — the `skills` installer links Claude Code's `.claude/skills/wayai` only when `.claude/` already exists, else it silently skips it while still printing "symlinked: Claude Code". Then run `npx skills add wayai-pro/wayai-skill --skill wayai -y` from `<root>`. After it completes, verify **your own harness's** path resolves (Claude Code → `<root>/.claude/skills/wayai/SKILL.md`, following the symlink; other harnesses → `<root>/.agents/skills/wayai/SKILL.md`). If it resolves, re-read the installed `SKILL.md` and continue in the same turn. If it doesn't but `<root>/.agents/skills/wayai/SKILL.md` exists, self-heal: `mkdir -p <root>/.claude/skills && ln -sfn ../../.agents/skills/wayai <root>/.claude/skills/wayai`, then re-verify. If still nothing, surface the install error and halt — do not silently exit (would loop on re-entry). |
 | 1c | `skill.installed: true`, `skill.latest` is set, and `skill.latest` is newer than `skill.version` (CLI nightly check populates `skill.latest`) | Agent runs `npx skills add wayai-pro/wayai-skill --skill wayai -y` from `<root>` to refresh the install in place, then re-reads the refreshed `SKILL.md` and continues in the same turn. On install failure, surface the error to the user and continue with the existing skill. |
-| 2 | `auth.logged_in: false` | Agent runs `wayai login` (opens browser). User handoff: "Open the page that just opened. Sign in or sign up. Tell me when done." |
-| 3 | `auth.logged_in: true`, `orgs: []` | Ask once: "What name should your WayAI account use? (usually your company name)". Then agent runs `wayai org create "<name>"` and re-runs `status --json` to pick up the new org. (Manual fallback only if the CLI create errors: open `https://app.wayai.pro/settings/organizations/new`.) |
-| 3b | `git rev-parse --show-toplevel` fails (cwd is not in a git repo) | The CLI requires git for workspace detection. **Before acting, surface the resolved cwd and confirm with the user** — handoff: "I'll keep your setup in this folder: `<cwd>`. OK, or a different folder?" This prevents accidentally initializing a repo in `~` or another unintended directory. After confirmation, agent runs `git init` in cwd. Then checks `git config --global user.name` and `git config --global user.email`; if either is empty, asks the user once for their name and email and runs `git config --global user.name "<name>"` / `git config --global user.email "<email>"`. A GitHub remote is not required for the onboarding flow — only set one up later if the user wants the GitOps/CI loop. |
-| 4 | `workspace.scoped: false` and `repo_scope_blocker: null` | Agent runs `wayai init --org <active_org.id>` — writes the org binding into `wayai-ws/wayai.yaml`, the repo's one committed workspace manifest. |
-| 4b | `workspace.scoped: false` and `repo_scope_blocker` is set | **Do NOT run `wayai init`** — it rewrites `wayai-ws/wayai.yaml` and cannot fix a repo whose two config files disagree. For `kind: "conflict"`, tell the user both organization ids and ask which one this repo belongs to, then delete or correct the root `.wayai.yaml`. For `kind: "invalid"`, show the named file and its `detail` and ask the user to fix it. Re-run `status --json` afterwards. |
-| 5 | Workspace scoped, hub goal not yet known ([Decide vs ask](#decide-vs-ask)) | User handoff: "What should your assistant do, and who will talk to it?" |
-| 6 | No LLM credential created for the chosen provider (one naming no service doesn't count: a push never picks it) | User handoff: "Your assistant needs a key from an AI provider (OpenAI, Anthropic or Google) to answer. Paste it here." Then agent runs `wayai create-credential --name <name> --service <connector name: OpenAI, Anthropic, Google AI Studio, …> --stdin`. |
-| 7 | Hub needs an OAuth connection (WhatsApp / Instagram / MCP OAuth) | Instagram cannot be connected yet: say so. Otherwise apply the **OAuth connection handoff** (Connections & Credentials → OAuth connection handoff): send the full-path connections deeplink for the connector, wait for completion, then `wayai pull -y`. The same handoff applies any time an OAuth connection is needed later, not only here. |
-| 8 | Prerequisites met | Read [`references/canonical-example/README.md`](references/canonical-example/README.md) once for end-to-end wiring, then generate `wayai-ws/hubs/<hub>/hub.yaml` + `agents/*.yaml` + `agents/*.md` from the user's description (per-domain refs below for individual shapes), then `wayai create -y` to create + push the new hub (`wayai push -y` also auto-creates when the workspace has just this one new folder). |
-| 9 | Push succeeded | If the push warned that a connection "was created without its key", resolve it first: create a credential for the provider if none exists (row 6), then add `credential: "<name>"` to that connection in `hub.yaml` in place of its `no_auth: true` line, and push again. The connection already exists, so only `credential:` links one now. Agent runs `wayai send-message`, fixes and tests again per [Decide vs ask](#decide-vs-ask), then ends with the three-line report ([How to talk to the user](#how-to-talk-to-the-user)). |
-| 10 | User asks to make it live | Agent runs `wayai publish` — shows the preview→production diff, then confirms (or `wayai publish -y` to skip the prompt). First publish clones preview → a new production hub; later runs sync. **Paid plans only** — if the CLI reports publishing requires a paid plan, manual fallback: open the publish deeplink below to upgrade + Publish in the UI. |
-
-### Deeplinks (canonical URLs — never breadcrumbs)
-
-| State | URL |
-|-------|-----|
-| 3 (org create — manual fallback) | `https://app.wayai.pro/settings/organizations/new` |
-| 6 (credential pre-fill) | `https://app.wayai.pro/settings/organizations/<org_id>/credentials?service=<connector name, e.g. OpenAI>&name=<key-name>&prefill=true` |
-| 7 (OAuth connection) | `https://app.wayai.pro/settings/organizations/<org_id>/hubs/<hub_id>/connections?connector=<whatsapp\|instagram\|mcp-server>` |
-| 10 (publish — manual fallback) | `https://app.wayai.pro/settings/organizations/<org_id>/hubs/<hub_id>/overview?action=publish` |
-
-### Rules
-
-- Detect, don't assume — every step starts with a fresh `wayai status --json`.
-- User handoffs get one URL, one action, one return signal.
-- Never invent URLs outside the table above. Never instruct "go to Settings → …" — always a deeplink. For non-onboarding URLs see [`references/navigation.md`](references/navigation.md).
-- Hub scoping: infer the goal, channel and LLM provider from the request and what already exists; ask only for what is missing and blocking ([Decide vs ask](#decide-vs-ask)).
-- Do not commit anything created during onboarding unless the user asks; no question about it at the end.
 
 ## Workflow
 
@@ -577,172 +545,17 @@ After the hub exists, follow the existing-hub workflow.
 
 ### Retiring the old root `AGENTS.md`
 
-Older CLIs seeded a **repo-root** `AGENTS.md` (plus a `CLAUDE.md` holding `@AGENTS.md`) as a session bootstrap: get current, then load this skill. Nothing writes or refreshes it any more, so what it says is frozen at whatever release seeded it while the real procedure keeps moving — a copy that still names an install command or a startup step this skill has since changed will quietly send you down the wrong one. Its content is also entirely redundant now: everything in it is stated here. Retire it the first time you work in a repo that still has one — this is about the **repo root** only; hub- and base-folder `AGENTS.md` are memory and stay.
-
-Identify it: the seeded file is titled `# Working with WayAI`, and its whole body is a "check for updates, then load the WayAI skill" bootstrap plus a few lines on talking to the user — no project-specific content. (A copy from an older release may instead describe **two** skills to install and load; the WayAI and Data surfaces merged into this one skill, so that one is doubly out of date.) Then:
-
-**First, check whether that file is how you got here.** Harnesses differ, and this decides the action:
-
-- **You load skills from your own skills directory** (Claude Code → `.claude/skills/`, OpenCode → `.opencode/skills/`) → the root file is doing nothing for you. **Delete it**, and delete `CLAUDE.md` too if it is the one-line `@AGENTS.md` shim.
-- **You auto-load `AGENTS.md` instead** (Codex, Cursor, Aider) → that root file may be the only thing that pointed you at this skill, and deleting it would leave the next session with no entry point. **Keep the file and replace the stale bootstrap with a pointer**, so nothing is frozen but the hop survives:
-
-  ```text
-  # Working with WayAI
-
-  Load the WayAI skill at the start of every session, before anything else:
-  `.agents/skills/wayai/SKILL.md`. It holds the real instructions.
-  ```
-
-Either way, if the file also carries **your own notes**, keep those — replace or delete only the seeded bootstrap part. A root `AGENTS.md` that is entirely your own content was never the CLI's; leave it alone.
-
-Everything the bootstrap used to say now lives in this skill: the update discipline is in [Agent Guidelines](#agent-guidelines), the procedure in [Workflow → Existing hub](#existing-hub).
+An older CLI seeded a repo-root `AGENTS.md` titled `# Working with WayAI` (often with a `CLAUDE.md` holding `@AGENTS.md`): a frozen bootstrap that may name steps this skill has since changed. Retire it the first time you work in a repo that still has one; hub- and base-folder `AGENTS.md` are memory and stay.
+Read [`references/retiring-root-agents-md.md`](references/retiring-root-agents-md.md) before deleting or rewriting a root `AGENTS.md`: whether to delete it or replace it with a pointer depends on how your harness loads skills.
 
 ## Common CLI Commands
 
-```bash
-wayai update            # Update CLI (run before any operation)
-wayai login             # OAuth — or `wayai login --token` for headless/CI
-wayai logout            # Sign out and clear stored credentials
-wayai whoami            # Show the authenticated identity
-wayai 2fa verify        # Enter a two-step code for this session, when a command asks for one (--recovery for a recovery code)
-wayai org create        # Create a new organization (you become its owner): `wayai org create "<name>"` [--region <r>] [--json]
-wayai org pull          # Org-as-code: fetch org-level shared skills → wayai-ws/org/
-wayai org push          # Org-as-code: apply local org skills to the platform (fans out to linked hubs); `wayai org diff` previews
-wayai create-credential # Create org credential (--name, --service <connector name> (required; a create without one is refused), --type only when the service takes several, --org, --stdin; REST API, External Resources and MCP Server keys are entered on the connection instead)
-wayai update-credential # Rotate/edit an org credential (--name <cred>; --stdin/--secret rotates the secret, --rename, --description, --tag, --environment)
-wayai bind-seed-connection  # Bind a preview hub's eval seed connection to the base its evals seed — --connection <name> --base <base_id>, the base's write:seeds token on --stdin (or prompted). The token is used once and never stored; see references/evals.md
-wayai set-connection-credential  # Set a connection's credential directly — --connection <name> + either --org-credential <name> (link) or --field <f> --stdin (raw secret: unlinks only that field's org credential). Works on preview + production (the sanctioned production-credential write)
-wayai init              # Scope this repo to an org in wayai-ws/wayai.yaml (interactive — creates an org inline if you have none); --org <uuid> to skip prompt
-wayai migrate           # Move a legacy workspace/ + root org/ layout to wayai-ws/, and copy a root .wayai.yaml org binding into wayai-ws/wayai.yaml (the root file is KEPT — older CLIs still need it)
-wayai pull              # Pull hub config from platform (-y skips confirmation; auto-binds worktree on first pull). Also writes the linked production hub as a read-only mirror folder. A YAML file that reads as the same config, keys in the same order, is left as it is, comments included; one whose config or key order changed is rewritten whole, without them
-wayai push              # Push local changes (-y skips confirmation; auto-pulls IDs back). Auto-creates a lone new folder; a multi-hub workspace needs --hub or `wayai create`
-# `pull`/`push` are ONE verb each, routing by workspace subtree: `hubs/<hub>` (above), `bases/<base>` (the Data surface)
-#   `communities/<community>` (references/communities.md) — a community only by the flag, a positional or its folder as cwd —
-#   or `cases/<space>/<type>` (references/cases.md) — a case type only by a positional or its folder as cwd.
-# The target resolves in this order: the `--hub`/`--base`/`--community` flag → a positional → the folder you are cd'd into →
-#   `wayai-ws/wayai.yaml`'s `default_hub`/`default_base` → the sole folder across the hubs and bases subtrees.
-# So in a workspace holding BOTH a hub folder and a base folder, a bare `wayai pull` is refused as ambiguous.
-# Name the subtree — `wayai pull bases/crm`, `wayai push hubs/support` — or declare ONE default in wayai-ws/wayai.yaml.
-# An invocation naming a target in BOTH subtrees is refused, never merged; run the two it prints, one at a time.
-wayai pull bases/<base> # Pull a base's config into wayai-ws/bases/<base>/ (-y skips the overwrite confirm; auto-binds; mirrors a production origin read-only)
-wayai push bases/<base> # Push a base folder to its PREVIEW base (--dry-run to stop after the diff; --prune to apply removals). Production is `wayai bases promote`, never push
-wayai create [folder]   # Explicitly create a new hub from an idless folder, then push (--label names the preview). The discoverable verb when a workspace has more than one hub folder
-wayai diff              # Dry-run diff of local files vs preview (read-only); --production diffs vs the linked production hub
-wayai replicate [hub]   # Clone a hub (preview or production) into a new sibling preview; --label <l> names it. Pulls the new preview into its own folder
-wayai relabel <label>   # Set a preview hub's label (--clear removes it; --hub to target). Renames the local folder. The server-owned way to change preview_label
-wayai publish           # Promote the preview to production (alias: wayai sync). Auto-detects first-publish (clones preview → new production) vs sync (pushes changes to the linked production); shows the preview→production diff and confirms (-y skips). Paid plans only. `wayai push` first — promotes the pushed preview state
-wayai use <selector>    # Scope this worktree to a hub, base, community or case space (UUID, folder name, hubs/<n>, bases/<n>, communities/<n>, cases/<space>, --hub/--base/--community). Replaces that axis; `--add` widens it instead
-wayai unbind [<sel>]    # Drop one entry from the worktree scope; bare, it clears the whole scope (every axis)
-wayai send-message      # Test message to a hub (preview or production). -c <id> continues a conversation
-                        # `-f, --file <path>` attaches a file (repeatable, max 20, ~7 MB/request) delivered exactly as a real channel does — this is how image/document behaviour gets exercised in the dev loop. Message text is optional when a file is attached (an attachment-only send mirrors a photo with no caption). Images reach the model as a signed URL, not base64
-wayai alerts            # Active connection/credential alerts for a hub (Status & Notices). RUN THIS FIRST when a hub misbehaves (audio/TTS not delivered, agent not replying, a tool failing) — an invalid/expired provider key shows as `connection_auth` (usually 401) here instead of forcing a guess from code. --hub <uuid|name>, --json
-wayai conversations     # List or inspect conversations (default text view omits message_id — use --json or `observability` to discover ids)
-                        # `--status <agent|team|ended>` combines with `--period 7d` / `--from` / `--to`, which bound LAST ACTIVITY: `--status team --to <date>` is the idle human-queue check ("waiting on a person, nothing since <date>"). Without `--status` AND without `--org`/`--all`, a bare `--period`/`--from`/`--to` reads the analytics history instead, which bounds conversation START and covers ended conversations only
-                        # `--org <organization_id>` / `--all` list across the hubs `wayai list` enumerates plus the production hubs those name as parents — one command instead of a loop. These always read the live listing (open + ended, windowed on LAST ACTIVITY), with or without `--status`. A production PARENT you cannot read is named as skipped and does not fail the run. A production hub whose PREVIEW you cannot see is not enumerable anywhere, so it is NOT covered and NOT reported at all — reach it with `--hub <id>`. `--limit`/`--offset` are per hub; a hub in scope that refuses is named and the command exits non-zero rather than reporting a smaller queue, and an empty scope is reported as such, never as an empty queue
-                        # `wayai conversations <id> observability` — list LLM turns with message_id, latency, tool_calls (assistant turns only)
-                        # `wayai conversations <id> observability --message-id <id>` — full record for one turn (prompt, completion, tool calls, tokens; --json for raw)
-                        # `wayai conversations <id> annotate --set key=value [--type numeric|categorical|text]` — set a post-hoc business outcome (e.g. customer_purchased=true) on an ended conversation as an analytics dimension; repeat --set for multiple keys (needs the hub within its conversation_retention_days window)
-wayai delete-history    # Clear conversation history (testing). Full history (no --conversation-id) ALSO clears the user's user-scoped hub state, so the next send-message is a true cold-open; --conversation-id <id> deletes just one conversation and never touches state
-wayai sync-skills       # Sync skills to provider connections; --connection-id <uuid> to scope
-wayai sync-mcp          # Re-discover an MCP or Base Toolset connection's tools (refresh stale schemas); --connection <name|uuid>; --check reports drift read-only (CI, exit 1 on drift)
-wayai analytics         # Summary + per-variable aggregates; --metric, --filter, --period, --json
-wayai analytics query   # Structured ClickHouse query (multi-variable, group_by, correlations)
-wayai analytics sql     # Raw single-SELECT SQL over `conversation` (one row per conversation) and `message` (per-message tokens/cost/operations — the surface for cost analysis); --schema prints both catalogs + the message-grain rules (`data.*` paths need `toFloat64OrNull(toString(...))` for numerics, `toString(...)` for grouping); --limit, --json
-wayai evals             # List eval scenarios for the hub (--enabled / --disabled)
-wayai evals sql         # Raw single-SELECT SQL over the hub's eval result rows ("SELECT …"; --schema prints the column + eval-score-path catalog; --limit, --json)
-wayai run-eval          # Run a scenario set's enabled evals (sole set by default; --set to pick on multi-set hubs; repeatable --eval <name> runs ONLY those scenarios and --runs 2,6 only those repetitions of one; --pacing conservative|balanced|fast|<ms> to throttle run dispatch; --call-mode runs every turn the way a live voice call runs it; waits inside --timeout for a fixture held by another session or for transient base write backpressure — --no-queue fails fast and --no-wait implies it; asks before a fixture reset removes or takes over records the fixture does not own, and -y, CI or a pipe proceeds and prints the counts; a fixture row colliding with a record the fixture does not own stops the launch, naming the records, unless the fixture lists its type in adopt_record_types or exclusive_record_types; exits 1 if --timeout expires with the session still running)
-wayai eval-results      # Inspect eval results (--session <id> or --eval <name>; --runs for per-run detail, --json for raw)
-wayai eval capture      # Capture production conversation as eval YAML (<conversation_id> [--set <name>])
-wayai eval journey capture  # Capture a conversation's FULL transcript as a journey (<conversation_id> [--name <n>]); then `wayai pull` to sync it to journeys/<slug>.yaml
-wayai eval session stop     # Cancel a running eval session (<session_id>) — recovery when a run-eval died without cancelling its own session
-wayai eval session delete   # Delete an eval session + its run history (<session_id>, or --all for every session on the hub; -y to skip confirm)
-wayai eval call         # Place scored voice calls for a journey whose responder is the pilot_voice agent (--journey <name|id>, --runs, --clips <dir> or OPENAI_API_KEY, cost caps); needs `npm install -g @roamhq/wrtc@0.10` once — see references/evals.md
-# Journeys are hub-as-code: edit journeys/<slug>.yaml and `wayai push` (pull after first create to sync step ids)
-wayai list              # List organizations and hubs
-wayai dimensions        # An organization's access dimensions and values (changes: organization admins): list, create <dim> --label, relabel, add-value <dim> <value> --label, relabel-value, retire-value, restore-value (never delete); --org, --json. See references/bases/access.md
-wayai access explain    # The access set a hub agent's toolset calls send for a person, which layer removed each value, and the persons each call is for (person ids to organization admins only): --agent <agent_id> [--hub <uuid|folder>] [--user <user_id> — anyone but yourself needs an organization admin] [--json]
-wayai communities       # An organization's communities (owners and admins; browser `wayai login` only): list, join-link get|rotate|off <community>, stats <community>, access list|add|set-tiers|remove <community> [<email>…] (the access list: whom an invite-only community admits, and the tiers each entry gives; add [--tier <name>]… gives the emails' entries tiers, set-tiers <email> <tier>…|--none replaces an entry's tiers and removes no one, remove takes out the members the email admitted); rooms <community>; read <community> <room> [--post <post_id>] [--before <n>]; send <community> <room> <text>|--body-file <path|-> [--title <t>|--reply-to <post_id>] [--image <path>] (as you; an announcement notifies every member and asks first); --org, --json, -y. See references/communities.md
-wayai contacts          # Browser `wayai login` only. Person links and the deny list (every hub toolset call reads them): link-person <person_id> --to <person_id|contact_id> / unlink-person (org:write), person-links <person_id>, lookup-person <person_id>, deny-person / undeny-person <person_id|contact_id>, denied-persons [--cursor] [--limit] (organization admins) (references/bases/access.md#person-links-and-the-deny-list); --org, --json
-wayai cases connect     # Connect this machine's code agents to ONE case (browser `wayai login` only; you approve it in the web app). Working the case — connect, clone, the work commands — is the operator skill `wayai-cases`, installed in the case's clone; inside a clone the CLI refuses your sign-in for every command but login, logout and cases connect. See references/cases.md
-wayai cases type        # A case type as files in a type folder: `type pull <org_id> <space_id> <type_id>`, `type diff`, `type push`, `type skills add|remove|refresh` (linked organization skills) (a space administrator, your own sign-in). See references/cases.md#case-types-as-files
-wayai pull communities/<community_id|folder>   # A community's settings, rules, join link state, rooms and courses as files (named explicitly, never by a bare pull); push applies them to the LIVE community (asks first; --dry-run, --theirs on pull)
-wayai pull cases/<space>/<type>                # A case type as files in wayai-ws/cases/<space>/<type>/ (a space administrator, your own sign-in; named explicitly, never by a bare pull; first pull: cases/<space_id>/<type_id>); push sends it as a draft a person publishes in the web app. See references/cases.md#case-types-as-files
-wayai status            # Show workspace status
-wayai report create     # Create platform bug report (--title, --description, --hub, --conversation, --error). With --hub, auto-attaches the hub's active alerts so triage sees a credential/connection cause up front — check `wayai alerts` yourself first, it's often not a platform bug
-wayai report edit       # Amend your own pending report (<id> --title/--description/--error/--steps/--context)
-wayai report list       # List your reports (newest first; --status <s>, --json)
-wayai report get        # Show a report's status + message thread (<id>, --json)
-wayai report accept     # Accept a shipped fix (<id>) → addressed
-wayai report contest    # Contest a shipped fix or a dismissal (<id> --reason "...") → back to triage
-
-# Bases — the Data surface. A base is org-level and a separate entity from a hub.
-# `use`/`unbind` are local (this worktree's scope file) and DEPRECATED — prefer
-# `wayai use bases/<id>` / `wayai unbind bases/<id>`; every other command below
-# reaches the platform. Full grammar: references/bases/.
-wayai bases list        # List bases (--tag to filter)
-wayai bases get <id>    # Show one base
-wayai bases create <id> --name "<name>"        # Create (--environment preview|production)
-wayai bases update <id> --name/--tags/--timezone/--settings/--integrations
-wayai bases rename <id> --name "<name>"        # Display name only — the id/slug is immutable
-wayai bases tag <id> --tags a,b                # Replaces the existing tags; names must exist as organization tags
-wayai bases delete <id>                        # Tombstone (a production base: the org owner only); --purge (preview only) destroys storage
-wayai bases create-preview <origin-id> --name "<name>"   # Clone config into a new preview
-wayai bases list-previews <origin-id>
-wayai bases promote <production-id> --from <preview-id>  # NOT `wayai publish`, which promotes a HUB
-wayai bases rollback <production-id> --promotion <id>
-wayai bases promotions <production-id>
-wayai bases use <base>  # Deprecated alias of `wayai use bases/<id>` (see Worktree scope)
-wayai bases unbind      # Deprecated alias — clears only the base axis of the worktree scope
-wayai bases import run <record_type> --file <rows.ndjson> --base <id>   # Bulk load: one {external_id, data} per line, 1,000 rows a chunk, idempotent by external_id, resumable, undone with `bases import rollback`; triggers do not fire; needs write:imports
-wayai records export <record_type> --base <id> [--out <file>]   # That NDJSON from a base's records (keyed by external_id) — how records reach production: export from the preview, import into production; promote carries config only
-wayai records query <record_type> --base <id> --search <field>=<text>   # Fuzzy match, ranked by closeness (shorthand for the Filter DSL `search` operator; --filter for the rest)
-wayai bases batch --operations <json|@file> --base <id>   # Up to 1,000 record/relationship operations in one all-or-nothing transaction; triggers fire as for single writes
-wayai bases tokens|secrets|sql|providers ...   # namespaced — each names a concept WayAI already owns
-
-# Everything INSIDE a base is its own top-level namespace, each taking --base <id>:
-wayai records | record-types | relationships | relationship-types | query-relationships
-wayai files | file-types | attachments | toolsets | actions | triggers | inbound-webhooks | seed
-wayai files pull|push <file_type> --base <id> [--folder <path>]   # A file type's files as a local folder (knowledge as code). DATA, not config: writes any base, production included. Push shows the diff; a file changed, deleted or created on the base since your pull is a conflict, not written (a new file is sent create-only — references/bases/files.md)
-wayai knowledge refresh-preview --org <id> --base <knowledge base>   # Copy the knowledge base's production files into its preview, after creating it and whenever it should be current again (references/bases/files.md)
-```
-
-`wayai bases --help` (and `wayai <namespace> --help`) prints the full tree; the grammar for every command above is in [`references/bases/`](references/bases/README.md). Two collisions worth holding onto: `wayai use`/`wayai unbind` maintain **one** worktree scope covering hubs, bases, communities and case spaces (the selector says which — `wayai use bases/crm` vs `wayai use <hub-uuid>`), so `wayai bases use`/`wayai bases unbind` are deprecated aliases for the base axis alone; and `wayai publish` promotes a hub while `wayai bases promote` promotes a base. Hubs and bases are different entities — never substitute one for the other.
-
-**Closing the loop on a report you filed.** After triage escalates and the fix ships, your report
-moves to `shipped` — you'll get an email, and `wayai login`/`wayai status` remind you once (or find it
-with `wayai report list --status shipped`). Read `wayai report get <id>` (status + the fixer's note in
-the thread), then `accept` if it works or `contest --reason "..."` if it doesn't. You can also `contest` a `dismissed` report you believe is real — it routes back to triage.
-Contests are bounded (a cap, and triage may mark a dismissal final); past those, contact support.
-
-Most commands accept `--hub <uuid|folder>` to disambiguate when multiple hubs live in `wayai-ws/hubs/`.
+Every `wayai` command with its flags, one line each: hubs, bases, communities, case types, evals, conversations, analytics, reports. `pull`/`push` are one verb each, routed by workspace subtree; `wayai publish` promotes a hub while `wayai bases promote` promotes a base, and the two are never substituted for each other.
+Read [`references/cli-commands.md`](references/cli-commands.md) before running a command whose flags you have not checked in this session.
 
 ### Worktree scope
 
-Each git checkout (main or linked worktree) carries a **scope**: a set of hubs, a set of bases, a set of communities and a set of case spaces, in one file at `<git-dir>/wayai-scope` (per-checkout, never tracked).
-
-```yaml
-hubs: [11111111-1111-1111-1111-111111111111]
-bases: [crm, billing]
-communities: [6b1e0000-0000-4000-8000-000000000001]
-cases: [22222222-2222-4222-8222-222222222222]
-```
-
-It is a routing tripwire, not a concurrency lock (it does not coordinate concurrent edits) and not authorization (grants are the security boundary). It never *selects* a target either — it only refuses one.
-
-**How it fills up.** Each axis is seeded independently by the first successful pull/push/create into a checkout whose set for that axis is empty. After that it only grows on purpose: an automatic bind never appends to a non-empty set.
-
-**How it is enforced.** `wayai pull`, `wayai push`, `wayai publish` and `wayai relabel` refuse to run against a hub outside a non-empty `hubs` set; `wayai pull bases/<base>` and `wayai push bases/<base>` refuse a base outside a non-empty `bases` set; `wayai pull communities/<x>` and `wayai push communities/<x>` refuse a community outside a non-empty `communities` set; `wayai pull cases/<space>/<type>` and `wayai push cases/<space>/<type>` refuse a case type whose space is outside a non-empty `cases` set. Creating a *new* hub or base in a checkout already scoped on that axis is refused the same way.
-
-**Changing it.**
-
-```bash
-wayai use <selector>          # replace that axis with this one target
-wayai use --add <selector>    # widen: add one target to that axis
-wayai unbind <selector>       # drop one entry
-wayai unbind                  # clear the whole scope, every axis
-```
-
-A selector names the axis the same way `pull`/`push` do: a bare UUID is a hub, `bases/<id>` and `--base <id>` are a base, `hubs/<name>` and `--hub <x>` a hub, `communities/<folder|id>` and `--community <x>` a community, `cases/<space folder|space_id>` a case space, and a bare folder name is looked up in the hubs and bases subtrees (present in both → refused, never guessed; never a community or a case space). `wayai status` shows the current scope; `status --json` carries it as `worktree_scope`.
+Each checkout carries one scope (hubs, bases, communities, case spaces) that `pull`, `push`, `publish` and `relabel` refuse to leave. Read [CLI commands → Worktree scope](references/cli-commands.md#worktree-scope) before changing it with `wayai use` or `wayai unbind`.
 
 A worktree legitimately scoped to several entities is normal — a base serving several hubs, or delegation wiring hub A to hub B. Widen with `--add` for those; do not clear the tripwire to get past them.
 
@@ -820,160 +633,10 @@ wayai-ws/                                # All WayAI config-as-code (init create
 
 Preview hub folders use `hub-slug--<preview_label>` or `hub-slug--<hub_id_prefix>` for disambiguation; the linked production hub mirrors to the bare `hub-slug` (no suffix). **Existing repos** that still use the legacy `workspace/` + root `org/` layout keep working (the CLI reads either) — run `wayai migrate` to move to `wayai-ws/`.
 
-## `hub.yaml` Shape
+## `hub.yaml` and `agents/<slug>.yaml` Shapes
 
-```yaml
-version: 1
-hub_id: "abc-123-def"           # set by `wayai pull` — do not edit
-hub_environment: preview         # set by `wayai pull` — do not edit
-preview_label: experiment-a      # server-owned, set by `wayai pull` — do not edit (only on previews; sets the hub folder's `--<label>` suffix). Editing here is IGNORED on push (push warns); change it with `wayai relabel <label>` / `--clear`, or set it at creation with `wayai create --label` / `wayai replicate --label` / `wayai push --label`
-
-hub:
-  name: Customer Support
-  # description: Handles refunds, order status, and billing questions   # optional, human-facing
-  hub_type: chat                 # chat | task
-  ai_mode: pilot+copilot         # pilot | copilot | pilot+copilot | turned_off
-  timezone: America/New_York
-  non_app_permission: everyone
-  # tags: [retail, vip]          # org tag slug names (create in UI first); gate which org credentials this hub can resolve. Omit to leave unchanged; [] clears; only an org admin may change them. See references/connections.md#organization-tags
-  # auto_close_inactive_days: 7  # force-close a conversation after N days of inactivity (see Hub Settings)
-  # conversation_retention_days: 7  # keep an ended conversation's DO alive N days for post-hoc `annotate` (see Hub Settings)
-  # display_names: { en: Customer Support, pt: Atendimento ao Cliente, es: Atención al Cliente }   # end-user name per app language (see Hub Settings)
-  # welcome_messages: { en: "Hi! How can I help?", pt: "Olá! Como posso ajudar?", es: "¡Hola! ¿Cómo puedo ayudar?" }
-  # starter_questions: { en: ["Where is my order?"], pt: ["Onde está meu pedido?"], es: ["¿Dónde está mi pedido?"] }   # up to 4 per language
-  # end_user_daily_message_limit: 50   # messages one end user may send in the app per 24 hours; null removes it (see Hub Settings)
-  kanban_statuses:               # full field specs + constraints: references/kanban.md
-    - slug: new
-      name: New
-      order: 0
-      color: "#22c55e"
-      isInitialStatus: true
-      allowed_next_statuses: [in_progress, waiting_for_customer, resolved]
-    - slug: in_progress
-      name: In Progress
-      order: 1
-      color: "#3b82f6"
-      triggersAgentResponse: true   # transition fires an agent turn; can carry additional_context_schema + additional_instructions (see references/kanban.md)
-      allowed_next_statuses: [waiting_for_customer, resolved]
-    - slug: waiting_for_customer
-      name: Waiting for Customer
-      order: 2
-      color: "#f59e0b"
-      allowed_next_statuses: [resolved]
-      followups:
-        - order: 0
-          type: inactivity
-          threshold: 30
-          timeUnit: minutes
-          instructions: "Hi! Just checking in — do you still need help?"
-    - slug: resolved
-      name: Resolved
-      order: 3
-      color: "#ef4444"
-      isTerminalStatus: true         # at most one terminal status per hub
-      outcomes:                      # terminal-transition policy; selected slug → data.meta.outcome
-        - { slug: resolved, name: Resolved, color: "#22c55e", from_statuses: [in_progress, waiting_for_customer] }
-        - { slug: canceled, name: Canceled, color: "#ef4444" }
-        - { slug: abandoned, name: Abandoned, color: "#a0aec0" }
-
-states:
-  - id: "state-uuid-789"          # set by pull
-    slug: order_tracking           # immutable identifier; auto-derived from name if omitted
-    name: order_tracking
-    scope: conversation            # conversation | user
-    description: Tracks current order
-    json_schema:
-      type: object
-      properties:
-        order_id: { type: string }
-        status: { type: string, enum: [pending, shipped, delivered] }
-    initial_value: { status: pending }  # must validate against json_schema
-
-connections:
-  - name: anthropic
-    type: Agent
-    service: Anthropic
-    # sync_credentials_to_production: true   # default; false keeps production's credential separate (set it via `wayai set-connection-credential`). See references/connections.md#credential-propagation-to-production-sync_credentials_to_production
-  - name: my-api-connection           # a push creates it without its key, which is entered on the connection (`wayai set-connection-credential`)
-    type: Tool
-    service: REST API
-    authentication_type: api_key
-    base_url: https://api.example.com   # Its credential is only sent to this origin: required for custom tools while it holds one
-  - name: elevenlabs-tts
-    type: TTS
-    service: ElevenLabs TTS
-    settings:            # Per-connection params (voice/model/language, etc.); keys = connector_settings_schema. See references/connections.md
-      voiceId: pNInz6obpgDQGcFmaJgB
-      modelId: eleven_multilingual_v2
-```
-
-`hub.yaml` also holds `skills:`, `automations:` and `contact_lists:` blocks. See the per-domain references for full schemas.
-
-## `agents/<slug>.yaml` Shape
-
-```yaml
-id: "agent-uuid-123"               # set by pull
-name: Pilot Agent
-role: pilot
-connection: anthropic              # connection display name
-# instructions resolved by convention from agents/<slug>.md
-# additional_context_template:     # per-turn context, emitted as an <additional_context> tag on the last user message (same {{...}} syntax as instructions). Put high-churn placeholders ({{now()}}, {{state()}}) HERE, not in instructions, to keep the system prompt cache-stable (see references/agents/instructions.md#additional-context-cache-friendly)
-# response_format:                 # {schema_name, schema_json} — force structured JSON output instead of free text (see references/agents/roles-and-settings.md#response-format-structured-output)
-# enabled: true                    # default; omitted
-# include_message_timestamps: false  # default; when true, appends [timestamp, weekday, daypart] to user messages
-# access_values:                  # this agent's access values per dimension ({class: {read: [7A, 7B], write: [7A]}}), and optionally every person's records ($person: {read: ['*'], write: ['*']}, never on a customer-facing role: the roles are in references/bases/access.md); omitted keeps them, null clears them (narrows nothing); needs hub:admin; with code_execution_enabled, sandbox_scope must be agent (see references/bases/access.md)
-# previous_conversations_count: 3  # off by default (max 20); this user's N most recent ended conversations, prepended to the FIRST user message and frozen at the first agent turn that uses it. Foreground roles only; `0` clears it (omitting the key on update leaves it as-is); summaries come from the conversation_evaluator (see references/agents/roles-and-settings.md#previous-conversations-context)
-settings:
-  model: claude-sonnet-5-5
-  max_tokens: 4096
-  # temperature (only sampling knob): Sonnet 5+ / Haiku 5.5 / Opus 4.7+ / Fable strip a non-default value — set it only on Opus 4.6 / Sonnet 4.6 & older
-  # reasoning per provider: Anthropic thinking_enabled + effort · OpenAI/OpenRouter/xAI reasoning_effort · Gemini reasoning_level (see roles-and-settings.md)
-  # file_handling_mode: no longer changes what the model receives (earlier files are always announced by path, never re-attached); metadata_only still auto-enables read_file, unless the agent holds it disabled. max_attachment_size_mb is inert (see roles-and-settings.md#file-handling-all-llm-connectors)
-  # deliver_preamble: true           # default; pre-tool "let me check…" text is delivered as its own message (voice: own TTS clip; ignored on email). false = only the final reply (see roles-and-settings.md#pre-tool-preamble-delivery-all-llm-connectors)
-  # copilot_trigger: every_message   # copilot-track only; on_demand suppresses the automatic per-message suggestion — the team pulls one via the "Suggest reply" button (cost/noise lever; see roles-and-settings.md)
-tools:
-  native:
-    - update_kanban_status
-    - get_state
-    - update_state
-  delegation:
-    - type: agent
-      tool: transfer_to_agent
-      target: Specialist - Billing
-    - type: team
-      tool: transfer_to_team
-      target: Tier 2 Support
-    # Hub-as-agent: hand a self-contained request to ANOTHER hub in this org.
-    # `target` is a PRODUCTION (published) hub name. context_boundary is required
-    # reading — see "Hub delegation" below.
-    - type: hub
-      tool: delegate_to_hub
-      target: Billing Hub
-      context_boundary: summary   # instruction | summary | transcript
-  custom:
-    - name: check_order_status
-      description: Check order status by email
-      method: post
-      path: /api/orders/status
-      body_format: json
-      connection: my-api-connection
-      config:
-        name: check_order_status
-        description: Check order status by email
-        parameters:
-          type: object
-          properties:
-            email: { type: string, description: Customer email }
-          required: [email]
-skills:
-  - name: Order Management         # links a hub skill by name (see Skills)
-    skill_id: "skill-uuid"         # set by pull
-    priority: 0
-```
-
-For full agent options (settings per connector, `additional_context_template`, `response_format`, file handling, native tool params, custom tool fields, `composed_tools`, placeholders), see [`references/agents/`](references/agents/).
-
-**Evaluation variables** — `conversation_evaluator` / `message_evaluator` agents carry an `evaluation_variables` list (the structured fields they emit per conversation/message, which become `data.variables.*` in Analytics), round-tripped via pull/push. See [`references/agents/roles-and-settings.md`](references/agents/roles-and-settings.md#evaluation-variables). A `monitor` declares the fields its `flag_conditions` and `rules` read in the same list; those feed its conditions only, never Analytics ([Monitor Configuration](references/agents/roles-and-settings.md#monitor-configuration-monitor-only)).
+A hub folder holds `hub.yaml` (the hub's settings, kanban statuses, states and connections, plus its `skills:`, `automations:` and `contact_lists:` blocks) and, per agent, `agents/<slug>.yaml` with its instructions in `agents/<slug>.md`.
+Read [`references/hub-and-agent-yaml.md`](references/hub-and-agent-yaml.md) before writing or editing a `hub.yaml` or an agent's YAML: it holds both annotated shapes and points to each block's full reference.
 
 ## Key Rules
 
@@ -1046,3 +709,7 @@ One reference per domain, following the hub navigation order. Concepts live in t
 | **Support inbox** | [`references/support-inbox.md`](references/support-inbox.md) | Answering a support team member or hub admin: the inbox and its tabs, the board, claim / take over, transfer, close, replying and the 24-hour window, Copilot suggestions, consults, contact approval, notifications, Support in the mobile app |
 | **Navigation** | [`references/navigation.md`](references/navigation.md) | App URL surface (`/chat`, `/support`, `/community`, `/join`, `/settings/...`), hub-detail tabs, query-string deep links — any time you hand the user a URL; how links open in the mobile apps, and the desktop app (where to get it, what it adds over a browser, its settings) |
 | **AGENTS.md files** | [`references/agents-md-template.md`](references/agents-md-template.md) | The per-hub / per-base folder memory pattern — what belongs in an `AGENTS.md`, and which of the two the CLI seeds |
+| **First-time setup** | [`references/first-time-setup.md`](references/first-time-setup.md) | Setting up from scratch: the state machine past the every-session update (rows 2–10), the handoff phrasing, the onboarding deeplinks and rules |
+| **CLI commands** | [`references/cli-commands.md`](references/cli-commands.md) | Every `wayai` command and its flags; the worktree scope (how it fills, what it refuses, changing it) |
+| **Hub and agent YAML** | [`references/hub-and-agent-yaml.md`](references/hub-and-agent-yaml.md) | The annotated `hub.yaml` and `agents/<slug>.yaml` shapes |
+| **Root `AGENTS.md`** | [`references/retiring-root-agents-md.md`](references/retiring-root-agents-md.md) | Retiring a repo-root `AGENTS.md` an older CLI seeded: delete it, or replace it with a pointer, by harness |

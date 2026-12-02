@@ -1,0 +1,162 @@
+# `hub.yaml` and agent YAML shapes
+
+The annotated shapes of a hub folder's `hub.yaml` and `agents/<slug>.yaml`. Plain paths in their comments (`references/…`) are from the skill's folder; section names without a file ("see Hub Settings", "see Skills", "Hub delegation") are sections of SKILL.md.
+
+## Table of Contents
+- [`hub.yaml` Shape](#hubyaml-shape)
+- [`agents/<slug>.yaml` Shape](#agentsslugyaml-shape)
+
+## `hub.yaml` Shape
+
+```yaml
+version: 1
+hub_id: "abc-123-def"           # set by `wayai pull` — do not edit
+hub_environment: preview         # set by `wayai pull` — do not edit
+preview_label: experiment-a      # server-owned, set by `wayai pull` — do not edit (only on previews; sets the hub folder's `--<label>` suffix). Editing here is IGNORED on push (push warns); change it with `wayai relabel <label>` / `--clear`, or set it at creation with `wayai create --label` / `wayai replicate --label` / `wayai push --label`
+
+hub:
+  name: Customer Support
+  # description: Handles refunds, order status, and billing questions   # optional, human-facing
+  hub_type: chat                 # chat | task
+  ai_mode: pilot+copilot         # pilot | copilot | pilot+copilot | turned_off
+  timezone: America/New_York
+  non_app_permission: everyone
+  # tags: [retail, vip]          # org tag slug names (create in UI first); gate which org credentials this hub can resolve. Omit to leave unchanged; [] clears; only an org admin may change them. See references/connections.md#organization-tags
+  # auto_close_inactive_days: 7  # force-close a conversation after N days of inactivity (see Hub Settings)
+  # conversation_retention_days: 7  # keep an ended conversation's DO alive N days for post-hoc `annotate` (see Hub Settings)
+  # display_names: { en: Customer Support, pt: Atendimento ao Cliente, es: Atención al Cliente }   # end-user name per app language (see Hub Settings)
+  # welcome_messages: { en: "Hi! How can I help?", pt: "Olá! Como posso ajudar?", es: "¡Hola! ¿Cómo puedo ayudar?" }
+  # starter_questions: { en: ["Where is my order?"], pt: ["Onde está meu pedido?"], es: ["¿Dónde está mi pedido?"] }   # up to 4 per language
+  # end_user_daily_message_limit: 50   # messages one end user may send in the app per 24 hours; null removes it (see Hub Settings)
+  kanban_statuses:               # full field specs + constraints: references/kanban.md
+    - slug: new
+      name: New
+      order: 0
+      color: "#22c55e"
+      isInitialStatus: true
+      allowed_next_statuses: [in_progress, waiting_for_customer, resolved]
+    - slug: in_progress
+      name: In Progress
+      order: 1
+      color: "#3b82f6"
+      triggersAgentResponse: true   # transition fires an agent turn; can carry additional_context_schema + additional_instructions (see references/kanban.md)
+      allowed_next_statuses: [waiting_for_customer, resolved]
+    - slug: waiting_for_customer
+      name: Waiting for Customer
+      order: 2
+      color: "#f59e0b"
+      allowed_next_statuses: [resolved]
+      followups:
+        - order: 0
+          type: inactivity
+          threshold: 30
+          timeUnit: minutes
+          instructions: "Hi! Just checking in — do you still need help?"
+    - slug: resolved
+      name: Resolved
+      order: 3
+      color: "#ef4444"
+      isTerminalStatus: true         # at most one terminal status per hub
+      outcomes:                      # terminal-transition policy; selected slug → data.meta.outcome
+        - { slug: resolved, name: Resolved, color: "#22c55e", from_statuses: [in_progress, waiting_for_customer] }
+        - { slug: canceled, name: Canceled, color: "#ef4444" }
+        - { slug: abandoned, name: Abandoned, color: "#a0aec0" }
+
+states:
+  - id: "state-uuid-789"          # set by pull
+    slug: order_tracking           # immutable identifier; auto-derived from name if omitted
+    name: order_tracking
+    scope: conversation            # conversation | user
+    description: Tracks current order
+    json_schema:
+      type: object
+      properties:
+        order_id: { type: string }
+        status: { type: string, enum: [pending, shipped, delivered] }
+    initial_value: { status: pending }  # must validate against json_schema
+
+connections:
+  - name: anthropic
+    type: Agent
+    service: Anthropic
+    # sync_credentials_to_production: true   # default; false keeps production's credential separate (set it via `wayai set-connection-credential`). See references/connections.md#credential-propagation-to-production-sync_credentials_to_production
+  - name: my-api-connection           # a push creates it without its key, which is entered on the connection (`wayai set-connection-credential`)
+    type: Tool
+    service: REST API
+    authentication_type: api_key
+    base_url: https://api.example.com   # Its credential is only sent to this origin: required for custom tools while it holds one
+  - name: elevenlabs-tts
+    type: TTS
+    service: ElevenLabs TTS
+    settings:            # Per-connection params (voice/model/language, etc.); keys = connector_settings_schema. See references/connections.md
+      voiceId: pNInz6obpgDQGcFmaJgB
+      modelId: eleven_multilingual_v2
+```
+
+`hub.yaml` also holds `skills:`, `automations:` and `contact_lists:` blocks. See the per-domain references for full schemas.
+
+## `agents/<slug>.yaml` Shape
+
+```yaml
+id: "agent-uuid-123"               # set by pull
+name: Pilot Agent
+role: pilot
+connection: anthropic              # connection display name
+# instructions resolved by convention from agents/<slug>.md
+# additional_context_template:     # per-turn context, emitted as an <additional_context> tag on the last user message (same {{...}} syntax as instructions). Put high-churn placeholders ({{now()}}, {{state()}}) HERE, not in instructions, to keep the system prompt cache-stable (see references/agents/instructions.md#additional-context-cache-friendly)
+# response_format:                 # {schema_name, schema_json} — force structured JSON output instead of free text (see references/agents/roles-and-settings.md#response-format-structured-output)
+# enabled: true                    # default; omitted
+# include_message_timestamps: false  # default; when true, appends [timestamp, weekday, daypart] to user messages
+# access_values:                  # this agent's access values per dimension ({class: {read: [7A, 7B], write: [7A]}}), and optionally every person's records ($person: {read: ['*'], write: ['*']}, never on a customer-facing role: the roles are in references/bases/access.md); omitted keeps them, null clears them (narrows nothing); needs hub:admin; with code_execution_enabled, sandbox_scope must be agent (see references/bases/access.md)
+# previous_conversations_count: 3  # off by default (max 20); this user's N most recent ended conversations, prepended to the FIRST user message and frozen at the first agent turn that uses it. Foreground roles only; `0` clears it (omitting the key on update leaves it as-is); summaries come from the conversation_evaluator (see references/agents/roles-and-settings.md#previous-conversations-context)
+settings:
+  model: claude-sonnet-5-5
+  max_tokens: 4096
+  # temperature (only sampling knob): Sonnet 5+ / Haiku 5.5 / Opus 4.7+ / Fable strip a non-default value — set it only on Opus 4.6 / Sonnet 4.6 & older
+  # reasoning per provider: Anthropic thinking_enabled + effort · OpenAI/OpenRouter/xAI reasoning_effort · Gemini reasoning_level (see roles-and-settings.md)
+  # file_handling_mode: no longer changes what the model receives (earlier files are always announced by path, never re-attached); metadata_only still auto-enables read_file, unless the agent holds it disabled. max_attachment_size_mb is inert (see roles-and-settings.md#file-handling-all-llm-connectors)
+  # deliver_preamble: true           # default; pre-tool "let me check…" text is delivered as its own message (voice: own TTS clip; ignored on email). false = only the final reply (see roles-and-settings.md#pre-tool-preamble-delivery-all-llm-connectors)
+  # copilot_trigger: every_message   # copilot-track only; on_demand suppresses the automatic per-message suggestion — the team pulls one via the "Suggest reply" button (cost/noise lever; see roles-and-settings.md)
+tools:
+  native:
+    - update_kanban_status
+    - get_state
+    - update_state
+  delegation:
+    - type: agent
+      tool: transfer_to_agent
+      target: Specialist - Billing
+    - type: team
+      tool: transfer_to_team
+      target: Tier 2 Support
+    # Hub-as-agent: hand a self-contained request to ANOTHER hub in this org.
+    # `target` is a PRODUCTION (published) hub name. context_boundary is required
+    # reading — see "Hub delegation" in SKILL.md.
+    - type: hub
+      tool: delegate_to_hub
+      target: Billing Hub
+      context_boundary: summary   # instruction | summary | transcript
+  custom:
+    - name: check_order_status
+      description: Check order status by email
+      method: post
+      path: /api/orders/status
+      body_format: json
+      connection: my-api-connection
+      config:
+        name: check_order_status
+        description: Check order status by email
+        parameters:
+          type: object
+          properties:
+            email: { type: string, description: Customer email }
+          required: [email]
+skills:
+  - name: Order Management         # links a hub skill by name (see Skills)
+    skill_id: "skill-uuid"         # set by pull
+    priority: 0
+```
+
+For full agent options (settings per connector, `additional_context_template`, `response_format`, file handling, native tool params, custom tool fields, `composed_tools`, placeholders), see [`references/agents/`](agents/).
+
+**Evaluation variables** — `conversation_evaluator` / `message_evaluator` agents carry an `evaluation_variables` list (the structured fields they emit per conversation/message, which become `data.variables.*` in Analytics), round-tripped via pull/push. See [`references/agents/roles-and-settings.md`](agents/roles-and-settings.md#evaluation-variables). A `monitor` declares the fields its `flag_conditions` and `rules` read in the same list; those feed its conditions only, never Analytics ([Monitor Configuration](agents/roles-and-settings.md#monitor-configuration-monitor-only)).

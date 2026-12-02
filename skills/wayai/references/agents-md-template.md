@@ -12,7 +12,7 @@ can't capture. Two of them, same shape, different owner:
 Neither is ever synced to the platform. A **repo-root** `AGENTS.md` is a
 different thing and is not part of this pattern — if one is present it is an
 older CLI's bootstrap; see
-[Retiring the old root `AGENTS.md`](../SKILL.md#retiring-the-old-root-agentsmd).
+[Retiring the old root `AGENTS.md`](retiring-root-agents-md.md#retiring-the-old-root-agentsmd).
 
 ## Base folders
 

@@ -1,6 +1,6 @@
 # Agent Roles & Settings
 
-Deep reference for choosing an agent role, structuring delegation, and configuring connector-specific settings. The shapes of `agents/<slug>.yaml` and the basics of agent fields are covered in `SKILL.md` — this file goes beneath that surface.
+Deep reference for choosing an agent role, structuring delegation, and configuring connector-specific settings. The shapes of `agents/<slug>.yaml` and the basics of agent fields are covered in `SKILL.md` and [`hub-and-agent-yaml.md`](../hub-and-agent-yaml.md#agentsslugyaml-shape) — this file goes beneath that surface.
 
 ## Table of Contents
 - [Role Tracks](#role-tracks)
