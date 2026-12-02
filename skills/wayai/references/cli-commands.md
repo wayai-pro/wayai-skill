@@ -1,6 +1,6 @@
 # CLI commands
 
-An index of the `wayai` commands: what each is for and when to reach for it, with the rules no command's help carries. Then how to read a result (`--json`), the worktree scope that `pull`, `push`, `publish` and `relabel` check, and a hub's preview and production. Plain paths in it (`references/…`) are from the skill's folder.
+An index of the `wayai` commands: what each is for and when to reach for it, with the rules for using it. Then how to read a result (`--json`), the worktree scope that `pull`, `push`, `publish` and `relabel` check, and a hub's preview and production. Plain paths in it (`references/…`) are from the skill's folder.
 
 ## Table of Contents
 - [Common CLI Commands](#common-cli-commands)
@@ -10,7 +10,7 @@ An index of the `wayai` commands: what each is for and when to reach for it, wit
 
 ## Common CLI Commands
 
-**Flags and grammar are in each command's own help:** `wayai <command> --help` prints its usage, flags and examples, and runs nothing; `wayai --help` lists every command by job. Read a command's help before using a flag this index does not name. A sub-command's `--help` prints its own help where it has one (`wayai bases promote --help`), otherwise its parent's, which lists the sub-command's flags (`wayai eval capture --help` prints `wayai eval`'s; `report create`: see Reports). For the data namespaces, `wayai <namespace> --help` prints the tree and [`references/bases/`](bases/README.md) holds each command's grammar.
+**Flags and grammar are in each command's own help:** `wayai <command> --help` prints its usage, flags and examples, and runs nothing; `wayai --help` lists every command by job. Read a command's help before using a flag this index does not name. A sub-command's `--help` prints its own help where it has one (`wayai bases promote --help`), otherwise its parent's, which lists the sub-command's flags (`wayai eval capture --help` prints `wayai eval`'s). For the data namespaces, `wayai <namespace> --help` prints the tree and [`references/bases/`](bases/README.md) holds each command's grammar.
 
 **Every session, setup and sign-in**
 - `wayai update` — get the CLI current: first, every session ([SKILL.md → State machine](../SKILL.md#state-machine) row 1).
@@ -59,7 +59,7 @@ An index of the `wayai` commands: what each is for and when to reach for it, wit
 - `wayai contacts` — browser sign-in only: person links and the deny list ([bases/access.md](bases/access.md#person-links-and-the-deny-list)).
 - `wayai cases` — `cases connect` this machine's code agents to one case (browser sign-in only); working it is the `wayai-cases` skill in the case's clone, where the CLI uses your sign-in only for `login`, `logout` and `cases connect`. `cases type` holds a case type as files ([cases.md](cases.md#case-types-as-files)).
 
-**Reports** — `wayai report`: file a platform bug and follow up on it (`get`, `accept`, `contest`). Run `wayai alerts` first: a misbehaving hub is often a key or a connection, not a platform bug. `report create` also takes `--hub` (attaching the hub's active alerts) and `--conversation <uuid>`, which `wayai report --help` omits; `wayai report create` with no arguments prints its full option list.
+**Reports** — `wayai report`: file a platform bug and follow up on it (`get`, `accept`, `contest`). Run `wayai alerts` first: a misbehaving hub is often a key or a connection, not a platform bug. `wayai report --help` lists every option `report create` takes.
 
 **Bases — the Data surface** ([bases/README.md](bases/README.md) first). A base belongs to the organization and is a separate entity from a hub: never substitute one for the other. `wayai bases` manages bases themselves (create, previews, promote, rollback, promotions, delete, tokens, credentials, sql, import, batch, providers); everything inside a base is its own namespace taking `--base <id>`: `records`, `record-types`, `relationships`, `relationship-types`, `query-relationships`, `files`, `file-types`, `attachments`, `toolsets`, `actions`, `triggers`, `inbound-webhooks`, `seed`.
 - `wayai publish` promotes a hub; `wayai bases promote` promotes a base.

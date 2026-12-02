@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.630
+version: 7.0.631
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -384,7 +384,7 @@ Read [`references/retiring-root-agents-md.md`](references/retiring-root-agents-m
 
 ## Common CLI Commands
 
-Each command prints its own flags and examples: `wayai <command> --help`, which runs nothing. [`references/cli-commands.md`](references/cli-commands.md) indexes every command (what it is for, when to reach for it) with the rules no help carries. `pull`/`push` are one verb each, routed by workspace subtree; `wayai publish` promotes a hub while `wayai bases promote` promotes a base, and the two are never substituted for each other.
+Each command prints its own flags and examples: `wayai <command> --help`, which runs nothing. [`references/cli-commands.md`](references/cli-commands.md) indexes every command (what it is for, when to reach for it) with the rules for using it. `pull`/`push` are one verb each, routed by workspace subtree; `wayai publish` promotes a hub while `wayai bases promote` promotes a base, and the two are never substituted for each other.
 Read the index before running a command you have not used in this session, and the command's `--help` before a flag you have not checked.
 
 ### Worktree scope
@@ -544,6 +544,6 @@ One reference per domain, following the hub navigation order. Concepts live in t
 | **Navigation** | [`references/navigation.md`](references/navigation.md) | App URL surface (`/chat`, `/support`, `/community`, `/join`, `/settings/...`), hub-detail tabs, query-string deep links — any time you hand the user a URL; how links open in the mobile apps, and the desktop app (where to get it, what it adds over a browser, its settings) |
 | **AGENTS.md files** | [`references/agents-md-template.md`](references/agents-md-template.md) | The per-hub / per-base folder memory pattern — what belongs in an `AGENTS.md`, and which of the two the CLI seeds |
 | **First-time setup** | [`references/first-time-setup.md`](references/first-time-setup.md) | Setting up from scratch: the state machine past the every-session update (rows 2–10), the handoff phrasing, the onboarding deeplinks and rules |
-| **CLI commands** | [`references/cli-commands.md`](references/cli-commands.md) | An index of every `wayai` command and the rules its help does not carry; reading a result (`--json`); the worktree scope (how it fills, what it refuses, changing it); preview and production |
+| **CLI commands** | [`references/cli-commands.md`](references/cli-commands.md) | An index of every `wayai` command and the rules for using it; reading a result (`--json`); the worktree scope (how it fills, what it refuses, changing it); preview and production |
 | **Hub and agent YAML** | [`references/hub-and-agent-yaml.md`](references/hub-and-agent-yaml.md) | The annotated `hub.yaml` and `agents/<slug>.yaml` shapes |
 | **Root `AGENTS.md`** | [`references/retiring-root-agents-md.md`](references/retiring-root-agents-md.md) | Retiring a repo-root `AGENTS.md` an older CLI seeded: delete it, or replace it with a pointer, by harness |
