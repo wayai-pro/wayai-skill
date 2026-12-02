@@ -10,7 +10,7 @@ An index of the `wayai` commands: what each is for and when to reach for it, wit
 
 ## Common CLI Commands
 
-**Flags and grammar are in each command's own help:** `wayai <command> --help` prints its usage, flags and examples, and runs nothing; `wayai --help` lists every command by job. Read a command's help before using a flag this index does not name. A sub-command of `eval`, `report`, `analytics` or `cases` prints the global help instead, so read its parent's (`wayai eval --help`); for the data namespaces, `wayai <namespace> --help` prints the tree and [`references/bases/`](bases/README.md) holds each command's grammar (`wayai bases promote --help` prints the global help too).
+**Flags and grammar are in each command's own help:** `wayai <command> --help` prints its usage, flags and examples, and runs nothing; `wayai --help` lists every command by job. Read a command's help before using a flag this index does not name. A sub-command's `--help` prints its own help where it has one (`wayai bases promote --help`), otherwise its parent's, which lists the sub-command's flags (`wayai eval capture --help` prints `wayai eval`'s; `report create`: see Reports). For the data namespaces, `wayai <namespace> --help` prints the tree and [`references/bases/`](bases/README.md) holds each command's grammar.
 
 **Every session, setup and sign-in**
 - `wayai update` — get the CLI current: first, every session ([SKILL.md → State machine](../SKILL.md#state-machine) row 1).
@@ -59,12 +59,11 @@ An index of the `wayai` commands: what each is for and when to reach for it, wit
 - `wayai contacts` — browser sign-in only: person links and the deny list ([bases/access.md](bases/access.md#person-links-and-the-deny-list)).
 - `wayai cases` — `cases connect` this machine's code agents to one case (browser sign-in only); working it is the `wayai-cases` skill in the case's clone, where the CLI uses your sign-in only for `login`, `logout` and `cases connect`. `cases type` holds a case type as files ([cases.md](cases.md#case-types-as-files)).
 
-**Reports** — `wayai report`: file a platform bug and follow up on it (`get`, `accept`, `contest`). Run `wayai alerts` first: a misbehaving hub is often a key or a connection, not a platform bug; `report create --hub` attaches the hub's active alerts.
+**Reports** — `wayai report`: file a platform bug and follow up on it (`get`, `accept`, `contest`). Run `wayai alerts` first: a misbehaving hub is often a key or a connection, not a platform bug. `report create` also takes `--hub` (attaching the hub's active alerts) and `--conversation <uuid>`, which `wayai report --help` omits; `wayai report create` with no arguments prints its full option list.
 
 **Bases — the Data surface** ([bases/README.md](bases/README.md) first). A base belongs to the organization and is a separate entity from a hub: never substitute one for the other. `wayai bases` manages bases themselves (create, previews, promote, rollback, promotions, delete, tokens, credentials, sql, import, batch, providers); everything inside a base is its own namespace taking `--base <id>`: `records`, `record-types`, `relationships`, `relationship-types`, `query-relationships`, `files`, `file-types`, `attachments`, `toolsets`, `actions`, `triggers`, `inbound-webhooks`, `seed`.
 - `wayai publish` promotes a hub; `wayai bases promote` promotes a base.
 - `wayai use`/`unbind` keep one scope for hubs, bases, communities and case spaces (`wayai use bases/crm`); `wayai bases use`/`unbind` are deprecated aliases for the base axis alone.
-- `wayai bases list --tag <tag>` lists the bases holding that tag; `wayai bases tag` replaces a base's tags, each an existing organization tag; `wayai bases delete` tombstones a base (a production base: the organization owner only), and `--purge` (previews only) destroys its storage.
 - `wayai records export` writes a record type's records as the NDJSON `wayai bases import run` loads: how records reach production, since a promotion carries config only. `wayai files pull|push` keeps a file type's files as a local folder, data not config, so it writes any base, production included ([bases/files.md](bases/files.md)).
 
 ## Reading a result
