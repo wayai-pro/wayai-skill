@@ -4,6 +4,7 @@ Reference for WayAI analytics via the CLI: `wayai analytics` (summary), `wayai a
 
 ## Table of Contents
 - [Overview](#overview)
+- [Where Each Variable Comes From](#where-each-variable-comes-from)
 - [Variable Categories](#variable-categories)
 - [Variable Types](#variable-types)
 - [Filter Operations](#filter-operations)
@@ -30,6 +31,22 @@ WayAI Analytics provides insights into hub conversations and agent performance. 
 3. wayai conversations --json             → Find specific conversations and their ids
 4. wayai conversations <id> observability → Per-turn detail for one conversation
 ```
+
+---
+
+## Where Each Variable Comes From
+
+Every conversation lands in the analytics store with variables from five origins:
+
+| Origin | Path | Set by |
+|--------|------|--------|
+| System metrics | `data.system.*` | Platform — message counts, response times, durations, tokens (~25 metrics) |
+| Agent-defined variables | `data.variables.*` | `evaluation_variables` declared on `conversation_evaluator` / `message_evaluator` agents ([roles-and-settings.md → Evaluation Variables](agents/roles-and-settings.md#evaluation-variables)) |
+| Metadata | `data.meta.*` | Platform — subject, kanban_status, hub_type |
+| Post-hoc annotations | `data.annotations.*` | `wayai conversations <id> annotate --set key=value` — real business outcomes (purchased, churned) recorded after the conversation ends; correlate predictions vs reality |
+| Eval scores | `data.eval_scores.*` | Eval runs only (`is_eval = true` rows — excluded from production analytics) |
+
+Conversation rows are one grain; a second table, `message`, decomposes each conversation's spend per message (tokens, USD cost, operations) for per-model, per-agent, and per-credential cost analysis ([Raw SQL & Cost Analysis](#raw-sql--cost-analysis)). `wayai evals sql` runs the same SQL over eval rows ([evals.md](evals.md)).
 
 ---
 
