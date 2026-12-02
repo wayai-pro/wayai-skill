@@ -187,7 +187,7 @@ Send the person the conversation is with a **page card**: a message that opens o
 | `page` | string | No | The page's slug, from the listing. Omit it to list the pages |
 | `params` | object | No | Values the page opens with. Only those the page's `params` schema declares and accepts are kept |
 
-**Response.** Listing: `{ audience, pages }`, `audience` being `team` or `customers`, or `null` with an empty `pages` and a `message` saying why there are none. Sending: `{ message_id, page, params, dropped_params, delivery }`: the params kept, those dropped, and how the card left on the conversation's channel. Which pages a person is offered, and what each surface shows, is in [pages.md → Page Cards](../pages.md#page-cards).
+**Response.** Listing: `{ audience, pages }`, `audience` being `team` or `users`, or `null` with an empty `pages` and a `message` saying why there are none. Sending: `{ message_id, page, params, dropped_params, delivery }`: the params kept, those dropped, and how the card left on the conversation's channel. Which pages a person is offered, and what each surface shows, is in [pages.md → Page Cards](../pages.md#page-cards).
 
 ### run_monitor
 

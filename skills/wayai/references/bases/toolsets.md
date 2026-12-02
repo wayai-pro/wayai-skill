@@ -142,7 +142,7 @@ A SQL Action bills one operation per call. A token not bound to the toolset call
 
 A [reviewed record type](#reviewed-record-types)'s reader may not hold one that declares that type: the query reads every row of each type it declares. A [customer-facing call](access.md#customer-facing-calls) is served one only when every record type it declares holds `x-access: [{ shared: true }]`, and refused it otherwise with `ACCESS_REFUSED`.
 
-On a WayAI hub, a customer-facing agent may hold a SQL Action on any toolset the hub lets it hold ([Base Toolset](../connections.md#base-toolset), *Customer-facing agents*): each of its calls is customer-facing, so the Action is served only when every record type it declares holds `{ shared: true }`, and so is a [customer page](../pages.md#customer-pages)'s — unless it is privileged (below).
+On a WayAI hub, a customer-facing agent may hold a SQL Action on any toolset the hub lets it hold ([Base Toolset](../connections.md#base-toolset), *Customer-facing agents*): each of its calls is customer-facing, so the Action is served only when every record type it declares holds `{ shared: true }`, and so is a [user page](../pages.md#user-pages)'s — unless it is privileged (below).
 
 ### Privileged SQL Actions
 
@@ -328,7 +328,7 @@ A reader whose record type also declares [person entries](access.md#person-entri
 
 **What the resolve reports.** `wayai toolsets get --resolved` carries, under `record_types`, the schema (its `x-review` included) of each record type the toolset's Actions, composite record steps and SQL Actions reach, and of every reviewed record type it reaches any other way: at either end of a relationship tool's or a composite relationship step's relationship type (every reviewed type, when that type names none on an end), in a `batch` entry that names a record type, and every reviewed type for `sql_query`. So whoever holds the toolset can tell from `x-review.writers` which reviewed types it writes.
 
-On a WayAI hub, neither a customer-facing agent nor a customer page holds the tools of a writer of a type they reach ([Base Toolset](../connections.md#base-toolset)).
+On a WayAI hub, neither a customer-facing agent nor a user page holds the tools of a writer of a type they reach ([Base Toolset](../connections.md#base-toolset)).
 
 For a worked example, with a writer toolset, a reader per agent kind and what a person approves, see [Recipe: notes for agent kinds](records.md#recipe-notes-for-agent-kinds).
 

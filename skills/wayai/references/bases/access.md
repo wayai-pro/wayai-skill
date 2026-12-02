@@ -350,7 +350,7 @@ whole. `batch` and file writes stay refused on the base.
 
 **The owner field is filled with the conversation's customer.** On a hub agent's
 [customer-facing call](#customer-facing-calls) in a conversation with a customer, and on a
-[customer page](../pages.md#customer-pages)'s call, whose customer is the person using it, a `create` that leaves out
+[user page](../pages.md#user-pages)'s call, whose customer is the person using it, a `create` that leaves out
 the field marked `owner` gets the customer's id (below: their person id, or their one linked contact; as one
 value, or a list holding it on a list field),
 then is held to the rules above like an id the call named: beside a team member who does not hold
@@ -478,7 +478,7 @@ reads them. On a base whose person entries are in `enforce`, taking the mark off
 
 A hub toolset call is **customer-facing** unless it is a [call for team members](#person-entries): its agent
 is customer-facing, a person of its turn is a hub user, everyone else or the conversation's customer, it is a
-delegated task or an eval run declaring persons, it is a [customer page](../pages.md#customer-pages)'s call
+delegated task or an eval run declaring persons, it is a [user page](../pages.md#user-pages)'s call
 (for the person using it), or WayAI names no people on it. A call made with a
 [token bound to persons](#tokens-bound-to-persons) is customer-facing too. On every base, whatever
 its record types enforce, such a call:
@@ -631,7 +631,7 @@ A person's values depend on what they are on the hub, checked in this order; the
 3. **Hub team member**: the union of their values across the teams they are in.
 4. **Hub user** whose access was granted: their hub user values.
 5. **Everyone else**, such as a channel contact: the hub's **public values**, and the call is
-   [customer-facing](#customer-facing-calls). On a hub agent's or a [customer page](../pages.md#customer-pages)'s
+   [customer-facing](#customer-facing-calls). On a hub agent's or a [user page](../pages.md#user-pages)'s
    call, which names no customer, they hold on the record types such a call reaches: a person-ruled type, by
    its people, and a `{ shared: true }` type.
 
