@@ -3,6 +3,11 @@
 Open this when managing a base's config in git, moving config between preview and production, or
 setting up hermetic data for agent evals. Concepts are in [README.md](README.md).
 
+## Table of Contents
+- [The workspace subtree](#the-workspace-subtree)
+- [Environments: preview, production, promote](#environments-preview-production-promote)
+- [Seed fixtures](#seed-fixtures)
+
 ## The workspace subtree
 
 Eight config entity kinds — record types, relationship types, file types, inbound webhooks, triggers,
@@ -125,7 +130,8 @@ Per-subtree refusals survive unchanged: `push` against `hubs/` targets preview h
   it usually means the prompt was meant for a different worktree. A worktree legitimately serving
   several bases widens with `wayai use --add bases/<id>`, but do not run that, `wayai use`, or
   `wayai unbind` without explicit user instruction in the current session; widening the scope is as
-  much a routing decision as clearing it. Full semantics: SKILL.md § Worktree scope.
+  much a routing decision as clearing it. Full semantics:
+  [CLI commands → Worktree scope](../cli-commands.md#worktree-scope).
 - **Secrets are never written to files.** Inbound-webhook, trigger and external-source secrets are
   stripped on pull, and a push generates none: existing secrets are left untouched. A pushed webhook
   trigger that holds no secret delivers unsigned, and push names it; a push that moves a trigger holding a
