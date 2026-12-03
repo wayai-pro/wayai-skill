@@ -669,7 +669,8 @@ CLI. Each link: [navigation.md → Community](navigation.md#community).
   invite-only one. Joining needs a WayAI account: **Create account** and **I already have an
   account** both come back to the page. On a phone, it offers to open the mobile app.
 - **The rules show only there**, and joining accepts them: there is no separate step.
-- **Joining a first community** asks how other members will see the person (**Change**). Every join
+- **Joining a first community** asks how other members will see the person (**Change**), and any
+  join asks a person with no name for one before **Join community** works. Every join
   then lands in the community's oldest room that is not archived (the first in its room list): to
   greet newcomers in a welcome room, create it before the other rooms.
 - **Refusals:**
@@ -680,6 +681,7 @@ CLI. Each link: [navigation.md → Community](navigation.md#community).
 | You're not on this community's invite list | Invite-only, and the person's verified email (named there) is not on the access list: add it (`wayai communities access add`), or have them sign in with the email that is. An unverified email must be verified first |
 | This community is full. | It has 10,000 members |
 | You're in as many communities as you can join. | The person is in 50 communities |
+| Add your name to join. Members see each other by name. | The person's account has no name |
 
 - **No button leaves a community** today, on the web or in the mobile app.
 
