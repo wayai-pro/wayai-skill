@@ -653,7 +653,7 @@ wayai bases tokens revoke <token_id>   # permanent
 wayai bases tokens create --name "ci" --grants '[{"scope":{"bases":["*"]},"permissions":["*"]}]'
 ```
 
-A token without `write:bases` or `*`, and a toolset-bound token, keep working.
+A token without `write:bases` or `*` keeps working, unless a grant of it names a scope by record type or environment ([Permissions and scope](#permissions-and-scope)). A toolset-bound token keeps working either way.
 
 `--grants` takes inline JSON or `@file.json`. `--ttl` and `--expires-at` are mutually exclusive. **Mint probe/test/diagnostic tokens with `--ttl`** so they expire on their own — a disposable token never needs a manual revoke. Use `--description` to record what holds a token, so future you knows what breaks if it is revoked.
 
@@ -720,6 +720,8 @@ TOKEN="$(wayai bases tokens create-for-toolset <slug> --base <base> --json \
 **Permissions:** `read:records`, `write:records`, `read:record_types`, `write:record_types`, `read:relationships`, `write:relationships`, `read:relationship_types`, `write:relationship_types`, `read:attachments`, `write:attachments`, `read:files`, `write:files`, `read:file_types`, `write:file_types`, `read:inbound_webhooks`, `write:inbound_webhooks`, `read:triggers`, `write:triggers`, `read:toolsets`, `write:toolsets`, `read:actions`, `write:actions`, `read:seeds`, `write:seeds`, `read:bases`, `write:bases`, `read:audit` (read-only change history; admin-gated, not implied by other grants), `write:imports` (bulk historical import — separate from `write:records` because an import commits without firing triggers, and not implied by other grants), `read:base_credentials` / `write:base_credentials` (a base's credentials, and its inbound webhooks' and webhook triggers' secrets, which only `write:base_credentials` sets or deletes; metadata only on read — a stored value is never returned, and neither is implied by other grants), or `*` for all.
 
 **Scope fields:** `bases` (required). A token is confined by its bases and its permissions, and by nothing else: a scope by record type (`record_types`) or by environment (`environments`) is refused (`400`), since neither is enforced yet. To keep a token away from production, name only preview bases in `bases`.
+
+**A token minted with either field before that refusal is revoked**, since it would reach beyond what it claims: every request with it is refused (a 401 naming the field, or the owner-only rule's reason above when that rule refuses the token first), `tokens list` shows it as `revoked`, and `tokens prune` removes it. Mint a replacement without the field. Two values confine nothing and stay working: `record_types` holding `*`, and `environments` naming both `production` and `preview`. A toolset-bound token is not affected.
 
 Tokens enforce a privilege ceiling: you can only create tokens with equal or narrower scope than your own.
 
