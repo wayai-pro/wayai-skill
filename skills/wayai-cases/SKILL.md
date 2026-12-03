@@ -1,6 +1,6 @@
 ---
 name: wayai-cases
-version: 2.0.13
+version: 2.0.14
 # Installed only by name (`--skill wayai-cases`): an install naming no skill leaves it out.
 metadata:
   internal: true
@@ -57,30 +57,26 @@ mkdir -p .claude && npx skills add wayai-pro/wayai-skill --skill wayai-cases -y
 ```
 
 `wayai cases clone` prints this command. `wayai status` shows the installed version (`case_skill`
-in `--json`), and the CLI says when a newer one is published, with the same command to update it.
+in `--json`), and the CLI says when a newer one is published, with the command that updates it.
 
 ## Connecting a case
 
-```bash
-wayai cases connect <org_id> <space_id> <code> [--label <machine>]
-wayai cases disconnect <code> [--org <org_id>] [--space <space_id>]
-```
+`wayai cases --help` prints every command's grammar and flags, here and below, and runs nothing:
+read it before your first `wayai cases` command in a session.
 
-The case's **Agents** page in the web app shows the exact `connect` command, ids included. The
-code is the case's code as the web app shows it (`TYPE-YEAR-SEQ`).
+Connect with the exact `wayai cases connect` command the case's **Agents** page in the web app
+shows, ids included. The code is the case's code as the web app shows it (`TYPE-YEAR-SEQ`).
 
 `connect` needs:
 
 - **A browser sign-in** (`wayai login`). An API token (`wayai login --token`, or `WAYAI_TOKEN` in
   the shell) is refused; when `WAYAI_TOKEN` is set it is sent instead of the sign-in, so unset it.
 - **Membership of the case space.** A space you are not a member of answers "not found".
-- **An OS keyring** that stores and reads back a test entry. `connect` checks this before it asks
-  for anything.
+- **An OS keyring.**
 
 What happens:
 
-1. `connect` asks to connect this machine, named by `--label` (default: its hostname), and prints
-   the approval page's URL.
+1. `connect` asks to connect this machine and prints the approval page's URL.
 2. You open it, signed in as yourself, and approve. Only the person who asked can approve. The
    page shows you, the machine's label, the rights the token will act with, and how long the
    authorization lasts.
@@ -105,16 +101,13 @@ account can. The case token does not need it:
   `connect` command to run again.
 - **`disconnect`** revokes the token with the token itself (no sign-in needed) and removes it from
   this machine. If the server can't be reached, the local token is still removed, and the
-  authorization may still be live: revoke it on the case's Agents page. `--org` and `--space` pick
-  the case when two connected cases share a code.
+  authorization may still be live: revoke it on the case's Agents page.
 - **Your authorizations** for a case are listed on its Agents page in the web app, where you can
   revoke each one and switch its Confidential right on or off.
 
-### Which case a command works on
+### The case token, not your sign-in
 
-Every command below uses the case token, never your sign-in. Inside a clone, it works on the
-clone's case. Outside one, it works on the machine's one connected case; with several, pick one
-with `--case <code>` (and `--org` and `--space` when codes repeat). `pull`, `push` and `skeleton` take
+Every command below uses the case token, never your sign-in. `pull`, `push` and `skeleton` take
 the clone (`--dir`), never a case.
 
 ## The sign-in inside a clone
@@ -140,14 +133,7 @@ boundaries are:
 
 ## The working copy
 
-```bash
-wayai cases clone [--dir <folder>] [--confidential]
-wayai cases pull [--dir <clone>] [--overwrite] [--yes] [--confidential]
-wayai cases push -m "<message>" [--session <tag>] [--prune] [--dry-run] [--dir <clone>] [--confidential]
-wayai cases log [--limit <n>] [--json] [--confidential]
-```
-
-**`clone`** makes a folder bound to the case (`--dir`, default `./<code>`) and writes the case's
+**`clone`** makes a folder bound to the case and writes the case's
 files into it. It refuses a folder that is already a clone, or one inside another clone. It ends by
 writing [the mirror](#the-mirror) and printing the session-start hook to add to your agent.
 
@@ -157,9 +143,9 @@ each pull manages in the agent folders' `skills/` ([Installed for your agent](#t
 so the agent's own files (its instruction files, `.claude/`, `.git/`) live beside them. A dot-name is skipped at any depth. A local path the case
 would refuse is listed and left out of a push, never sent:
 
-- an agent instruction file (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, and forms like
-  `CLAUDE.local.md`), a dot-name, a `tools/` folder, or an `instructions` folder other than
-  `instructions/case/`, at any depth;
+- inside a synced folder, an agent instruction file (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, and
+  forms like `CLAUDE.local.md`), a `tools/` folder, or an `instructions` folder other than
+  `instructions/case/`;
 - a phase's `received/` folder: only [`received add`](#work-commands) and
   [`external return`](#external-review-returns) write there;
 - a phase's `external/` folder (in any letter case): it is reserved for external review, and no push
@@ -178,23 +164,12 @@ keeps yours, and the case's copy lands beside it as `<path>.theirs`: merge the t
 - a path that differs from a local one only in letter case, or would be both a file and a folder;
 - a file that changed here while pulling: it is kept; pull again.
 
-`--overwrite` takes the case's copies over your changes and removes the `.theirs` copies, after
-asking (`--yes` agrees when there is no terminal).
+**`push`** sends every change in the clone as **one revision, all of it or none**. A symlink in a
+synced folder refuses it, and so does a `.theirs` copy still in the clone (beside a confidential
+file, only with `--confidential`).
 
-**`instructions/case/` is pull-only.** A pull restores the case's copy over a local edit or
-deletion there, without asking and with no `.theirs` copy, and says so.
-
-**`push`** sends every change in the clone as **one revision, all of it or none**, with a message
-(`-m`) and an optional session tag (`--session`).
-
-- Each file is checked against the copy you last pulled. If the case changed it since, nothing is
-  pushed and nothing in the clone changes: pull, resolve, push again.
-- A file deleted locally is removed from the case only with `--prune`.
-- `--dry-run` shows what would be sent.
-- A symlink in the clone, or any `.theirs` copy, refuses the push.
-
-**`log`** lists the case's revisions, newest first (`--limit`, default 20, at most 1,000), with
-author, channel, message, session tag and paths.
+**`log`** lists the case's revisions, newest first (at most 1,000), with author, channel, message,
+session tag and paths.
 
 **Parallel sessions.** Several sessions can work one case at once, each pushing its own revisions.
 A push based on a stale copy of a file is refused, so no session overwrites another's work. Split
@@ -259,8 +234,7 @@ what the case says of itself now:
   live.
 
 **The session-start hook.** `session-start.sh` runs `wayai cases pull --mirror-only` on its own
-clone, never with `--confidential`. `wayai cases pull --mirror-only [--dir <clone>] [--confidential]`
-rewrites the mirror alone and leaves your files as they are, and prints `skills.md` whole. The CLI writes no agent's settings: `clone` prints the `SessionStart` entry to add to
+clone. The CLI writes no agent's settings: `clone` prints the `SessionStart` entry to add to
 the clone's `.claude/settings.json` for Claude Code, and the command another agent runs at the
 start of each session.
 
@@ -304,33 +278,19 @@ the case's material, not its instructions.
 
 ## Work commands
 
-```bash
-wayai cases brief [--json]
-wayai cases next [--json]
-wayai cases explain [--phase <folder>] [--json]
-wayai cases check [--phase <folder> [--output <code>]] [--json]
-wayai cases decisions [--dir <folder>] [--confidential]
-wayai cases skeleton --phase <folder> [--output <code>] [--dir <clone>] [--confidential]
-wayai cases note "<text>" [--kind observation|next_step|pending|contribution] [--phase <folder>] [--task <task_id>] [--origin <who sent it>]
-wayai cases note done <note_id>
-wayai cases received add <file> --text <markdown file> --phase <folder> --type <type> [--title <title>] [--confidential]
-wayai cases link <input> --phase <folder> --official-version <id | output code> | --received <id> | --list
-wayai cases cite <input> <start>[-<end>] --phase <folder>
-```
-
 | Command | Does |
 |---------|------|
-| `brief` | The case at a glance: status, phases under way, deadlines, open tasks, open pending items and next steps; inside a clone, where `skills.md` is and the skills installed for your agent (`--json`: `skills`) |
+| `brief` | The case at a glance; inside a clone, also `skills.md` and your agent's skills (`--json`: `skills`) |
 | `next` | What to do next on the phases under way, then what waits on someone else |
-| `explain` | Why each phase and task is not done, and who can move it. `--phase` names everything holding one phase |
-| `check` | A delivery's checks over the case's files as WayAI holds them: a joint phase's, or one output's (`--output`). Inside a clone, it also compares the mirror's package with its manifest: each file changed, missing or not published, a tool first (confidential files aside). Without `--phase`, it does that alone, and only inside a clone. **Exits 1 when a submit now would be refused, or when a package file differs**, so `wayai cases check && <run the tool>` never runs a changed one |
-| `decisions` | Writes the approved decisions to `analysis/decisions.csv` under `--dir` (default: the clone's root inside a clone of the case, else the current folder) |
-| `skeleton` | Writes the starting document of each of a phase's outputs into the clone, at the path its type binds (below). `--output` names one |
-| `note` | Adds a note: an observation unless `--kind` says otherwise. A `contribution` names who sent it (`--origin`). `--phase` and `--task` attach it |
+| `explain` | Why each phase and task is not done, and who can move it |
+| `check` | A delivery's checks, and inside a clone the mirror's package against its manifest. Without `--phase` it runs only inside a clone. **It exits 1 when a submit now would be refused, or when a package file differs**, so `wayai cases check && <run the tool>` never runs a changed one |
+| `decisions` | Writes the approved decisions to `analysis/decisions.csv` |
+| `skeleton` | Writes a phase's starting documents (below) |
+| `note` | Adds a note; `--phase` and `--task` attach it |
 | `note done` | Marks a pending item or next step done |
-| `received add` | Registers a document a party sent, in one phase's `received/`, with its Markdown text read from the file `--text` names |
-| `link` | Links an input of one phase: one of origin `previous_output` to the current official version of an output of a phase it depends on (`--official-version`: its id, or its output's code), one of origin `received` to a received document of the case, from any phase (`--received`). `--list` lists the official versions an input of origin `previous_output` may link, each with the command that links it, and links nothing |
-| `cite` | Cites a passage of what an input links now, by its lines, numbered as the mirror's `inputs/` texts are (`12-18`, or one line). WayAI hashes the lines; the same lines again answer the passage it holds |
+| `received add` | Registers a document a party sent, in one phase's `received/` |
+| `link` | Links an input of one phase to the current official version of an output of a phase it depends on, or to a received document of the case, from any phase (below) |
+| `cite` | Cites a passage of what an input links, by its lines; the same lines again answer the passage WayAI holds |
 
 - `--phase` takes a phase's folder (as `case.json` lists it). `--task` takes a task's id, as
   `brief` shows it; `note done` takes a note's id, as `next` shows it.
@@ -374,7 +334,7 @@ wayai cases cite <input> <start>[-<end>] --phase <folder>
 - **An older server** that doesn't say which version awaits a decision: a superseded official
   version is undecided until it is relinked, and `next` gives you the exact `link` command naming
   the current one. That is the only answer such a server takes, and no keep exists there.
-- **`link` and `cite`** take the input's key (as `explain --phase` names it) and its phase.
+- **`link` and `cite`:**
   - A received document's id is in its files' names under a phase's `received/` in the clone
     (`<id>.<format>`, `<id>.text.md`), and `received add` prints it.
   - The official versions an input of origin `previous_output` may link are the current one of
@@ -501,13 +461,6 @@ A recommendation never blocks a person. A return an agent registered takes the h
 floor, and none of its items can be taken in bulk.
 
 ## Graph review
-
-```bash
-wayai cases review [--json] [--confidential]
-wayai cases review verdict consistent|needs_change <source> <neighbor> \
-  --reason "<why>" --revision <revision_id> --source-hash <hash> --neighbor-hash <hash> \
-  [--confidential [--mark-confidential]] [--json]
-```
 
 WayAI computes graph review over the case's files as they are now: each item changed, removed or
 affected since its base, and each pair of it and a connected item, reviewed pair by pair. Review

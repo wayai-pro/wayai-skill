@@ -1,6 +1,6 @@
 # CLI commands
 
-An index of the `wayai` commands: what each is for and when to reach for it, with the rules for using it. Then how to read a result (`--json`), the worktree scope that `pull`, `push`, `publish` and `relabel` check, and a hub's preview and production. Plain paths in it (`references/…`) are from the skill's folder.
+An index of the `wayai` commands: what each is for and when to reach for it. Then how to read a result (`--json`), the worktree scope that `pull`, `push`, `publish` and `relabel` check, and a hub's preview and production. Plain paths in it (`references/…`) are from the skill's folder.
 
 ## Table of Contents
 - [Common CLI Commands](#common-cli-commands)
@@ -10,40 +10,37 @@ An index of the `wayai` commands: what each is for and when to reach for it, wit
 
 ## Common CLI Commands
 
-**Flags and grammar are in each command's own help:** `wayai <command> --help` prints its usage, flags and examples, and runs nothing; `wayai --help` lists every command by job. Read a command's help before using a flag this index does not name. A sub-command's `--help` prints its own help where it has one (`wayai bases promote --help`), otherwise its parent's, which lists the sub-command's flags (`wayai eval capture --help` prints `wayai eval`'s). For the data namespaces, `wayai <namespace> --help` prints the tree and [`references/bases/`](bases/README.md) holds each command's grammar.
+**Flags, grammar and rules are in each command's own help:** `wayai <command> --help` prints its usage, flags, rules and examples, and runs nothing; `wayai --help` lists every command by job. Read a command's help before you first run it in a session. Help carries these rules from CLI 0.3.457. A sub-command's `--help` prints its own help where it has one (`wayai bases promote --help`), otherwise its parent's, which lists the sub-command's flags (`wayai eval capture --help` prints `wayai eval`'s). For the data namespaces, `wayai <namespace> --help` prints the tree and [`references/bases/`](bases/README.md) holds each command's grammar.
 
 **Every session, setup and sign-in**
 - `wayai update` — get the CLI current: first, every session ([SKILL.md → State machine](../SKILL.md#state-machine) row 1).
 - `wayai status` — the sign-in, the organization this repo is scoped to, the workspace and the worktree scope; `--json` is the state snapshot setup branches on.
 - `wayai login` · `logout` · `whoami` — sign in, sign out, and who is signed in.
 - `wayai 2fa verify` — when a command asks for a two-step code.
-- `wayai init` — scope this repo to an organization; with none, it offers to create one inline.
+- `wayai init` — scope this repo to an organization.
 - `wayai org` — `org create` a new organization (you become its owner); `org pull|diff|push` its shared skills as code, a push reaching every hub that links them.
 - `wayai list` — your organizations and their hubs.
-- `wayai migrate` — move a legacy layout onto `wayai-ws/`; the root `.wayai.yaml` stays (older CLIs still read it).
+- `wayai migrate` — move a legacy layout onto `wayai-ws/`.
 
 **Keys and connections**
-- `wayai create-credential` · `update-credential` — an organization key, created or rotated by name; the secret is asked for or piped on `--stdin`, never an argument. REST API, External Resources and MCP Server keys are entered on the connection instead.
-- `wayai set-connection-credential` — one connection's credential, on a preview or a production hub (the one way to write a production credential): link an organization key, or pipe a raw secret, which unlinks only that field's organization key ([connections.md](connections.md)).
+- `wayai create-credential` · `update-credential` — an organization key, created or rotated by name.
+- `wayai set-connection-credential` — set one connection's credential directly, on a preview or a production hub ([connections.md](connections.md)).
 - `wayai bind-seed-connection` — bind a preview's eval seed connection to the base its evals seed ([evals.md](evals.md)).
 - `wayai sync-skills` — after a push changed skills, sync them to the Anthropic and OpenAI connections.
 - `wayai sync-mcp` — re-discover an MCP or Base Toolset connection's tools when they changed.
 
 **Hub config**
-- `wayai pull` · `push` — one verb each, routed by subtree: `hubs/<hub>`, `bases/<base>`, `communities/<community>` ([communities.md](communities.md)), `cases/<space>/<type>` ([cases.md](cases.md)). A hub's push goes to its preview and pulls the server's ids back into the files; its pull also writes the linked production hub as a read-only mirror, and leaves a YAML file that reads as the same config, keys in the same order, as it is, comments included (one whose config or key order changed is rewritten whole, without them).
-  - Target order: the `--hub`/`--base`/`--community` flag, a positional, the folder you are in, `wayai-ws/wayai.yaml`'s `default_hub`/`default_base`, the sole folder across the hubs and bases subtrees. A community is reached only by its flag, a positional or its folder as cwd, a case type only by a positional or its folder as cwd: never by a bare pull or push.
-  - A bare `pull` or `push` in a workspace holding both a hub folder and a base folder is refused as ambiguous: name the subtree (`wayai push hubs/support`) or declare one default in `wayai-ws/wayai.yaml`. One naming targets in both subtrees is refused, never merged: run the two it prints, one at a time.
-  - A community's push edits the LIVE community and asks first; a case type's push saves a draft a person publishes in the web app; a base's production is `wayai bases promote`, never a push.
+- `wayai pull` · `push` — one verb each, routed by subtree: `hubs/<hub>`, `bases/<base>`, `communities/<community>` ([communities.md](communities.md)), `cases/<space>/<type>` ([cases.md](cases.md)). `wayai pull --help` gives the order a target is found in and what is refused; `wayai push --help` what a push does to each.
 - `wayai create` — a new hub from a folder with no `hub_id`, then its first push; the verb when the workspace has more than one hub folder.
 - `wayai diff` — what a push would change, read-only (`--production`: against the live hub).
-- `wayai publish` (alias `sync`) — make the preview live: only on the person's yes; paid plans only; push first ([Preview and production](#preview-and-production)).
-- `wayai replicate` · `relabel` — clone a hub into a new sibling preview; set or clear a preview's label (renaming its local folder).
+- `wayai publish` (alias `sync`) — make the preview live, only on the person's yes ([Preview and production](#preview-and-production)).
+- `wayai replicate` · `relabel` — clone a hub into a new sibling preview; set or clear a preview's label.
 - `wayai use` · `unbind` — this checkout's worktree scope ([Worktree scope](#worktree-scope)).
 - `wayai page` — write a starter hub page, or check one in the real pages shell ([pages.md](pages.md)).
 - `wayai knowledge refresh-preview` — copy a knowledge base's production files into its preview ([bases/files.md](bases/files.md)).
 
 **Testing and diagnosis**
-- `wayai send-message` — the test message that verifies a change (a preview or a production hub). Attached files arrive as a real channel delivers them, so it is how image and document handling gets tested: at most 20 files and about 7 MB a message, images reaching the model as a signed URL.
+- `wayai send-message` — the test message that verifies a change (a preview or a production hub); a file attached to it tests what the agent does with an image or a document. Whether the model sees an image depends on its provider: on a Google AI Studio connection it gets only a text reference to it.
 - `wayai alerts` — the first stop when a hub misbehaves (a reply, audio or a tool not arriving): a provider key it rejects shows here, before you read code or file a report.
 - `wayai conversations` — list or inspect conversations; `observability` shows what the agent actually received on a turn, `annotate` records a business outcome on an ended one.
 - `wayai delete-history` — reset test conversations, for a cold start; it cannot be undone.
@@ -59,7 +56,7 @@ An index of the `wayai` commands: what each is for and when to reach for it, wit
 - `wayai contacts` — browser sign-in only: person links and the deny list ([bases/access.md](bases/access.md#person-links-and-the-deny-list)).
 - `wayai cases` — `cases connect` this machine's code agents to one case (browser sign-in only); working it is the `wayai-cases` skill in the case's clone, where the CLI uses your sign-in only for `login`, `logout` and `cases connect`. `cases type` holds a case type as files ([cases.md](cases.md#case-types-as-files)).
 
-**Reports** — `wayai report`: file a platform bug and follow up on it (`get`, `accept`, `contest`). Run `wayai alerts` first: a misbehaving hub is often a key or a connection, not a platform bug. `wayai report --help` lists every option `report create` takes.
+**Reports** — `wayai report`: file a platform bug and follow up on it (`get`, `accept`, `contest`). Run `wayai alerts` first: a misbehaving hub is often a key or a connection, not a platform bug.
 
 **Bases — the Data surface** ([bases/README.md](bases/README.md) first). A base belongs to the organization and is a separate entity from a hub: never substitute one for the other. `wayai bases` manages bases themselves (create, previews, promote, rollback, promotions, delete, tokens, credentials, sql, import, batch, providers); everything inside a base is its own namespace taking `--base <id>`: `records`, `record-types`, `relationships`, `relationship-types`, `query-relationships`, `files`, `file-types`, `attachments`, `toolsets`, `actions`, `triggers`, `inbound-webhooks`, `seed`.
 - `wayai publish` promotes a hub; `wayai bases promote` promotes a base.
@@ -107,11 +104,11 @@ A hub's two environments and the commands that move between them.
 | `production` | Read-only. Serves live traffic. Changes flow from preview via publish/sync |
 
 **Lifecycle:**
-1. New hubs start as `preview` — edit freely. `wayai create --label <l>` (or `wayai push --label <l>` on auto-create) names the first preview at creation. An API token creates a hub only when its grants cover every hub of the organization in preview with `hub:write`, otherwise `403`. `wayai create` / `wayai push` send no tags when they create the hub, so a token limited by tag cannot create one through the CLI — use an org-wide token or the UI
+1. New hubs start as `preview` — edit freely. An API token creates a hub only when its grants cover every hub of the organization in preview with `hub:write`, otherwise `403`. `wayai create` / `wayai push` send no tags when they create the hub, so a token limited by tag cannot create one through the CLI — use an org-wide token or the UI
 2. **Publish** (CLI `wayai publish`, or UI) — first promotion creates a `production` hub cloned from preview
-3. **Sync** (CLI `wayai publish` / alias `wayai sync`, or UI) — pushes subsequent preview changes to the linked production. The one command auto-detects first-publish vs sync; it confirms by default (shows the preview→production diff) and `-y` skips the prompt. Promotes the pushed **preview** state, so `wayai push` first
+3. **Sync** (CLI `wayai publish` / alias `wayai sync`, or UI) — pushes subsequent preview changes to the linked production
 4. **Replicate Preview** (CLI `wayai replicate [hub] --label <l>` or UI) — creates a new sibling preview (from a preview or production) for experimentation. A preview that has never been published has no production hub for the sibling to link to, so it is refused (`400`): publish it first
-5. **Relabel** (CLI `wayai relabel <label>` / `--clear`, or UI) — set/clear a preview's `preview_label` (the sibling disambiguator). NOT editable via `hub.yaml` + push — it's server-owned
+5. **Relabel** (CLI `wayai relabel <label>` / `--clear`, or UI) — set/clear a preview's `preview_label` (the sibling disambiguator)
 
 Production is read-only — all config mutations flow through preview. Multiple previews can link to the same production (many-to-1).
 

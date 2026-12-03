@@ -58,27 +58,12 @@ with `--confidential`. Keep confidential method in the files the definition mark
 A space administrator (or the organization's owner) can hold a case type as files and push a
 draft of it. These commands take your own sign-in (`wayai login`), never a case token.
 
-```bash
-wayai cases type pull <org_id> <space_id> <type_id> [--dir <folder>] [--overwrite] [--yes]   # default ./<abbreviation>
-wayai cases type diff [--dir <folder>] [--json]     # in the type's folder, or name it with --dir
-wayai cases type push [--dir <folder>] [--dry-run]
-wayai cases type skills add|remove|refresh [<org skill>] [--dir <folder>]   # link organization skills
-```
+`wayai cases --help` gives each type command's grammar and what `type pull`, `type diff` and
+`type push` do. Beyond it:
 
-- `type pull` writes the type's current version: `type.json` (its name and definition) and its
-  package under `instructions/`, `templates/`, `tools/` and `sources/`, confidential files
-  included. Nothing else in the folder is read or written. Pulled again into the same folder, it
-  refuses while a file you changed differs from the published version; `--overwrite` replaces
-  those after asking (`--yes` agrees when there is no terminal).
-- `type diff` compares the folder with the published version: the name, the definition by part,
-  and each package file added, changed or removed (confidential ones marked). It exits 1 when the
-  folder has a problem a push would be refused for, or when the type was published since your
-  pull: as a new version, or as a package revision of the version you pulled.
-- `type push` checks the folder first with every rule that needs nothing the space holds (the
-  draft's fields, the definition's form and rules, the package's). While a problem remains it
-  sends nothing and names every one; `--dry-run` checks and stops. Then it pushes the folder as
-  the type's draft, replacing its open draft, and prints the draft's id and its review page in the
-  web app, where it is published. The space checks the rest (the teams the definition names).
+- `type pull` writes the package's confidential files too, and `type diff` marks them. Nothing
+  else in the folder is read or written.
+- `type push` prints the draft's id with its review page in the web app, where it is published.
 - A folder with no package, pushed from a version that holds one, is taken as a draft but cannot
   be published (it would drop the type's instructions): the push says so. Push again with the
   package.
@@ -108,13 +93,7 @@ A case type can link the organization's skills, so the agents operating its
 cases follow them. A link copies the skill into the type's package: it never reaches one case
 alone, and a case never follows the organization's skill live.
 
-```bash
-wayai cases type skills add <org skill>        # by its skill name or id
-wayai cases type skills refresh [<org skill>]  # every link, or the one named
-wayai cases type skills remove <org skill>
-```
-
-- Run in a type's folder (or name it with `--dir`), or in a workspace's `cases/<space>/<type>/`.
+- `wayai cases type skills add|refresh|remove` (`wayai cases --help`). Run in a type's folder (or name it with `--dir`), or in a workspace's `cases/<space>/<type>/`.
   `add` and `refresh` read the skill as it is now and write its enabled files, read-only, under
   `instructions/org/<skill_name>/`, recording in `instructions/org/links.json` the skill's id, each
   copied file's id, path and SHA-256, and the skill's and its files' and folders' state when
@@ -156,8 +135,7 @@ A draft changes nothing. Publishing it is a person's act in the web app: the CLI
 - A case reads the newest revision that reaches it. A closed case keeps the revision it read when
   it closed.
 
-A push from a folder pulled before the type's latest version or package revision is refused: pull
-into a new folder and carry your changes over. `type pull` records the package revision it pulled,
+`type pull` records the package revision it pulled,
 and `type push` sends it. A folder pulled by an earlier CLI records none: once the type's current
 version holds a package-only revision, its push is refused (`case_type_draft_base_revision_required`)
 until you pull again.

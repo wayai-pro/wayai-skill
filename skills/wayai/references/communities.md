@@ -35,23 +35,7 @@ the community, as in the web app.
 
 ## Commands
 
-```bash
-wayai communities list [--org <org_id>] [--json]
-wayai communities join-link get <community> [--org <org_id>] [--json]
-wayai communities join-link rotate <community> [--org <org_id>] [-y] [--json]
-wayai communities join-link off <community> [--org <org_id>] [-y] [--json]
-wayai communities stats <community> [--org <org_id>] [--json]
-wayai communities access list <community> [--org <org_id>] [--json]
-wayai communities access add <community> <email>... [--tier <name>]... [--org <org_id>] [--json]
-wayai communities access set-tiers <community> <email> <tier>... [--org <org_id>] [--json]
-wayai communities access set-tiers <community> <email> --none [--org <org_id>] [--json]
-wayai communities access remove <community> <email> [--org <org_id>] [-y] [--json]
-wayai communities rooms <community> [--org <org_id>] [--json]
-wayai communities read <community> <room> [--before <n>] [--org <org_id>] [--json]
-wayai communities read <community> <forum-room> --post <post_id> [--before <n>] [--json]
-wayai communities send <community> <room> <text>|--body-file <path|-> [--image <path>] [-y] [--json]
-wayai communities send <community> <forum-room> <text> --title <title>|--reply-to <post_id> [--image <path>] [--json]
-```
+`wayai communities --help` prints every command's grammar.
 
 - **`<community>`** is a community id (from `list`), or the community's exact name within the
   organization — case and spacing included. Two communities sharing a name are refused with both
