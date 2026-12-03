@@ -621,15 +621,15 @@ Warnings appear on `wayai push bases/<base>`, on `--dry-run`, and on a push with
 
 ## API tokens
 
-`rec_` tokens scope access to base data, distinct from the platform's own `way_` tokens. They can be restricted to specific bases, record types, environments, and permissions, and are hashed before storage — **the raw value is shown only once, on creation**.
+`rec_` tokens scope access to base data, distinct from the platform's own `way_` tokens. They can be restricted to specific bases and permissions, and are hashed before storage — **the raw value is shown only once, on creation**.
 
 ```bash
 # Full-access token
 wayai bases tokens create --name "my-key" --grants '[{"scope":{"bases":["*"]},"permissions":["*"]}]'
 
-# Scoped: read-only on one production base
+# Scoped: read-only on one base
 wayai bases tokens create --name "client-a-reader" \
-  --grants '[{"scope":{"bases":["client-a"],"environments":["production"]},"permissions":["read:records","read:record_types"]}]'
+  --grants '[{"scope":{"bases":["client-a"]},"permissions":["read:records","read:record_types"]}]'
 
 # Disposable probe token — auto-expires, no cleanup needed (--ttl takes s/m/h/d)
 wayai bases tokens create --name "probe" --ttl 10m \
@@ -719,7 +719,7 @@ TOKEN="$(wayai bases tokens create-for-toolset <slug> --base <base> --json \
 
 **Permissions:** `read:records`, `write:records`, `read:record_types`, `write:record_types`, `read:relationships`, `write:relationships`, `read:relationship_types`, `write:relationship_types`, `read:attachments`, `write:attachments`, `read:files`, `write:files`, `read:file_types`, `write:file_types`, `read:inbound_webhooks`, `write:inbound_webhooks`, `read:triggers`, `write:triggers`, `read:toolsets`, `write:toolsets`, `read:actions`, `write:actions`, `read:seeds`, `write:seeds`, `read:bases`, `write:bases`, `read:audit` (read-only change history; admin-gated, not implied by other grants), `write:imports` (bulk historical import — separate from `write:records` because an import commits without firing triggers, and not implied by other grants), `read:base_credentials` / `write:base_credentials` (a base's credentials, and its inbound webhooks' and webhook triggers' secrets, which only `write:base_credentials` sets or deletes; metadata only on read — a stored value is never returned, and neither is implied by other grants), or `*` for all.
 
-**Scope fields:** `bases` (required), `record_types` (optional — omit for all), `environments` (optional — `production`, `preview`, or omit for both).
+**Scope fields:** `bases` (required). A token is confined by its bases and its permissions, and by nothing else: a scope by record type (`record_types`) or by environment (`environments`) is refused (`400`), since neither is enforced yet. To keep a token away from production, name only preview bases in `bases`.
 
 Tokens enforce a privilege ceiling: you can only create tokens with equal or narrower scope than your own.
 
