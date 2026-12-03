@@ -541,7 +541,8 @@ The organization's communities are listed at
 `https://app.wayai.pro/settings/organizations/<org_id>/communities`, the organization's
 **Communities** tab, shown once it owns one. Each community's settings open at
 `https://app.wayai.pro/settings/organizations/<org_id>/communities/<community_id>/<section>`; inside
-the community, an owner's or admin's header carries **Community settings**, which opens them.
+the community, the menu its name opens in the header carries **Community settings** for an owner or
+admin, which opens them.
 
 | Section | `<section>` | Holds |
 |---------|-------------|-------|
@@ -602,7 +603,8 @@ whether or not they joined it (a hub's admins and team are not) — its **modera
 - **In the rooms:** a message's menu (web) or a long press (mobile) deletes it, pins it, locks a
   post, and removes or bans its author.
 - **The moderation pages:** `https://app.wayai.pro/community/<community_id>/moderation/<section>`
-  (`reports`, the default, `bans`, `log`), opened by **Moderation** in the community's header. They
+  (`reports`, the default, `bans`, `log`), opened by **Moderation** in the menu the community's name
+  opens in its header. They
   are web only: the mobile app has the actions in the rooms, not the reports, bans or log.
 
 ### Remove and ban
@@ -722,9 +724,9 @@ CLI. Each link: [navigation.md → Community](navigation.md#community).
 - **Email:** a member not signed in to an up-to-date mobile app gets each announcement by email
   instead ("New announcement in <community>"). **Stop these emails** in it stops that community's
   emails for good: nothing turns them back on.
-- **Muting** — the bell in the community's header on the web (**Mute notifications from this
-  community**), the same switch on the community's home in the mobile app — stops its notifications
-  and emails, never its unread counts.
+- **Muting** — **Mute notifications** in the menu the community's name opens in its header on the
+  web (a struck bell beside the name then shows it muted), the same switch on the community's home in
+  the mobile app — stops its notifications and emails, never its unread counts.
 
 ## When a command fails
 
