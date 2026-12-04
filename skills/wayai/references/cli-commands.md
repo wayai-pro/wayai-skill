@@ -52,7 +52,7 @@ An index of the `wayai` commands: what each is for and when to reach for it. The
 **Organization data and people**
 - `wayai dimensions` — the organization's access dimensions and values ([bases/access.md](bases/access.md)).
 - `wayai access explain` — the access set a hub agent's toolset calls send for a person, and why.
-- `wayai communities` — browser sign-in only: join links, the access list and tiers, stats, rooms, reading and posting ([communities.md](communities.md)).
+- `wayai communities` — browser sign-in only: join links, the access list and tiers, stats, rooms, reading and posting, and a member's course reads ([communities.md](communities.md)).
 - `wayai contacts` — browser sign-in only: person links and the deny list ([bases/access.md](bases/access.md#person-links-and-the-deny-list)).
 - `wayai cases` — `cases connect` this machine's code agents to one case (browser sign-in only); working it is the `wayai-cases` skill in the case's clone, where the CLI uses your sign-in only for `login`, `logout` and `cases connect`. `cases type` holds a case type as files ([cases.md](cases.md#case-types-as-files)).
 

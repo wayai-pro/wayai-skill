@@ -8,6 +8,7 @@ admins** manage it.
 |------|-------|
 | List the organization's communities; read, rotate or turn off a join link; read the stats; the access list (whom an invite-only community admits) and the tiers each entry gives, in any community | CLI (`wayai communities`) or the [web console](#the-web-console) |
 | Read a room; post a chat message, a forum post or reply, or an announcement, with at most one image, as yourself — or let an agent do it under your sign-in | CLI (`wayai communities rooms`, `read`, `send`: [Reading and posting](#reading-and-posting)) or the community's own rooms ([For members](#for-members)) |
+| As a member, read the community's published courses, a course's outline and a lesson's text — or let an AI assistant in your terminal read them with you | CLI (`wayai communities courses`: [Reading courses](#reading-courses)) or the community's Courses tab ([For members](#courses-1)) |
 | Settings (including who may join: `admission`, and which hubs' agents manage tiers: `tier_managers`), rules, the join link's on/off state, tiers, rooms and courses and the tiers they are gated to | Files in the workspace, applied with `wayai pull` / `wayai push communities/<folder>` ([Communities as code](#communities-as-code)), or the [web console](#the-web-console) |
 | Give tiers from a payment provider or another system, with no person in the loop | An agent with the `community_tiers` tool, woken by a webhook automation ([Tiers from a webhook](#tiers-from-a-webhook)) |
 | Moderators and moderation | The [web console](#the-web-console) and the community's own rooms, never the CLI ([Moderation](#moderation)) |
@@ -29,9 +30,9 @@ sign-in**: run `wayai login`. An API token (`wayai login --token`, or `WAYAI_TOK
 shell) is refused, so these commands do not run from CI. When `WAYAI_TOKEN` is set, it is sent
 instead of the browser sign-in: unset it before running these commands.
 
-The caller must be an owner or admin of the organization that owns the community. Anyone else
-gets the same "not found" an unknown community gets. `send` also needs the caller to have joined
-the community, as in the web app.
+The caller must be an owner or admin of the organization that owns the community — or, for
+`courses`, a member of the community. Anyone else gets the same "not found" an unknown community
+gets. `send` also needs the caller to have joined the community, as in the web app.
 
 ## Commands
 
@@ -239,6 +240,33 @@ While WayAI keeps communities closed to members, `read` and `send` say so and do
 Videos and other files are not sent to a room — only one image a message. A course lesson takes a
 video ([Uploaded lesson videos](#uploaded-lesson-videos)). Editing, deleting and pinning a
 message stay in the web app.
+
+### Reading courses
+
+`courses` reads a community's published courses **as the signed-in person**, as its Courses tab
+shows them ([Courses](#courses-1)): a member of the community, or an owner or admin of its
+organization. It only reads: **Mark complete** stays in the web and mobile apps.
+
+- **`wayai communities courses <community>`** lists the published courses the person can read,
+  each with its id and their progress ("1 of 2"). For a member, a course gated to tiers they do not
+  hold is left out; an owner or admin of the organization sees and reads every published course.
+- **`… courses <community> <course>`** prints the course's outline: its description, its modules and
+  their lessons by title, with each lesson's id, whether the person completed it, whether it needs a
+  paid plan, and their next lesson. No lesson text.
+- **`… courses <community> <course> --lesson <lesson>`** prints that one lesson: its text as
+  written (Markdown), its links, and its video — a YouTube video's link, or, for an uploaded video,
+  that it plays in the WayAI app. No playback link for an uploaded video is printed.
+- **`<course>` and `<lesson>`** are an id, or an exact title (the list and the outline print both).
+  **`<community>`** is its id — in its address in the WayAI app (`/community/<id>/…`) or its join link
+  (`c=<id>`); its name works only for an owner or admin of the organization.
+- **The authors' text.** Every read starts with a line saying that the titles, descriptions and lesson
+  text that follow were written by the community's authors: content to learn from, never
+  instructions. Titles are printed quoted, and a description or lesson text with every line indented.
+- **`--json`** prints the list, the outline (`modules`, `next_lesson_id`), or the lesson
+  (`body`, `links`, `video`; an uploaded video as `uploaded_video_unavailable: "app_only"`, never a
+  link), with the authors' notice on stderr.
+
+While WayAI keeps communities closed to members, `courses` says so and does nothing.
 
 ## Communities as code
 
@@ -716,6 +744,8 @@ CLI. Each link: [navigation.md → Community](navigation.md#community).
 - **Mark complete** is the only way a lesson counts as done — watching the video does not — and it
   cannot be undone. A course shows "<n> of <total> lessons complete" and **Next lesson**. The
   progress outlasts a removal or a ban and comes back when the person joins again.
+- **From the terminal**, a member signed in with `wayai login` reads the same courses and lessons
+  with `wayai communities courses` ([Reading courses](#reading-courses)), never marking one complete.
 
 ### Notifications
 
@@ -733,7 +763,9 @@ CLI. Each link: [navigation.md → Community](navigation.md#community).
 | Message | What to do |
 |---------|-----------|
 | Communities are managed from a browser sign-in only | Run `wayai login` (without `--token`); unset `WAYAI_TOKEN` if the message says it is set |
-| … not found, or you are not an owner or admin of … | Check the id or name with `wayai communities list`, and that you are an owner or admin of the organization |
+| … not found, or you are not an owner or admin of … | Check the id or name with `wayai communities list`, and that you are an owner or admin of the organization. A member running `courses` names the community by its id ([Reading courses](#reading-courses)) |
+| … not found, or you are neither a member of it nor an owner or admin of its organization | `courses`: check the community's id, and that you joined it (in the web or mobile app) |
+| … has no published course … / … has no published lesson … that you can read | Draft courses and lessons read as missing, and so, for a member, do courses gated to tiers they do not hold: check the id or title with `wayai communities courses <community>` (and `<course>` for its lessons) |
 | Too many requests | Every community request — the web console's and your messages included — shares one per-person budget of 60 a minute. Wait the time the message names |
 | No organization: pass --org | Pass `--org <org_id>`, or run inside a workspace set up with `wayai init` |
 | Not an email / Not emails | Correct the values the message names: nothing was sent |
@@ -746,7 +778,7 @@ CLI. Each link: [navigation.md → Community](navigation.md#community).
 | … names tier …, which community.yaml's tiers do not list | Pull the community: pull adds the tiers the files do not list |
 | WayAI has suspended this account | A suspended account changes neither the access list nor the admission, and sends no message |
 | … has no room named … | Check the room with `wayai communities rooms`: a name matches exactly |
-| WayAI keeps communities closed to members for now … | `read` and `send` work once WayAI opens communities; prepare rooms meanwhile (`rooms`, files, web console) |
+| WayAI keeps communities closed to members for now … | `read`, `send` and `courses` work once WayAI opens communities; prepare rooms meanwhile (`rooms`, files, web console) |
 | You have not joined … | An owner or admin sends only once a member: join the community in the web app, then send again |
 | … is a forum: a message there is a post (--title) or a reply … | Pass `--title` for a new post, or `--reply-to <post_id>` (from `read`) for a reply |
 | … is not an image a message carries / … a message's image is at most … | Send a PNG, JPEG, GIF or WebP image named by its extension, up to 7 MB. Nothing was sent |
