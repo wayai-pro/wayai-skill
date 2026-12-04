@@ -451,6 +451,9 @@ a paid plan that WayAI has enabled uploaded videos for.
 - **Captions.** Under the uploaded video, **Captions** takes an SRT or WebVTT file per language
   (Portuguese, English, Spanish); adding one in a language that has captions replaces them. Viewers
   turn them on with the player's CC button, on the web and in the mobile app; none is on by default.
+  Where the community lets members connect their own AI assistant (**Members’ AI assistants**), that
+  assistant can read the captions' text too, with the same access as the lesson, so it can teach from
+  what the video says.
   Captions belong to the video they were added to: uploading another video, removing it or saving a
   YouTube link removes them, and the new video starts with none. They are set in the web console only:
   pull and push neither read nor write them, so a push that uploads a changed `video_file:` leaves the
@@ -585,7 +588,7 @@ admin, which opens them.
 | Bans | `bans` | The banned people, each with **Lift ban** |
 | Log | `log` | The moderation log ([The moderation log](#the-moderation-log)) |
 | Stats | `stats` | What `wayai communities stats` prints |
-| Courses | `courses` | The courses, the tab's label and **Members’ AI assistants** (off until an owner or admin turns it on: whether members may connect their own AI assistant to read the published courses and lessons as text, never an uploaded video, and mark lessons complete once the member confirms, each with that member's own access), each course's editor holding its tiers; one course at `…/courses/<course_id>`, one lesson at `…/courses/<course_id>/lessons/<lesson_id>` |
+| Courses | `courses` | The courses, the tab's label and **Members’ AI assistants** (off until an owner or admin turns it on: whether members may connect their own AI assistant to read the published courses and lessons as text — an uploaded video never plays there, but the captions its authors uploaded are read as text — and mark lessons complete once the member confirms, each with that member's own access), each course's editor holding its tiers; one course at `…/courses/<course_id>`, one lesson at `…/courses/<course_id>/lessons/<lesson_id>` |
 
 While WayAI keeps communities closed to members, the settings leave out Reports, Bans and Log (a
 link to one opens Rooms, as a link naming no section does) and the community's own pages send people to Chat. The other
