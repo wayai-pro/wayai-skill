@@ -557,7 +557,7 @@ admin, which opens them.
 | Bans | `bans` | The banned people, each with **Lift ban** |
 | Log | `log` | The moderation log ([The moderation log](#the-moderation-log)) |
 | Stats | `stats` | What `wayai communities stats` prints |
-| Courses | `courses` | The courses, the tab's label and **Members’ AI assistants** (off until an owner or admin turns it on: whether members may connect their own AI assistant to read the published courses, each with that member's own access), each course's editor holding its tiers; one course at `…/courses/<course_id>`, one lesson at `…/courses/<course_id>/lessons/<lesson_id>` |
+| Courses | `courses` | The courses, the tab's label and **Members’ AI assistants** (off until an owner or admin turns it on: whether members may connect their own AI assistant to read the published courses and lessons as text, never an uploaded video, and mark lessons complete once the member confirms, each with that member's own access), each course's editor holding its tiers; one course at `…/courses/<course_id>`, one lesson at `…/courses/<course_id>/lessons/<lesson_id>` |
 
 While WayAI keeps communities closed to members, the settings leave out Reports, Bans and Log (a
 link to one opens Rooms, as a link naming no section does) and the community's own pages send people to Chat. The other
