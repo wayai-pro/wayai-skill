@@ -169,7 +169,7 @@ wayai bases create-preview <origin-id> --name <slug> [--description <d>] [--inte
 wayai bases list-previews <origin-id>
 wayai bases update <preview-id> --integrations enabled|disabled
 wayai bases promote <production-id> --from <preview-id> [--dry-run] [--record-types <ids>] [--triggers <ids>] [--inbound-webhooks <ids>] [--file-types <ids>]
-wayai bases promotions <production-id>
+wayai bases promotions <production-id> [--limit <n>]
 wayai bases rollback <production-id> --promotion <promotion-id>
 ```
 
@@ -183,7 +183,7 @@ landing on someone else's would corrupt both runs.
 
 Promote only on the user's yes to a dry run; roll back only on their yes after naming the promotion and what it reverts (`rollback` has no dry run) ([README.md](README.md#agent-guidelines-for-base-work)). A promotion carries config, never records or seed fixtures: records reach production by `wayai records export` and `wayai bases import run` ([records.md](records.md#bulk-import)). Promote selectively with `--record-types`/`--triggers`/`--inbound-webhooks`/`--file-types`:
 each narrows its own kind, and a kind you do not name is promoted in full. `promotions` lists prior
-promotions and `rollback` reverts one by id. Promotion is blocked if it would break a published
+promotions, newest first (`--limit <n>`: only the newest n), and `rollback` reverts one by id. Promotion is blocked if it would break a published
 toolset, remove a file type production still holds files of, change the `cascade` flag of a
 relationship type production still has links of, switch an inbound webhook production holds a
 secret for between signing and a static header ([integrations.md](integrations.md#inbound-webhooks)),
