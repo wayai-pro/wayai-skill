@@ -653,7 +653,7 @@ free; each rollback page is metered.
 ## Output and input conventions
 
 - `--json` (or `--output json`) on any Data command for machine-readable output; the default is a
-  table.
+  table, and `bases promote` a summary of the changes and failing checks (`--json` for the whole answer).
 - Any `--data`, `--schema`, `--sources`, `--operations` or `--filter` flag accepts inline JSON
   (`'{"key":"value"}'`) or a file reference (`@path/to/file.json`).
 - **Confirmation is not one convention — check the command before scripting it.** Three shapes:
