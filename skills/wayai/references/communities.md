@@ -743,10 +743,17 @@ CLI. Each link: [navigation.md → Community](navigation.md#community).
 
 ### Courses
 
-- **The courses tab**, beside **Rooms**, shows once a course is published, under the
+- **The courses tab**, beside **Rooms**, shows once a course is published or coming soon, under the
   `courses_label` (**Courses** when none is set). A draft course or lesson never shows, and a module
-  shows once it holds a published lesson. A course gated to tiers shows only to the members holding
-  one of them ([Tiers](#tiers)).
+  shows once it holds a lesson that is published or coming soon. A course gated to tiers shows only
+  to the members holding one of them ([Tiers](#tiers)).
+- **Coming soon.** An owner or admin can show a course or a lesson that is not published as coming
+  soon, from the web console's Courses section (**Show as coming soon**; **Back to draft** undoes
+  it). Members see it in its place, marked **Soon**, by its title (and a course's description), on
+  the web and in the mobile app, and cannot open it; it counts in no one's progress and is never the
+  next lesson. Publishing it ends the mark. The CLI and members' AI assistants do not list what is
+  coming soon, and the course files do not carry the mark: a push leaves it as it is, except that
+  `published: true` publishes the course or lesson.
 - **A lesson** shows its video — a YouTube video, with **Watch on YouTube** beside it, or an uploaded
   one, played in place on the web and in the mobile app — its text, its links,
   **Discuss in <room>** when it has a room, and "This lesson needs a paid plan." when
