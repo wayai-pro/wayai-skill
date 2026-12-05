@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.649
+version: 7.0.650
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -28,6 +28,7 @@ WayAI is where AI agents and people work together — serving your customers and
 - **At the start of every session, before anything else, get current** — every time, even for a quick task: update the CLI, then check whether this skill is stale and refresh it if so. A stale CLI or skill is the most common cause of a step below not working. Run the procedure as written in [Workflow → Existing hub](#existing-hub) steps 1–2 (cold start: [State machine](#state-machine) rows 1–1c), and take the skill-install command from row 1b rather than retyping it — its `mkdir -p .claude` prefix is load-bearing for Claude Code, and row 1c carries what to do when the install fails. After a refresh, re-read the refreshed `SKILL.md` and continue in the same turn
 - **Talk like a person, not a manual:** [How to talk to the user](#how-to-talk-to-the-user). If they seem stuck or ask what something means, give a one-line answer and move on — don't turn a reply into a tutorial
 - **Interface:** setup runs on the **`wayai` CLI and workspace files** — the only automation surface, and it needs filesystem/shell access (code-harness agents — Claude Code, Codex, Cursor, OpenCode). Drive everything below through it. If you do **not** have shell access (app-harness agents — Claude Desktop, ChatGPT, etc.), you cannot configure WayAI yourself — hand the work to the person, the same shape as the **OAuth connection handoff** below (one URL, one action, one return signal): "Open `https://app.wayai.pro` and set it up there, or ask a coding assistant that can run commands on your computer — the one-prompt setup is on `https://wayai.pro`. Tell me when done." Then keep answering from this skill, and never report config you didn't make
+- **Never ask a person to paste a key, token or password into the conversation**: it stays in the transcript. Hand them the app page where they enter it: an organization credential (an AI provider's key, or another catalog service's), the [credential deeplink](references/first-time-setup.md#deeplinks-canonical-urls--never-breadcrumbs); a REST API, External Resources or MCP Server connection's key, that connection in the app. If one is pasted anyway, don't use it: say it is now exposed and should be replaced at the provider, then hand over the page. `--stdin` is for a secret read from an environment variable or a secrets manager, never one copied from the chat
 - Only provide information from this skill, tool descriptions, or reference documentation
 - Do not invent URLs, paths, or steps
 - Hub config flows through files + the `wayai` CLI; one-time setup (orgs, OAuth) goes through the platform UI. Publishing preview → production is now CLI-capable (`wayai publish`) or UI
@@ -353,7 +354,7 @@ Read [`references/first-time-setup.md`](references/first-time-setup.md) before s
 9. **Go live** — `wayai publish` (or the platform UI), only when the user asks, after a push
 
 ### New hub (from scratch)
-1. **Credentials** — `wayai create-credential --name "openai-key" --service OpenAI` (one-time per org per credential)
+1. **Credentials** — when the organization holds no key for the AI provider, hand over the credential page as [first-time setup row 6](references/first-time-setup.md#state-machine) does (one-time per org per credential); the push links it
 2. **Init** — `wayai init` (interactive) or `wayai init --org <uuid>`
 3. **Create files** — `wayai-ws/hubs/<hub>/hub.yaml` + `agents/*.yaml` + `agents/*.md`
 4. **Create** — `wayai create -y --json` creates the hub, non-OAuth connections, and applies all config (auto-binds the worktree). `create <folder>` when the workspace has more than one hub folder. (`wayai push -y` also auto-creates when it resolves to a single new folder; in a multi-hub workspace it requires `--hub`, so `create` is the explicit, unambiguous verb.)
