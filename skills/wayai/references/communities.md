@@ -757,11 +757,13 @@ CLI. Each link: [navigation.md → Community](navigation.md#community).
   to the members holding one of them ([Tiers](#tiers)).
 - **Coming soon.** An owner or admin can show a course or a lesson that is not published as coming
   soon, from the web console's Courses section (**Show as coming soon**; **Back to draft** undoes
-  it). Members see it in its place, marked **Soon**, by its title (and a course's description), on
-  the web and in the mobile app, and cannot open it; it counts in no one's progress and is never the
-  next lesson. Publishing it ends the mark. The course files carry it as `coming_soon: true` in
-  `course.yaml` or a lesson's front matter ([Courses](#courses)). `wayai communities courses` and
-  members' AI assistants do not list what is coming soon.
+  it). Members see it by its title and cannot open it: a lesson in its place in its course, marked
+  **Soon**; a course, on the web, after the other courses under a **Soon** header, its description
+  shown when tapped, and in the mobile app in its place, marked **Soon**, with its description. It
+  counts in no one's progress and is never the next lesson. Publishing it ends the mark. The course
+  files carry it as `coming_soon: true` in `course.yaml` or a lesson's front matter
+  ([Courses](#courses)). `wayai communities courses` and members' AI assistants do not list what is
+  coming soon.
 - **A lesson** shows its video — a YouTube video, with **Watch on YouTube** beside it, or an uploaded
   one, played in place on the web and in the mobile app — its text, its links,
   **Discuss in <room>** when it has a room, and "This lesson needs a paid plan." when
