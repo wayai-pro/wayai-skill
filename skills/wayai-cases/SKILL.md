@@ -1,6 +1,6 @@
 ---
 name: wayai-cases
-version: 2.0.14
+version: 2.0.15
 # Installed only by name (`--skill wayai-cases`): an install naming no skill leaves it out.
 metadata:
   internal: true
@@ -92,7 +92,8 @@ at most 10 open requests in a space; each expires 10 minutes after it was made.
 After connecting, the machine still holds your `wayai login`, which reaches everything your
 account can. The case token does not need it:
 
-- **If you only operate cases on this machine, run `wayai logout` next.**
+- **If you only operate cases on this machine, run `wayai logout` next.** It signs the CLI out on
+  every computer where you ran `wayai login`: sign in again on the one where you do setup.
 - **If you also do setup here** (hubs, bases, case types), you may keep it: inside a case clone the
   CLI never uses it but to connect ([The sign-in inside a clone](#the-sign-in-inside-a-clone)).
 
@@ -127,8 +128,8 @@ sign-in (`wayai login`, or `WAYAI_TOKEN` in the shell):
 the folder; the guard stops accidental use and keeps the operator's role explicit. The real
 boundaries are:
 
-- no sign-in on the machine while an agent operates a case (`wayai logout`, and `WAYAI_TOKEN`
-  unset), or
+- no sign-in on the machine while an agent operates a case (`wayai logout`, which signs the CLI
+  out on every computer where you ran `wayai login`, and `WAYAI_TOKEN` unset), or
 - a separate OS user, or a container, for operator sessions.
 
 ## The working copy
