@@ -9,7 +9,7 @@ admins** manage it.
 | List the organization's communities; read, rotate or turn off a join link; read the stats; the access list (whom an invite-only community admits) and the tiers each entry gives, in any community | CLI (`wayai communities`) or the [web console](#the-web-console) |
 | Read a room; post a chat message, a forum post or reply, or an announcement, with at most one image, as yourself — or let an agent do it under your sign-in | CLI (`wayai communities rooms`, `read`, `send`: [Reading and posting](#reading-and-posting)) or the community's own rooms ([For members](#for-members)) |
 | As a member, read the community's published courses, a course's outline and a lesson's text — or let an AI assistant in your terminal read them with you | CLI (`wayai communities courses`: [Reading courses](#reading-courses)) or the community's Courses tab ([For members](#courses-1)) |
-| Settings (including who may join: `admission`, which hubs' agents manage tiers: `tier_managers`, and what the join link's preview says: `share_title`, `share_description`), rules, the join link's on/off state, tiers, rooms and courses and the tiers they are gated to | Files in the workspace, applied with `wayai pull` / `wayai push communities/<folder>` ([Communities as code](#communities-as-code)), or the [web console](#the-web-console) |
+| Settings (including who may join: `admission`, which hubs' agents manage tiers: `tier_managers`, and what the join link's preview says: `share_title`, `share_description`), the community's image, rules, the join link's on/off state, tiers, rooms and courses and the tiers they are gated to | Files in the workspace, applied with `wayai pull` / `wayai push communities/<folder>` ([Communities as code](#communities-as-code)), or the [web console](#the-web-console) |
 | Give tiers from a payment provider or another system, with no person in the loop | An agent with the `community_tiers` tool, woken by a webhook automation ([Tiers from a webhook](#tiers-from-a-webhook)) |
 | Moderators and moderation | The [web console](#the-web-console) and the community's own rooms, never the CLI ([Moderation](#moderation)) |
 | What a member sees and can do — to answer a member's question | [For members](#for-members) |
@@ -70,6 +70,9 @@ each one, as typed, in every language — set them in `community.yaml` or in the
 link section; leave one out for its default. Anyone holding the link reads them before sign-in, as
 they read the name. A chat app keeps the preview it first fetched for a while, so a change shows
 in new pastes first.
+
+When the community has an image ([The community's image](#the-communitys-image)), the card shows it
+beside the title; without one the card stays text only.
 
 ### Invite-only: the access list
 
@@ -285,6 +288,7 @@ applied with the same `wayai pull` / `wayai push` used for hubs and bases.
 wayai-ws/communities/<folder>/
 ├── community.yaml          # identity, settings, join link, rooms, the course folders in order
 ├── rules.md                # the rules members see (Markdown); empty = none
+├── avatar.png              # the community's image, when it has one (or avatar.jpg)
 └── courses/
     └── <course>/
         ├── course.yaml     # the course, its modules, and each module's lessons in order
@@ -327,6 +331,8 @@ settings:                      # settings and rules.md share one rev
   share_description: Weekly build nights.  # its description; omit for the line naming the organization
 join_link_enabled: true        # the link itself is never written to disk
 join_link_rev: v1:77ac01e5f9d2
+avatar: avatar.png             # the image file beside community.yaml; omit for none
+avatar_rev: v1:9a0c3e51b7d4
 tiers:                         # omit for none
   - key: gold                  # stable local name; a rename keeps it
     id: 7e17…
@@ -373,6 +379,30 @@ synced:                        # the courses' order as of the last sync, by id: 
 - **`tier_managers`** lists each production hub of the organization, by id, with the tiers its
   agents may give and take away ([Tiers from a webhook](#tiers-from-a-webhook)); each names at least
   one tier. The list is replaced whole on push.
+
+### The community's image
+
+The community's image shows wherever the community does — its header and the community switcher,
+the join page — and as the image of the join link's card when it is pasted into a chat app ([The
+join link](#the-join-link)). It is a **PNG or JPEG** of at most **1 MB**, each side **200 to 4096
+pixels**; square shows best, as it is shown in a circle and on a square card. The file's contents
+decide its type, never its name: any other image (SVG, GIF, WebP) is refused. WayAI keeps the file as
+it was sent — it is not resized or cropped.
+
+- **In the files**: `avatar:` names an image file in the community's folder — a plain file name
+  ending in `.png`, `.jpg` or `.jpeg`, never a path or a symlink. Push uploads it when it changed
+  since the last sync, and removes the community's image when `avatar:` is taken out. Pull writes
+  the server's image as `avatar.png` or `avatar.jpg` and records it in `avatar:`, removing the file
+  `avatar:` named before; when the server's image is removed, pull removes the file `avatar:` names.
+  A file changed since the last sync is a conflict pull leaves alone — `--theirs` replaces or removes
+  it like any other side it takes. While WayAI keeps communities closed to members the image is not
+  served: pull leaves it as it is in your files, says so, and takes the rest. An image checked and
+  refused stops the push before any request. `avatar_rev` is the image's rev: leave it alone.
+- **In the web console**: General's **Image** uploads, replaces or removes it, at once.
+
+Members, owners and admins, and anyone holding the join link see the image. A replaced or removed
+image stops opening at once — or, if the save was cut off by a brief outage, once it is saved again —
+though a chat app keeps a card it already fetched for a while.
 
 ### Courses
 
@@ -495,7 +525,7 @@ a paid plan that WayAI has enabled uploaded videos for.
 
 ### How pull and push decide
 
-For the name, the settings (with `rules.md` and `tier_managers`), the join link, each tier, room, course, module and lesson, and the
+For the name, the settings (with `rules.md` and `tier_managers`), the join link, the image, each tier, room, course, module and lesson, and the
 order of each list — the courses, a course's modules, a module's lessons — the files, the server and
 the `rev` are compared:
 
@@ -579,7 +609,7 @@ either side.
   and your messages share (60 a minute). Pull and push pace themselves at 50 a minute, and a
   request turned away for the budget is sent again after the wait the server names. A pull or a
   push reads six times plus once per course, and a push that asks reads them again after your
-  answer. A push then writes each entry it creates or changes, each course, module or lesson it
+  answer; a pull that takes the image downloads it once more. A push then writes each entry it creates or changes, the image, each course, module or lesson it
   moves, and each course it publishes, and states those requests and the time they take before it
   asks. A first import of a community at the limits — 20 published courses of 20 modules, 500
   lessons — makes 940 writes after its reads: about 19 minutes.
@@ -596,7 +626,7 @@ admin, which opens them.
 | Section | `<section>` | Holds |
 |---------|-------------|-------|
 | Rooms | `rooms` | **New room**, **Rename**, **Archive**, **Bring back** and **Tiers** (the room's gate). The kinds read **Chat**, **Forum** and **Announcements** (`discussion`, `forum`, `announcements` in `community.yaml`) |
-| General | `rules` | The name, the rules (shown on the join page), slow mode, **Show member count** (off hides the count from members and the join page; owners and admins still see it) |
+| General | `rules` | **Image** ([The community's image](#the-communitys-image)), the name, the rules (shown on the join page), slow mode, **Show member count** (off hides the count from members and the join page; owners and admins still see it) |
 | Join link | `link` | The link, its rotation and turning it off, the source tags, and **Link preview**: `share_title` and `share_description` ([The join link](#the-join-link)) |
 | Access | `access` | `admission` and the access list, each entry with its tiers: given to the emails an add lists, changed per entry ([Entry tiers](#entry-tiers)) |
 | Tiers | `tiers` | The tiers, each with **Edit tier** (its name and access link) and **Delete tier** (refused while it gates a room or course); **New tier**; and **Tier managers**, the hubs whose agents may give them, with a warning of what that lets those agents do ([Tiers](#tiers)) |
