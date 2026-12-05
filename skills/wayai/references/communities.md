@@ -380,10 +380,11 @@ synced:                        # the courses' order as of the last sync, by id: 
 
 ```yaml
 id: 3f1c…
-rev: v1:9f2c1a8b0e64           # title, description, published
+rev: v1:9f2c1a8b0e64           # title, description, published, coming_soon
 title: Onboarding
 description: Your first week   # '' for none
 published: false               # members see a course once it is published
+coming_soon: true              # members see its title marked Soon; never with published: true; omit for none
 tiers: [gold]                  # tier keys in community.yaml: members holding one of them; omit for every member
 modules:                       # in the order members see them
   - key: getting-started       # stable local name; a rename keeps it
@@ -408,6 +409,7 @@ id: 77b0…
 rev: v1:3b6e0f9a2d18
 title: Welcome
 published: true                # members see a published lesson of a published course
+# coming_soon: true            # or its title marked Soon, unopenable; never with published: true
 room: general                  # a room's key in community.yaml, for its discussion; omit for none
 video_url: https://youtu.be/…  # a YouTube video; omit for none
 # video_file: videos/welcome.mp4  # or an uploaded video instead: see Uploaded lesson videos
@@ -543,6 +545,12 @@ either side.
 - **Publishing comes last.** Push takes courses, then lessons, off the community first, and publishes
   a course last, once its modules and lessons are in place: a new course is created as a draft, and a
   new course with `published: true` goes live at the end of the push.
+- **Coming soon** (`coming_soon: true`) is refused together with `published: true` before anything is
+  written. Marking a published course or lesson takes it off with the others, first; a course coming
+  soon that the files publish stays so until the push publishes it, last. A file without
+  `coming_soon` reads as not coming soon, but a mark set in the web console since the last pull is
+  left as it is (listed as changed on the server) until you pull it; remove `coming_soon` after
+  pulling to end it.
 - **Read-only fields** — `community_id` and a created room's `kind` — refuse the push when
   changed in the files.
 - **`name` renames the community** for every member at once (1–100 characters). A file pulled
@@ -751,9 +759,9 @@ CLI. Each link: [navigation.md → Community](navigation.md#community).
   soon, from the web console's Courses section (**Show as coming soon**; **Back to draft** undoes
   it). Members see it in its place, marked **Soon**, by its title (and a course's description), on
   the web and in the mobile app, and cannot open it; it counts in no one's progress and is never the
-  next lesson. Publishing it ends the mark. The CLI and members' AI assistants do not list what is
-  coming soon, and the course files do not carry the mark: a push leaves it as it is, except that
-  `published: true` publishes the course or lesson.
+  next lesson. Publishing it ends the mark. The course files carry it as `coming_soon: true` in
+  `course.yaml` or a lesson's front matter ([Courses](#courses)). `wayai communities courses` and
+  members' AI assistants do not list what is coming soon.
 - **A lesson** shows its video — a YouTube video, with **Watch on YouTube** beside it, or an uploaded
   one, played in place on the web and in the mobile app — its text, its links,
   **Discuss in <room>** when it has a room, and "This lesson needs a paid plan." when
