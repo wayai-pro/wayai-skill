@@ -166,7 +166,7 @@ A flag on a row or a card means the hub's conversation evaluator, a monitor, or 
 
 | Where | What notifies the person |
 |-------|--------------------------|
-| A browser tab | Nothing: the Support count and the unread counts show what is waiting. |
+| A browser tab | Nothing, unless the person turned on **Browser notifications** in the Profile tab (`/settings/account/profile`; that browser only, not a phone's browser): then the browser's notifications for the same support work as the desktop app, never showing a customer's name or words, while a WayAI tab is open and in use. They stop once the tab has been in the background for 5 minutes or idle for 30, until the person returns to it. Otherwise the Support count and the unread counts show what is waiting. |
 | The desktop app | System notifications for support work: [navigation.md → Desktop app](navigation.md#desktop-app). |
 | The mobile app, while the person has WayAI open nowhere (no app, browser tab or desktop app connected) | "Conversation transferred" when a conversation is handed to the team on a hub the person supports, and it is one their Support shows ([which conversations a team member sees](#the-inbox)): a handoff to a named team reaches that team's members and hub admins on no team, as does, on a hub whose support model is account or that has a **Default team**, a move to the team that names no team (a held reply, a move after an AI failure) that keeps the conversation on a team. Tapping it opens the conversation in Support. A customer's new message does not notify. |
 
