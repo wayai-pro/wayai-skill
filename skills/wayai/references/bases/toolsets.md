@@ -645,6 +645,8 @@ wayai bases tokens list                # status, last_used_at, expires_at, descr
 wayai bases tokens revoke <token_id>   # permanent
 ```
 
+Each token minted from now on also lists `mint_channel`, how it was started: through WayAI, the sign-in the minting request used (`web`, `cli` for `wayai login`, `mobile`, `scoped_token` for a WayAI API token, or `none`), `unstated` when WayAI did not say, or `data_token` when another data token minted it directly. A token minted earlier lists none.
+
 **Only the organization's owner can mint a token holding `write:bases` or `*`** (a 403 for any other member); a token without either, and a toolset-bound one, stays open to members.
 
 **A token holding `write:bases` or `*` that was minted before this rule is revoked**, the owner's own included: no record says who minted it. Every request with it is refused as revoked (a 401), `tokens list` shows it as `revoked`, and `tokens prune` removes it. Whatever held one — a CI pipeline, an MCP client, a connection's credential — needs a new token, minted by the owner:
