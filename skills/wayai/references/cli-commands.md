@@ -25,7 +25,9 @@ An index of the `wayai` commands: what each is for and when to reach for it. The
 **Keys and connections**
 - `wayai create-credential` · `update-credential` — an organization key, created or rotated by name.
 - `wayai set-connection-credential` — set one connection's credential directly, on a preview or a production hub ([connections.md](connections.md)).
-- `wayai bind-seed-connection` — bind a preview's eval seed connection to the base its evals seed ([evals.md](evals.md)).
+- `wayai bind-seed-connection` — bind a preview's eval seed connection to the base its evals seed, with no token ([evals.md](evals.md)).
+- `wayai bind-toolset-connection` — bind a preview's or production's Base Toolset connection to its base's toolset, with no token; a push lists the ones it left unbound ([connections.md](connections.md#base-toolset)).
+- `wayai bases bindings list` · `revoke` — a base's bindings: the hub connections bound to it with no token, and cutting one off ([connections.md](connections.md#base-toolset)).
 - `wayai sync-skills` — after a push changed skills, sync them to the Anthropic and OpenAI connections.
 - `wayai sync-mcp` — re-discover an MCP or Base Toolset connection's tools when they changed.
 - `wayai call-toolset-tool` — call one catalogued tool of a preview hub's bound Base Toolset connection as yourself, with no data token, to try a toolset you are building; it takes your own sign-in (never an API token) and the access binding the connection takes: hub write and org-wide `org:write` ([connections.md](connections.md#base-toolset)). Each call is for you alone and reaches the records your own set reaches: the hub's values ∩ yours ([A person's kind](bases/access.md#a-persons-kind): an org member's are their org member values, so assign yourself some), with no agent's values; the base records its writes as yours.

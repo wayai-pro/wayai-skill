@@ -132,8 +132,7 @@ connections:
     service: Base Toolset
     settings:
       toolset: support-faq
-    # No credential: a token bound to the toolset on the preview knowledge base is saved on the connection
-    # itself (its form, or `wayai set-connection-credential --field access_token --stdin`). A token is bound
-    # to one base: production's connection is saved with one minted on the production knowledge base, so the
-    # preview's is never copied to it.
-    sync_credentials_to_production: false
+      base: <preview knowledge base id>   # the base whose toolset it reaches, in this hub's environment
+    # No credential and no token: a push binds nothing and lists the connection as unbound; bind it then
+    # (`wayai bind-toolset-connection --connection company-faq`). Production's connection is bound on its own,
+    # to the production knowledge base (the same command with `--hub <production hub>`): publish and sync never bind it.

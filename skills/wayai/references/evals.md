@@ -178,12 +178,12 @@ Lifecycle and rules:
 - **Set-level agreement** — the fixture is a property of the shared base, so **all enabled scenarios in a set must declare the same fixture** (or none); two different fixtures in one set is rejected with `fixture_mismatch`. A journey declares it once for its whole flow.
 - **`target_base`** — the preview **base** the fixture is seeded against ([bases/README.md](bases/README.md)). Required alongside `fixture:` (the hub seed connection, bound to this base, supplies the access; the base rides the eval config). Must agree across a set, same as the fixture.
 
-**Setup (once per preview hub):** a **seed connection** is a **REST API** connection (`type: Tool`, `service: REST API`) whose **Base URL** is the Data API origin (`https://data.wayai.pro`). It stores **no token**: it is **bound** to the base its evals seed, with a base token (`wayai bases tokens create`) scoped **`write:seeds`** (the ops are preview-only). The bind uses the token once, to read what it reaches on that base, and keeps only that (the base, its incarnation and the token's id); each seed call then goes as that token, with no token sent or stored. So **name it first, then bind it**:
+**Setup (once per preview hub):** a **seed connection** is a **REST API** connection (`type: Tool`, `service: REST API`) whose **Base URL** is the Data API origin (`https://data.wayai.pro`). It stores **no token**: it is **bound** to the base its evals seed, with no token either. The base holds a seed binding for the connection, which `wayai bases bindings list` lists, and each seed call goes as that binding (the ops are preview-only). The bind takes hub write and `org:write` over the whole organization. So **name it first, then bind it**:
 
 1. Declare the connection under `connections:` with **no `credential:`**, set the hub's **`seed_connection: <connection name>`** field in `hub.yaml`, and `wayai push`. The push creates it unbound and warns that the bind comes next.
-2. Bind it to the base with that base's `write:seeds` token: `wayai bind-seed-connection` (step 2 below). `--base` is the base the evals' `target_base` names.
+2. Bind it to the base: `wayai bind-seed-connection` (step 2 below). `--base` is the base the evals' `target_base` names.
 
-A token on the connection itself is refused, as on every connection to the data service: a `credential:` on the push, a token typed into the connection's form, or `wayai set-connection-credential`. The refusal says to bind it instead. A seed connection seeds only the base it is bound to: a launch whose `target_base` is another base is refused (`no_seed_binding`), and so is one after the bind's token is revoked or the base is replaced. Bind it again then, with a token that stands. A copy of the hub (a branch preview, a replicated hub) starts unbound: bind its seed connection the same way before its first seeded eval. The bind is refused on a production hub, on a connection the hub does not name as its seed connection, on a Base URL other than the Data API's host, and for a token of another organization or base. The `seed_connection` field resolves by name (the Base URL is validated on push, same guard as the setup PATCH) and round-trips on `wayai pull`. Omitting the field leaves it unchanged; `seed_connection: null` clears it, and so does naming another connection. It is also settable imperatively via `PATCH /api/setup/hubs/:id` (`seed_connection_id`). One connection per hub covers every fixture of the base it is bound to; authors then just declare `fixture:` + `target_base:`.
+A token on the connection itself is refused, as on every connection to the data service: a `credential:` on the push, a token typed into the connection's form, or `wayai set-connection-credential`. The refusal says to bind it instead. A seed connection seeds only the base it is bound to: a launch whose `target_base` is another base is refused (`no_seed_binding`), and so is one after its binding is revoked or the base is replaced. Bind it again then. A copy of the hub (a branch preview, a replicated hub) starts unbound: bind its seed connection the same way before its first seeded eval. The bind is refused on a production hub, on a connection the hub does not name as its seed connection, on a Base URL other than the Data API's host, and for a base the organization does not hold. The `seed_connection` field resolves by name (the Base URL is validated on push, same guard as the setup PATCH) and round-trips on `wayai pull`. Omitting the field leaves it unchanged; `seed_connection: null` clears it, and so does naming another connection. It is also settable imperatively via `PATCH /api/setup/hubs/:id` (`seed_connection_id`). One connection per hub covers every fixture of the base it is bound to; authors then just declare `fixture:` + `target_base:`.
 
 ```yaml
 # hub.yaml, step 1: create the seed connection and name it (no credential)
@@ -198,8 +198,8 @@ hub:
 ```
 
 ```bash
-# step 2: bind it to the base its evals seed; the write:seeds token is used once and never stored
-printf %s "$TOKEN" | wayai bind-seed-connection --connection "Base Seeds" --base <base_id> --stdin
+# step 2: bind it to the base its evals seed, with no token
+wayai bind-seed-connection --connection "Base Seeds" --base <base_id>
 ```
 
 ### Seed user-scope state (`initial_state`) — test memory of prior conversations

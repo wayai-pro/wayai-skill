@@ -729,7 +729,7 @@ Tokens enforce a privilege ceiling: you can only create tokens with equal or nar
 
 ### Revoking and pruning
 
-Revoking a token that was used in the last 7 days, or that is toolset-bound (a consumer token an MCP connection likely holds), is refused with a warning; `--force` overrides. In a terminal the command then asks whether to revoke anyway, and `-y`/`--yes` answers that yes; off a TTY it prints the reason and exits 1 rather than auto-confirming, `--yes` included. Do **not** `--force` (or prune with `--include-bound`) unless a human has confirmed nothing depends on the token — revocation is permanent and breaks live traffic immediately, a hub's Base Toolset connection holding it included, with one exception for older connections ([connections.md](../connections.md#base-toolset)). Expired and revoked tokens revoke without friction.
+Revoking a token that was used in the last 7 days, or that is toolset-bound (a consumer token an MCP connection likely holds), is refused with a warning; `--force` overrides. In a terminal the command then asks whether to revoke anyway, and `-y`/`--yes` answers that yes; off a TTY it prints the reason and exits 1 rather than auto-confirming, `--yes` included. Do **not** `--force` (or prune with `--include-bound`) unless a human has confirmed nothing depends on the token — revocation is permanent and breaks live traffic immediately, a hub's Base Toolset connection still standing on it included. Two exceptions, both in [connections.md](../connections.md#base-toolset): an older connection whose calls name no token, and one moved onto a binding at its base, which only revoking its binding cuts off. Expired and revoked tokens revoke without friction.
 
 ```bash
 wayai bases tokens prune                        # expired and revoked tokens only (preview)
@@ -834,6 +834,6 @@ Principle → the feature that realizes it. The lookup from intent to implementa
 | Route one canonical record type's writes to several endpoints | `binding` on a write Action, selecting a named write binding of its source |
 | Nudge the agent toward the right value | `filterable_fields[].description`: name the field's kind, source, and when to use it; placeholder shapes, never real data values |
 | Check a tool surface against these principles | `wayai push bases/<base>` prints advisory tool-design warnings; never blocking |
-| Least-privilege credential per agent | `wayai bases tokens create-for-toolset <slug> --base <base>` |
+| Least-privilege credential per agent outside WayAI (a hub's agents need none: [Base Toolset](../connections.md#base-toolset)) | `wayai bases tokens create-for-toolset <slug> --base <base>` |
 
 **One gotcha:** an `enum` invites the agent to *pick* a value — right for a required parameter it should always fill, wrong for an `optional: true` one it should usually skip (a fixed set nudges it to choose rather than omit). On an optional filter prefer a `pattern`, or a plain free param; better still, if the field deserves an enum, ask whether it is really the tool's intent and should be required.

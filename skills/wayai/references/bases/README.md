@@ -187,13 +187,13 @@ export` and `wayai bases import run` ([records.md](records.md#bulk-import)).
 
 Two paths work today, and neither is the same thing as the hub's own config:
 
-- **Agent tools** — build a toolset ([toolsets.md](toolsets.md)), mint a toolset-bound `rec_` token,
-  and add it to the hub as a **Base Toolset** connection
+- **Agent tools** — build a toolset ([toolsets.md](toolsets.md)) and add it to the hub as a
+  **Base Toolset** connection, bound to the base with no token
   ([`../connections.md`](../connections.md#base-toolset)). Agents, hosted ones included, then see your
   domain tools (`book_appointment`, `list_invoices`), not generic data operations, and the connection
   holds the rules a customer-facing agent's toolset must meet.
 - **Eval seeding** — an eval set or journey names a `fixture:` and a `target_base:`, and the hub's
-  seed connection, bound to that base with a `write:seeds` token it does not keep, reaches it. See
+  seed connection, bound to that base with no token, reaches it. See
   [`../evals.md`](../evals.md).
 
 An organization's documents live in a base, its knowledge base, as files ([files.md](files.md));

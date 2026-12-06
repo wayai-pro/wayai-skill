@@ -584,7 +584,7 @@ tools:
 
 ### Assigning MCP tools via the Platform UI
 
-hub → **Connections** → set up the MCP Server connection → **Sync MCP tools** → hub → **Agents** → the agent → **Add tool** → pick the MCP tool. Equivalent to `tools.mcp`; the next `wayai pull` materializes these as YAML. A Base Toolset connection catalogs its tools when its token is saved, and its button reads **Sync toolset tools**.
+hub → **Connections** → set up the MCP Server connection → **Sync MCP tools** → hub → **Agents** → the agent → **Add tool** → pick the MCP tool. Equivalent to `tools.mcp`; the next `wayai pull` materializes these as YAML. A Base Toolset connection catalogs its tools when a preview's connection is bound or its token is saved ([Base Toolset](../connections.md#base-toolset), *Giving agents its tools*), and its button reads **Sync toolset tools**.
 
 **Refreshing a changed catalog (UI):** click **Sync MCP tools** on the connection again to re-discover and refresh the stored tool schemas after the server changes them — the UI equivalent of `wayai sync-mcp`. Use this (or the CLI command) whenever an MCP server adds/renames a tool's params; `wayai push` alone won't refresh an already-catalogued tool's schema.
 
