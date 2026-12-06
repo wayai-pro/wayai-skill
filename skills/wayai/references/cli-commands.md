@@ -28,6 +28,7 @@ An index of the `wayai` commands: what each is for and when to reach for it. The
 - `wayai bind-seed-connection` — bind a preview's eval seed connection to the base its evals seed ([evals.md](evals.md)).
 - `wayai sync-skills` — after a push changed skills, sync them to the Anthropic and OpenAI connections.
 - `wayai sync-mcp` — re-discover an MCP or Base Toolset connection's tools when they changed.
+- `wayai call-toolset-tool` — call one catalogued tool of a preview hub's bound Base Toolset connection as yourself, with no data token, to try a toolset you are building; it takes your own sign-in (never an API token) and the access binding the connection takes: hub write and org-wide `org:write` ([connections.md](connections.md#base-toolset)). Each call is for you alone and reaches the records your own set reaches: the hub's values ∩ yours ([A person's kind](bases/access.md#a-persons-kind): an org member's are their org member values, so assign yourself some), with no agent's values; the base records its writes as yours.
 
 **Hub config**
 - `wayai pull` · `push` — one verb each, routed by subtree: `hubs/<hub>`, `bases/<base>`, `communities/<community>` ([communities.md](communities.md)), `cases/<space>/<type>` ([cases.md](cases.md)). `wayai pull --help` gives the order a target is found in and what is refused; `wayai push --help` what a push does to each.
