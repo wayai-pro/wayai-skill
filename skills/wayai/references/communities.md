@@ -544,8 +544,12 @@ applies right after its read. A tier, room, course, module or lesson on the serv
 list is left as is by push, and added to the files by pull. A tier deleted in the web console stops
 a push until pulled; pull takes it out of `tiers:` and out of every gate and tier manager in the
 files — unless the files changed it since, a conflict `--theirs` resolves. A course, module or lesson
-deleted in the web console stops both pull and push while the files still hold it: remove its folder,
-entry or lesson file, then pull.
+deleted in the web console likewise stops a push until pulled; pull removes the course's folder, or the
+module's entry with its lesson files, or the lesson's file — unless the files changed it, or anything it
+holds, since (a lesson whose `video_file` bytes are not in the files counts as changed: pull cannot
+compare it), a conflict `--theirs` resolves. A lesson the deleted module lists that the course still
+holds elsewhere moves to its module there; files in a course folder that pull did not write (a lesson's
+video) stay.
 
 A list's order is compared against its `synced:` list — the ids in the server's order as of the last
 sync — apart from what each entry holds: a lesson moved in the web console and its text edited in the
@@ -837,7 +841,7 @@ CLI. Each link: [navigation.md → Community](navigation.md#community).
 | … is not on the access list of … | Check the email with `wayai communities access list`; `access add --tier` lists it with tiers |
 | … has no tier named … | The message lists the community's tiers: use one of their names, or add the tier first (`tiers:` in `community.yaml`, then push; or the web console). Nothing was sent |
 | tier …: … is no longer a tier of this community (it was deleted) | It was deleted in the web console: pull, which takes it out of the files and their gates, then push |
-| course …: … is not a course of this community — if it was deleted in the web console, … (or a module's or lesson's) | It was deleted in the web console: remove its folder (a course) or its entry and lesson file from the files, then pull |
+| course …: … is no longer a course of this community (it was deleted in the web console) (or a module's or lesson's) | Pull, which takes it out of the files, then push. Pull lists one the files changed since as a conflict: `--theirs` takes it out |
 | … is not a tier key in community.yaml | A room's, course's or tier manager's `tiers:` names a key `tiers:` does not list: add the tier, or correct the key |
 | … names tier …, which community.yaml's tiers do not list | Pull the community: pull adds the tiers the files do not list |
 | WayAI has suspended this account | A suspended account changes neither the access list nor the admission, and sends no message |
