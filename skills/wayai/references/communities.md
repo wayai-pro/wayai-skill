@@ -543,7 +543,9 @@ again after your answer and stops, writing nothing, if anything changed while it
 applies right after its read. A tier, room, course, module or lesson on the server that the files do not
 list is left as is by push, and added to the files by pull. A tier deleted in the web console stops
 a push until pulled; pull takes it out of `tiers:` and out of every gate and tier manager in the
-files — unless the files changed it since, a conflict `--theirs` resolves.
+files — unless the files changed it since, a conflict `--theirs` resolves. A course, module or lesson
+deleted in the web console stops both pull and push while the files still hold it: remove its folder,
+entry or lesson file, then pull.
 
 A list's order is compared against its `synced:` list — the ids in the server's order as of the last
 sync — apart from what each entry holds: a lesson moved in the web console and its text edited in the
@@ -560,7 +562,8 @@ either side.
 - **Nothing is deleted.** Removing a room's entry from the files leaves the room as is; set
   `archived: true` to archive it (it takes no new message, its history stays readable), and remove
   `archived` to bring it back. Likewise a tier, course, module or lesson left out of the files stays;
-  `published: false` takes a course or a lesson off the community.
+  `published: false` takes a course or a lesson off the community. Deleting is the web console's
+  ([The web console](#the-web-console)).
 - **Limits, checked before anything is written.** A community holds at most 20 rooms, archived ones
   included, 20 courses and 20 tiers; a course at most 20 modules and 100 lessons; a community at most 500
   lessons in all — drafts included; `tier_managers` at most 5 hubs. Push refuses a change past one before writing anything.
@@ -636,7 +639,7 @@ admin, which opens them.
 | Bans | `bans` | The banned people, each with **Lift ban** |
 | Log | `log` | The moderation log ([The moderation log](#the-moderation-log)) |
 | Stats | `stats` | What `wayai communities stats` prints |
-| Courses | `courses` | The courses, the tab's label and **Members’ AI assistants** (off until an owner or admin turns it on: whether members may connect their own AI assistant to read the published courses and lessons as text — an uploaded video never plays there, but the captions its authors uploaded are read as text — and mark lessons complete once the member confirms, each with that member's own access; the assistant also gets WayAI's own tutoring guide, the same for every community, which a community cannot replace), each course's editor holding its tiers; one course at `…/courses/<course_id>`, one lesson at `…/courses/<course_id>/lessons/<lesson_id>` |
+| Courses | `courses` | The courses, the tab's label and **Members’ AI assistants** (off until an owner or admin turns it on: whether members may connect their own AI assistant to read the published courses and lessons as text — an uploaded video never plays there, but the captions its authors uploaded are read as text — and mark lessons complete once the member confirms, each with that member's own access; the assistant also gets WayAI's own tutoring guide, the same for every community, which a community cannot replace), each course's editor holding its tiers. **Delete** removes a course, a module or a lesson, after asking, only while members see none of it: a course neither published nor coming soon, and in a published course a module or lesson with no published or coming-soon lesson — unpublish first. It takes the item's lessons with their uploaded videos and members' completions, keeps the rooms they linked, and cannot be undone; one course at `…/courses/<course_id>`, one lesson at `…/courses/<course_id>/lessons/<lesson_id>` |
 
 While WayAI keeps communities closed to members, the settings leave out Reports, Bans and Log (a
 link to one opens Rooms, as a link naming no section does) and the community's own pages send people to Chat. The other
@@ -834,6 +837,7 @@ CLI. Each link: [navigation.md → Community](navigation.md#community).
 | … is not on the access list of … | Check the email with `wayai communities access list`; `access add --tier` lists it with tiers |
 | … has no tier named … | The message lists the community's tiers: use one of their names, or add the tier first (`tiers:` in `community.yaml`, then push; or the web console). Nothing was sent |
 | tier …: … is no longer a tier of this community (it was deleted) | It was deleted in the web console: pull, which takes it out of the files and their gates, then push |
+| course …: … is not a course of this community — if it was deleted in the web console, … (or a module's or lesson's) | It was deleted in the web console: remove its folder (a course) or its entry and lesson file from the files, then pull |
 | … is not a tier key in community.yaml | A room's, course's or tier manager's `tiers:` names a key `tiers:` does not list: add the tier, or correct the key |
 | … names tier …, which community.yaml's tiers do not list | Pull the community: pull adds the tiers the files do not list |
 | WayAI has suspended this account | A suspended account changes neither the access list nor the admission, and sends no message |
