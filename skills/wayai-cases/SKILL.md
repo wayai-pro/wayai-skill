@@ -1,6 +1,6 @@
 ---
 name: wayai-cases
-version: 2.0.15
+version: 2.0.16
 # Installed only by name (`--skill wayai-cases`): an install naming no skill leaves it out.
 metadata:
   internal: true
@@ -89,8 +89,8 @@ it to, checked with the same rights (a confidential one only with the Confidenti
 and it starts without the Confidential right ([Confidentiality](#confidentiality)). A person holds
 at most 10 open requests in a space; each expires 10 minutes after it was made.
 
-After connecting, the machine still holds your `wayai login`, which reaches everything your
-account can. The case token does not need it:
+After connecting, the machine still holds your `wayai login`, which reaches everything the CLI
+does (hubs, bases, case types and more), far beyond this case. The case token does not need it:
 
 - **If you only operate cases on this machine, run `wayai logout` next.** It signs the CLI out on
   every computer where you ran `wayai login`: sign in again on the one where you do setup.
