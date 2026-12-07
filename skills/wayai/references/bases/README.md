@@ -54,7 +54,7 @@ relationship**. Files repeat the pattern (**file type → file**).
 | **Action** | One record type + one operation, shaped and guarded (`filterable_fields`, `writable_fields`, `precondition`, `binding`) — or a **composite** of atomic multi-record steps, or a **SQL Action**: a fixed read-only query over the record types it declares, with typed parameters the agent fills. Its id is the agent-facing tool name | `wayai actions` — [toolsets.md](toolsets.md) |
 | **Toolset** | A curated MCP server composed of Action references (plus relationship, file, batch and SQL tools), served at `https://data-mcp.wayai.pro/t/<slug>/mcp` | `wayai toolsets` — [toolsets.md](toolsets.md) |
 | **Seed fixture / lease** | Named, reversible records+relationships baseline for hermetic agent evals. Definitions are config a preview keeps (a promotion never carries them); `apply`/`reset`/`clear` are preview-only data operations. An actor-bound lease exclusively resets, owns, and clears fixture state for one eval run | `wayai seed` — [config-as-code.md](config-as-code.md) |
-| **Base API token** | `rec_…` credential: grant-scoped (bases × permissions) or **toolset-bound** (its authorization IS one toolset's tool surface) | `wayai bases tokens` — [toolsets.md](toolsets.md) |
+| **Base API token** | `rec_…` credential: grant-scoped (bases × permissions) or **toolset-bound** (its authorization IS one toolset's tool surface) | Created by a person in the web app (the base's **Tokens** tab); `wayai bases tokens` lists and revokes — [toolsets.md](toolsets.md#api-tokens) |
 | **Credential** | A secret held by a base, such as an API key, that its sources name as `credential:<name>` and place in a request header. Written after the source that names it, and stored with a rule derived from those sources: where it may be sent. Write-only | `wayai bases credentials` — [toolsets.md](toolsets.md#credentials-behind-a-bases-integrations) |
 
 **Identity rules.** Config slugs are permanent ids — the `id` of a base, record type, relationship
@@ -110,7 +110,7 @@ large or binary content belongs in Files.
 | Give an LLM agent safe, domain-named tools | Actions + toolset + toolset-bound token | [toolsets.md](toolsets.md) |
 | Make a state-dependent write race-free | Action `precondition` (compare-and-set) | [toolsets.md](toolsets.md) |
 | Let each person, hub and agent reach only some records (a class, a region) | `x-access` on the record type + the organization's access dimensions and values (`wayai dimensions`, `wayai access explain`) | [access.md](access.md) |
-| Least-privilege machine/CI access | grant-scoped tokens (`bases tokens create --grants`) — a toolset-bound token calls only its toolset's tools, never the plain API | [toolsets.md](toolsets.md) |
+| Least-privilege machine/CI access | grant-scoped tokens, created by a person in the web app's **Tokens** tab — a toolset-bound token calls only its toolset's tools, never the plain API | [toolsets.md](toolsets.md#api-tokens) |
 | Store an integration's API key | write the source, then `wayai bases credentials create` (or the base's Credentials tab); production enters its own | [toolsets.md](toolsets.md#credentials-behind-a-bases-integrations) |
 | Manage config in git / review in PRs | `wayai pull bases/<base>` / `wayai push bases/<base>` | [config-as-code.md](config-as-code.md) |
 | Deterministic agent evals against known data | a preview with integrations disabled + seed fixtures | [config-as-code.md](config-as-code.md), and [`../evals.md`](../evals.md) for the hub side |

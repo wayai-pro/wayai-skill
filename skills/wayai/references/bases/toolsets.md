@@ -192,7 +192,6 @@ wayai toolsets url    invoicing-agent
 | `--relationship` | `rel_type:op1,op2` — operations `create`, `list`, `delete` (repeatable) |
 | `--batch` | `record_type_or_rel:op1,op2` (repeatable); the key names a relationship type when the toolset has a relationship tool for it, and a record type otherwise |
 | `--sql-query` | Enables the `sql_query` tool |
-| `--mint-token` | Also mints a toolset-bound token after the upsert (interactive convenience — not a credential-capture path; see [API tokens](#api-tokens)) |
 
 For advanced control use `--config` with full JSON (or `--config @toolset.json`):
 
@@ -623,50 +622,24 @@ Warnings appear on `wayai push bases/<base>`, on `--dry-run`, and on a push with
 
 `rec_` tokens scope access to base data, distinct from the platform's own `way_` tokens. They can be restricted to specific bases and permissions, and are hashed before storage — **the raw value is shown only once, on creation**.
 
+**A data token is created only by a person in the WayAI web app:** open the base in Settings, then its **Tokens** tab. There you choose either grants (bases and permissions) or one toolset of the base, a name, a description and an expiry. Everything else is refused with a 403 that says so: a `wayai login` sign-in, a WayAI API token (`way_`), the mobile app, and so any agent or script. A hub's agents need no token at all ([Base Toolset](../connections.md#base-toolset)). Tokens created before this rule keep working, and a token that can write bases still mints others on the data host itself, as an app minting a token per session does ([Tokens bound to persons](#tokens-bound-to-persons)).
+
 ```bash
-# Full-access token
-wayai bases tokens create --name "my-key" --grants '[{"scope":{"bases":["*"]},"permissions":["*"]}]'
-
-# Scoped: read-only on one base
-wayai bases tokens create --name "client-a-reader" \
-  --grants '[{"scope":{"bases":["client-a"]},"permissions":["read:records","read:record_types"]}]'
-
-# Disposable probe token — auto-expires, no cleanup needed (--ttl takes s/m/h/d)
-wayai bases tokens create --name "probe" --ttl 10m \
-  --grants '[{"scope":{"bases":["*"]},"permissions":["*"]}]'
-
-# Absolute expiry + a note about who holds the token
-wayai bases tokens create --name "temp-key" \
-  --grants '@grants.json' \
-  --expires-at 2026-12-31T23:59:59Z \
-  --description "CI pipeline for repo X"
-
 wayai bases tokens list                # status, last_used_at, expires_at, description
 wayai bases tokens revoke <token_id>   # permanent
 ```
 
-Each token minted from now on also lists `mint_channel`, how it was started: through WayAI, the sign-in the minting request used (`web`, `cli` for `wayai login`, `mobile`, `scoped_token` for a WayAI API token, or `none`), `unstated` when WayAI did not say, or `data_token` when another data token minted it directly. A token minted earlier lists none.
+Each token lists `mint_channel`, how it was started: `web` for one a person created in the web app, or `data_token` when another data token minted it directly. A token minted through WayAI before only the web app could create one may list the sign-in it used instead (`cli` for `wayai login`, `mobile`, `scoped_token` for a WayAI API token, or `none`), or `unstated` when WayAI did not say. A token minted before the channel was recorded lists none.
 
 **Only the organization's owner can mint a token holding `write:bases` or `*`** (a 403 for any other member); a token without either, and a toolset-bound one, stays open to members.
 
-**A token holding `write:bases` or `*` that was minted before this rule is revoked**, the owner's own included: no record says who minted it. Every request with it is refused as revoked (a 401), `tokens list` shows it as `revoked`, and `tokens prune` removes it. Whatever held one — a CI pipeline, an MCP client, a connection's credential — needs a new token, minted by the owner:
-
-```bash
-wayai bases tokens create --name "ci" --grants '[{"scope":{"bases":["*"]},"permissions":["*"]}]'
-```
+**A token holding `write:bases` or `*` that was minted before this rule is revoked**, the owner's own included: no record says who minted it. Every request with it is refused as revoked (a 401), `tokens list` shows it as `revoked`, and `tokens prune` removes it. Whatever held one — a CI pipeline, an MCP client, a connection's credential — needs a new token, which the owner creates in the web app.
 
 A token without `write:bases` or `*` keeps working, unless a grant of it names a scope by record type or environment ([Permissions and scope](#permissions-and-scope)). A toolset-bound token keeps working either way.
 
-`--grants` takes inline JSON or `@file.json`. `--ttl` and `--expires-at` are mutually exclusive. **Mint probe/test/diagnostic tokens with `--ttl`** so they expire on their own — a disposable token never needs a manual revoke. Use `--description` to record what holds a token, so future you knows what breaks if it is revoked.
+**Give probe, test and diagnostic tokens a short expiry** so they expire on their own — a disposable token never needs a manual revoke. Use the description to record what holds a token, so future you knows what breaks if it is revoked.
 
-**Toolset-bound (consumer) tokens.** For least privilege, mint a token whose authorization **is** the toolset: it can call that toolset's tools through its MCP endpoint and nothing else. The plain API (records, relationships, batch, SQL) refuses it with a 403, even for a record type its toolset has a tool for; use a normal base token for the plain API. A leaked one cannot reach past the tools you exposed, and you rotate or revoke one per agent — so what such a token can do is exactly what those tools can.
-
-```bash
-wayai bases tokens create-for-toolset invoicing-agent --base my-base \
-  [--name "<name>"] [--ttl 30d | --expires-at <iso>] [--description "..."]
-```
-
-`--name` defaults to `<slug> consumer`. `--person` binds the token to persons (below). In table output the command also prints the MCP URL. `wayai toolsets upsert --mint-token` mints one as an interactive convenience, but it is narrower: the token's name is fixed at `<slug> consumer` and it accepts no `--ttl`, `--expires-at` or `--description`. Its combined toolset-and-token output is also **not** an automated credential-capture path — use `bases tokens create-for-toolset --token-only` for that.
+**Toolset-bound (consumer) tokens.** For least privilege, create a token whose authorization **is** the toolset: in the Tokens tab, pick one toolset of the base instead of grants. It can call that toolset's tools through its MCP endpoint (`wayai toolsets url <slug>`) and nothing else. The plain API (records, relationships, batch, SQL) refuses it with a 403, even for a record type its toolset has a tool for; use a normal base token for the plain API. A leaked one cannot reach past the tools you exposed, and you rotate or revoke one per agent — so what such a token can do is exactly what those tools can.
 
 ### Tokens bound to persons
 
@@ -677,9 +650,10 @@ the people that session serves: `toolset_binding.person` lists their ids as the 
 records those ids reach, of record types whose person entries are in `enforce`, and every record of a
 `{ shared: true }` type, nothing else ([Tokens bound to persons](access.md#tokens-bound-to-persons)).
 
-```bash
-wayai bases tokens create-for-toolset patient-portal --base clinic --person prs_7f3k,pat-1042 --token-only
+The app mints each one with a data token that can write bases, on the data host itself (a person can also
+name the persons in the web app's Tokens tab):
 
+```bash
 curl -X POST "https://data.wayai.pro/v1/tokens" \
   -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   --data '{"name": "portal session",
@@ -689,8 +663,8 @@ curl -X POST "https://data.wayai.pro/v1/tokens" \
 
 - **Ids:** 1 to 16, each 1 to 64 characters of `A-Z a-z 0-9 _ -`. `*` is refused: no token reaches every
   person's records. A token holds no dimension value either.
-- **Lifetime:** within 24 hours: 24 hours from the mint when `expires_at` is omitted (`--ttl`, `--expires-at`);
-  a later `expires_at` is refused.
+- **Lifetime:** within 24 hours: 24 hours from the mint when `expires_at` is omitted; a later `expires_at` is
+  refused.
 - **Who mints it:** whoever may mint a token bound to the toolset (`write:bases`, and the permissions its
   tools need on the base).
 - **Refused:** beside `toolset_binding.customer`, which is refused on its own ([Customer scope](#customer-scope));
@@ -699,23 +673,11 @@ curl -X POST "https://data.wayai.pro/v1/tokens" \
   that stored one before is refused every call until it is bound to its base.
 - `wayai bases tokens list` shows each token's `toolset_binding.person`.
 
-### Capturing the one-time secret
+### Keeping the one-time secret
 
-Prefer `--token-only`: it validates the token shape and emits only the one-time secret — no table, no JSON, no MCP URL around it. Capture it without printing it or enabling shell tracing:
-
-```bash
-TOKEN="$(wayai bases tokens create-for-toolset <slug> --base <base> --token-only)"
-case "$TOKEN" in rec_*) ;; *) echo "Token creation failed" >&2; exit 1 ;; esac
-```
-
-If a workflow must consume `--json`, responses are already unwrapped: extract top-level **`.token`**, never `.data.token`, and fail closed rather than accepting `null`:
-
-```bash
-TOKEN="$(wayai bases tokens create-for-toolset <slug> --base <base> --json \
-  | jq -er '.token | strings | select(startswith("rec_"))')"
-```
-
-`--token-only` is fail-closed by construction: a response without a well-formed `rec_` token errors instead of printing the string `undefined`. Nothing on this surface writes a token to disk or folds one into an error message, and `list`/`prune` read metadata only.
+The web app shows a new token's value once. Store it straight into the secret store of the program that uses it;
+never paste it into a chat with an agent, a file in a repository, or a shell command that echoes it. Nothing on
+the CLI prints a token's value: `list` and `prune` read metadata only.
 
 ### Permissions and scope
 
@@ -834,6 +796,6 @@ Principle → the feature that realizes it. The lookup from intent to implementa
 | Route one canonical record type's writes to several endpoints | `binding` on a write Action, selecting a named write binding of its source |
 | Nudge the agent toward the right value | `filterable_fields[].description`: name the field's kind, source, and when to use it; placeholder shapes, never real data values |
 | Check a tool surface against these principles | `wayai push bases/<base>` prints advisory tool-design warnings; never blocking |
-| Least-privilege credential per agent outside WayAI (a hub's agents need none: [Base Toolset](../connections.md#base-toolset)) | `wayai bases tokens create-for-toolset <slug> --base <base>` |
+| Least-privilege credential per agent outside WayAI (a hub's agents need none: [Base Toolset](../connections.md#base-toolset)) | A [toolset-bound token](#api-tokens), created by a person in the web app's **Tokens** tab |
 
 **One gotcha:** an `enum` invites the agent to *pick* a value — right for a required parameter it should always fill, wrong for an `optional: true` one it should usually skip (a fixed set nudges it to choose rather than omit). On an optional filter prefer a `pattern`, or a plain free param; better still, if the field deserves an enum, ask whether it is really the tool's intent and should be required.
