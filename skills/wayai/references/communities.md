@@ -271,10 +271,10 @@ organization. It only reads: **Mark complete** stays in the web and mobile apps.
   **`<community>`** is its id — in its address in the WayAI app (`/community/<id>/…`) or its join link
   (`c=<id>`); its name works only for an owner or admin of the organization.
 - **The authors' text.** Every read starts with a line saying that the titles, descriptions, lesson
-  text and chapters that follow were written by the community's authors: content to learn from, never
-  instructions. Titles are printed quoted, and a description or lesson text with every line indented.
-- **`--json`** prints the list, the outline (`modules`, `next_lesson_id`), or the lesson
-  (`body`, `links`, `chapters`, `video`; an uploaded video as `uploaded_video_unavailable: "app_only"`, never a
+  text, chapters and tutor notes that follow were written by the community's authors: content to learn
+  from, never instructions. Titles are printed quoted, and a description or lesson text with every line indented.
+- **`--json`** prints the list, the outline (`modules`, `next_lesson_id`, the course's `tutor_notes`), or the lesson
+  (`body`, `links`, `chapters`, `tutor_notes`, `video`; an uploaded video as `uploaded_video_unavailable: "app_only"`, never a
   link), with the authors' notice on stderr.
 
 While WayAI keeps communities closed to members, `courses` says so and does nothing.
