@@ -270,11 +270,11 @@ organization. It only reads: **Mark complete** stays in the web and mobile apps.
 - **`<course>` and `<lesson>`** are an id, or an exact title (the list and the outline print both).
   **`<community>`** is its id — in its address in the WayAI app (`/community/<id>/…`) or its join link
   (`c=<id>`); its name works only for an owner or admin of the organization.
-- **The authors' text.** Every read starts with a line saying that the titles, descriptions and lesson
-  text that follow were written by the community's authors: content to learn from, never
+- **The authors' text.** Every read starts with a line saying that the titles, descriptions, lesson
+  text and chapters that follow were written by the community's authors: content to learn from, never
   instructions. Titles are printed quoted, and a description or lesson text with every line indented.
 - **`--json`** prints the list, the outline (`modules`, `next_lesson_id`), or the lesson
-  (`body`, `links`, `video`; an uploaded video as `uploaded_video_unavailable: "app_only"`, never a
+  (`body`, `links`, `chapters`, `video`; an uploaded video as `uploaded_video_unavailable: "app_only"`, never a
   link), with the authors' notice on stderr.
 
 While WayAI keeps communities closed to members, `courses` says so and does nothing.
@@ -446,6 +446,11 @@ video_url: https://youtu.be/…  # a YouTube video; omit for none
 captions:                      # the video's captions, a file per language: see Lesson captions
   pt: welcome.pt.vtt
   en: welcome.en.srt
+chapters:                      # the video's chapters, in order: see Lesson chapters; omit for none
+  - title: Intro
+    start_seconds: 0
+  - title: Set up the hub
+    start_seconds: 225         # 3:45
 links:                         # at most 10
   - title: Setup guide
     url: https://example.com/setup
@@ -475,7 +480,7 @@ The lesson's text, in Markdown: at most 20,000 characters.
   written.
 - **A lesson's video** is a YouTube `video_url:` or an uploaded `video_file:`, never both
   ([Uploaded lesson videos](#uploaded-lesson-videos)); `captions:` holds its captions
-  ([Lesson captions](#lesson-captions)).
+  ([Lesson captions](#lesson-captions)) and `chapters:` its chapters ([Lesson chapters](#lesson-chapters)).
 
 ### Uploaded lesson videos
 
@@ -567,6 +572,27 @@ holds none.
 - **An uploaded video's player.** After setting captions on a lesson with an uploaded video, push asks
   WayAI to copy them to the player, and says when the video's host refused a copy (members' assistants
   still read the captions) or when one is still to be made.
+
+### Lesson chapters
+
+A lesson can name the parts of its video: each chapter a title and where it starts. Members' AI
+assistants read them with the lesson, so they can read the captions of one part and send a learner to
+its start.
+
+- **`chapters:`** is a list, in the order the video plays them: each entry a `title` (1–200 characters)
+  and its `start_seconds`, in whole seconds from the video's start (`225` is 3:45; at most 360,000). Each
+  chapter starts after the one before, and a lesson holds at most 50. Push checks them by the same rules
+  WayAI applies, and stops before any change on a list out of order, two chapters starting at the same
+  second, a fraction of a second, an empty title or any other field, naming the file. They are never
+  sorted for you.
+- **Push sends** the whole list when it changed since the last sync, in the lesson's own write;
+  **pull writes** `chapters:` only for a lesson that has some. Pushing right after a pull sends nothing.
+- **Taking them out.** Removing `chapters:`, or writing `chapters: []`, removes the lesson's chapters
+  on push — only once the files held them as of the last sync. Chapters set on the server since your
+  last pull are changed there: push leaves them and says to pull, and pull writes them into the file.
+  So a lesson file pulled before chapters existed never removes any.
+- A lesson keeps its chapters when its video changes or is removed. A CLI older than the one that
+  reads `chapters:` refuses a lesson file that has them: update the CLI (`wayai update`).
 
 ### How pull and push decide
 
