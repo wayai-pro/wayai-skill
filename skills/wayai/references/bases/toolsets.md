@@ -696,7 +696,7 @@ curl -X POST "https://data.wayai.pro/v1/tokens" \
 - **Refused:** beside `toolset_binding.customer`, which is refused on its own ([Customer scope](#customer-scope));
   and on a hub's [Base Toolset](../connections.md#base-toolset)
   connection, whose calls are for the conversation's people: it takes no token at all, and a connection
-  that stored one before is refused every call with `TOOLSET_TOKEN_BOUND_TO_PERSONS` (403).
+  that stored one before is refused every call until it is bound to its base.
 - `wayai bases tokens list` shows each token's `toolset_binding.person`.
 
 ### Capturing the one-time secret
@@ -729,7 +729,7 @@ Tokens enforce a privilege ceiling: you can only create tokens with equal or nar
 
 ### Revoking and pruning
 
-Revoking a token that was used in the last 7 days, or that is toolset-bound (a consumer token an MCP connection likely holds), is refused with a warning; `--force` overrides. In a terminal the command then asks whether to revoke anyway, and `-y`/`--yes` answers that yes; off a TTY it prints the reason and exits 1 rather than auto-confirming, `--yes` included. Do **not** `--force` (or prune with `--include-bound`) unless a human has confirmed nothing depends on the token — revocation is permanent and breaks live traffic immediately, a hub's Base Toolset connection still standing on it included. Two exceptions, both in [connections.md](../connections.md#base-toolset): an older connection whose calls name no token, and one moved onto a binding at its base, which only revoking its binding cuts off. Expired and revoked tokens revoke without friction.
+Revoking a token that was used in the last 7 days, or that is toolset-bound (a consumer token an MCP connection likely holds), is refused with a warning; `--force` overrides. In a terminal the command then asks whether to revoke anyway, and `-y`/`--yes` answers that yes; off a TTY it prints the reason and exits 1 rather than auto-confirming, `--yes` included. Do **not** `--force` (or prune with `--include-bound`) unless a human has confirmed nothing depends on the token — revocation is permanent and breaks live traffic immediately. A hub's Base Toolset connection stands on its binding, never a token, so revoking a token cuts none off: only revoking its binding does ([connections.md](../connections.md#base-toolset)). Expired and revoked tokens revoke without friction.
 
 ```bash
 wayai bases tokens prune                        # expired and revoked tokens only (preview)

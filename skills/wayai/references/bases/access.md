@@ -525,8 +525,8 @@ makes is a [customer-facing call](#customer-facing-calls) for one person holding
   from a record it reads.
 
 A hub's [Base Toolset](../connections.md#base-toolset) connection takes no token at all, and a
-connection that stored one bound to persons before is refused every call (`403`,
-`TOOLSET_TOKEN_BOUND_TO_PERSONS`), its calls being for the conversation's people, never the token's.
+connection that stored one bound to persons before is refused every call until it is bound to its base,
+its calls being for the conversation's people, never the token's.
 
 ## Dimensions and values
 
