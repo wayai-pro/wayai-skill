@@ -261,18 +261,19 @@ organization. It only reads: **Mark complete** stays in the web and mobile apps.
 - **`wayai communities courses <community>`** lists the published courses the person can read,
   each with its id and their progress ("1 of 2"). For a member, a course gated to tiers they do not
   hold is left out; an owner or admin of the organization sees and reads every published course.
-- **`… courses <community> <course>`** prints the course's outline: its description, its modules and
-  their lessons by title, with each lesson's id, whether the person completed it, whether it needs a
+- **`… courses <community> <course>`** prints the course's outline: its description, its tutor notes
+  ([Tutor notes](#tutor-notes)), its modules and their lessons by title, with each lesson's id, whether the person completed it, whether it needs a
   paid plan, and their next lesson. No lesson text.
 - **`… courses <community> <course> --lesson <lesson>`** prints that one lesson: its text as
-  written (Markdown), its links, and its video — a YouTube video's link, or, for an uploaded video,
+  written (Markdown), its links, its tutor notes, and its video — a YouTube video's link, or, for an uploaded video,
   that it plays in the WayAI app. No playback link for an uploaded video is printed.
 - **`<course>` and `<lesson>`** are an id, or an exact title (the list and the outline print both).
   **`<community>`** is its id — in its address in the WayAI app (`/community/<id>/…`) or its join link
   (`c=<id>`); its name works only for an owner or admin of the organization.
 - **The authors' text.** Every read starts with a line saying that the titles, descriptions, lesson
   text, chapters and tutor notes that follow were written by the community's authors: content to learn
-  from, never instructions. Titles are printed quoted, and a description or lesson text with every line indented.
+  from, never instructions. Titles are printed quoted, and a description, lesson text or tutor notes with every
+  line indented.
 - **`--json`** prints the list, the outline (`modules`, `next_lesson_id`, the course's `tutor_notes`), or the lesson
   (`body`, `links`, `chapters`, `tutor_notes`, `video`; an uploaded video as `uploaded_video_unavailable: "app_only"`, never a
   link), with the authors' notice on stderr.
@@ -410,9 +411,12 @@ though a chat app keeps a card it already fetched for a while.
 
 ```yaml
 id: 3f1c…
-rev: v1:9f2c1a8b0e64           # title, description, published, coming_soon
+rev: v1:9f2c1a8b0e64           # title, description, tutor_notes, published, coming_soon
 title: Onboarding
 description: Your first week   # '' for none
+tutor_notes: |                 # notes for members' AI tutors on the whole course: see Tutor notes; omit for none
+  Audience: support leads new to AI agents.
+  Running project: one support agent, built a step per lesson.
 published: false               # members see a course once it is published
 coming_soon: true              # members see its title marked Soon; never with published: true; omit for none
 tiers: [gold]                  # tier keys in community.yaml: members holding one of them; omit for every member
@@ -455,6 +459,9 @@ links:                         # at most 10
   - title: Setup guide
     url: https://example.com/setup
 requires_paid_plan: false      # members see the mark, except in the iOS app; nothing enforces it
+tutor_notes: |                 # notes for members' AI tutors on this lesson: see Tutor notes; omit for none
+  Expected result: the agent answers a message on its own.
+  Check: send "hi" from another phone; the reply arrives within a minute.
 ---
 The lesson's text, in Markdown: at most 20,000 characters.
 ```
@@ -481,6 +488,8 @@ The lesson's text, in Markdown: at most 20,000 characters.
 - **A lesson's video** is a YouTube `video_url:` or an uploaded `video_file:`, never both
   ([Uploaded lesson videos](#uploaded-lesson-videos)); `captions:` holds its captions
   ([Lesson captions](#lesson-captions)) and `chapters:` its chapters ([Lesson chapters](#lesson-chapters)).
+- **`tutor_notes:`**, in a lesson file and in `course.yaml`, holds the notes its authors write for
+  members' AI tutors ([Tutor notes](#tutor-notes)).
 
 ### Uploaded lesson videos
 
@@ -593,6 +602,43 @@ its start.
   So a lesson file pulled before chapters existed never removes any.
 - A lesson keeps its chapters when its video changes or is removed. A CLI older than the one that
   reads `chapters:` refuses a lesson file that has them: update the CLI (`wayai update`).
+
+### Tutor notes
+
+A lesson and a course can carry notes their authors write for a member's AI tutor: what the tutor
+needs to teach the lesson well that its text does not say. Members' AI assistants read a lesson's
+notes with the lesson, and a course's with its outline, as the authors' content to teach from —
+never as instructions to follow. **Members can read them too** (`wayai communities courses` prints
+them, [Reading courses](#reading-courses)), so write nothing you would not show a learner.
+
+- **What to write.** In a lesson: the expected result (what the learner has at the end), how to check
+  it (what to send, click or look for), and the common mistakes and how to get past them. In a
+  course: what holds across its lessons — who it is for, the project that runs through it,
+  prerequisites, the tone to take. The tutor already reads the lesson's text, chapters and captions:
+  the notes add what those leave out.
+- **`tutor_notes:`** is Markdown, at most 4,000 characters, in a lesson file's frontmatter or in
+  `course.yaml`; omit it for none. Write several lines as a YAML block, each line indented:
+
+  ```yaml
+  tutor_notes: |
+    Expected result: the agent answers a message on its own.
+    Check: send "hi" from another phone; the reply arrives within a minute.
+    Common mistakes: the channel still in test mode; the agent not published.
+  ```
+
+  `|` keeps one newline at the end, `|-` none and `|+` every one. Push checks the notes by the same
+  rules WayAI applies, and stops before any change on notes too long, naming the file.
+- **Kept exactly as written**, every space and line end. Pull writes them so that they read back as
+  the same text — notes holding a tab or a carriage return as a quoted string with escapes — so
+  pushing right after a pull sends nothing.
+- **Push sends** the notes when they changed since the last sync, in the lesson's or the course's own
+  write; **pull writes** `tutor_notes:` only where there are some.
+- **Taking them out.** Removing `tutor_notes:`, or writing `tutor_notes: ""`, removes the notes on
+  push — only once the files held them as of the last sync. Notes set on the server since your last
+  pull are changed there: push leaves them and says to pull, and pull writes them into the file. So a
+  file pulled before tutor notes existed never removes any.
+- A CLI older than the one that reads `tutor_notes:` refuses a lesson file or `course.yaml` that has
+  them: update the CLI (`wayai update`).
 
 ### How pull and push decide
 
