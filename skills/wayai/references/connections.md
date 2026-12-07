@@ -319,7 +319,7 @@ The **category**, not the HTTP status, says what to fix. A rejected key shows as
 | Type | Description |
 |------|-------------|
 | `Agent` | LLM providers for AI agents (OpenAI, Anthropic, Google AI Studio, OpenRouter, xAI), and TypeSafe's decisions models |
-| `Channel` | Messaging channels (WhatsApp, Instagram, Resend, Telegram) |
+| `Channel` | Messaging channels (WhatsApp, Instagram, Resend, Telegram), and API Channel for your own systems |
 | `Tool` | Agent tools. One type with three variants (disambiguate with `service:`): **native** — platform built-ins (Wayai, External Resources, Base Toolset); **custom** — your own API integrations (REST API); **mcp** — external MCP servers (MCP Server) |
 | `STT` | Speech-to-text services (Groq STT, OpenAI STT, ElevenLabs STT) |
 | `TTS` | Text-to-speech services (OpenAI TTS, Groq TTS, ElevenLabs TTS, Google AI Studio TTS) |
@@ -453,7 +453,7 @@ For a ready-made agent that works on a repository (it reads the repository's `AG
 
 Messaging channels for customer communication.
 
-Channels are never authored in YAML. The `app` (in-app chat) and `system` (internal) channels are created automatically with the hub; a WhatsApp, Instagram, Email (Resend) or Telegram channel is provisioned automatically when its Channel connection is created. Channel uniqueness (phone / page / inbound address) is enforced across **production** hubs only: a preview can share endpoints with its production, and is tested through [tester registration](#testing-a-channel-on-a-preview-before-publishing).
+Channels are never authored in YAML. The `app` (in-app chat) and `system` (internal) channels are created automatically with the hub; a WhatsApp, Instagram, Email (Resend), Telegram or API channel is provisioned automatically when its Channel connection is created. Channel uniqueness (phone / page / inbound address) is enforced across **production** hubs only: a preview can share endpoints with its production, and is tested through [tester registration](#testing-a-channel-on-a-preview-before-publishing).
 
 ### Available Connectors
 
@@ -463,6 +463,7 @@ Channels are never authored in YAML. The `app` (in-app chat) and `system` (inter
 | Instagram | `f9e8d7c6-5b4a-3210-9876-543210fedcba` | OAuth | Instagram Direct Messages via Meta Business API. |
 | Resend | `a1b2c3d4-e5f6-4a89-b012-3e5e0d000001` | API Key | Send and receive emails via Resend API with email forwarding. |
 | Telegram | `a1b2c3d4-e5f6-4a89-b012-3e5e0d000002` | API Key | Send and receive Telegram messages via Bot API. |
+| API Channel | `a1b2c3d4-e5f6-4a89-b012-3e5e0d000003` | Caller's API token | Start and continue hub conversations over REST; receive replies as signed webhooks. |
 
 ### Testing a channel on a preview before publishing
 
@@ -590,6 +591,42 @@ Send and receive Telegram messages via the [Bot API](https://core.telegram.org/b
 5. Click Save
 
 **Features:** Outbound and inbound messages, secret-token webhook signature verification (`X-Telegram-Bot-Api-Secret-Token`).
+
+### API Channel
+
+Your own system talks to the hub over HTTPS: it posts a message, and the hub's replies come back as signed webhooks to your endpoint. No messaging provider is involved.
+
+**Setup:**
+1. Settings → Organizations → Hub → Connections
+2. In the **Channel** group, click the **API Channel** card
+3. Fill the form:
+   - **Connection Name** (required)
+   - **Webhook URL** (required): your `https` endpoint for deliveries; private and internal addresses are refused
+   - **Delivery events**: any of `message.created`, `conversation.status_changed`, `conversation.ended` (default: all)
+   - **Webhook Signing Secret**: enter your own. Left blank, one is generated and never shown, so your endpoint cannot check signatures until you set one by editing the connection
+4. Click Save. The connection gets its own `api` channel: `GET /api/setup/connections/<connection id>/channel-info?hub_id=<hub id>` returns its `channel_id` (`GET /api/setup/connections?hub_id=<hub id>` lists each connection's `connection_id`). A production hub has its own hub id and channel id, so read them again there after publishing.
+
+**Sending:** `POST https://api.wayai.pro/channels/api/<hub id>/<channel id>/message` with `Authorization: Bearer <token>`, an API token (`/settings/account/api-tokens`) whose grants include `hub:admin` on the hub (otherwise `403`); a `wayai login` sign-in is refused.
+
+```json
+{
+  "message": { "text": "Order 1042 is delayed", "attachments": [{ "file_name": "label.pdf", "file_binary": "<base64>" }] },
+  "external_ref": "order-1042",
+  "user": { "id": "cust-77", "name": "Ana", "email": "ana@example.com" },
+  "client_message_id": "evt-9f2c"
+}
+```
+
+- **`message`** needs `text` or at least one attachment (at most 20; the whole request at most 10 MiB).
+- **`external_ref`** (task hubs): the first call with a ref opens a task, later calls continue it, and once that task ends the same ref opens a new one. Refs are per connection. On a chat hub it does not choose the conversation.
+- **`conversation_id`** continues that conversation instead (not with `external_ref`); an ended one answers `409 conversation_ended`. One that is unknown or not this sender's answers `400`, the same either way.
+- **`user`** is the person the message is from, by your system's id, kept per connection. A chat hub requires it (`422 user_required`) and keeps one active conversation per user. On a task hub, leave it out to send as the connection itself.
+- With neither `external_ref` nor `conversation_id`, each task-hub call opens a new task.
+- **`client_message_id`** makes retries safe: a repeat returns the first `message_id` and is not answered again. With it a failed store answers a retryable `503`; without it, `400`.
+
+The answer is `202` with `conversation_id` and `message_id`; replies arrive only by webhook. An unknown hub, or a channel that is not this hub's enabled API channel, answers `404`.
+
+**Webhooks:** each delivery is a JSON `POST` of `event_id`, `event_type`, `hub_id`, `channel_id`, `conversation_id`, `external_ref`, `data` (the conversation, and for `message.created` the message), `created_at` and `preview` (`true` from a preview hub). `message.created` fires for each message sent to the user. To verify one, compute HMAC-SHA256 with the signing secret over `<x-wayai-timestamp>:<raw body>` and compare its lowercase hex with `x-wayai-signature` after its `v1=`; the timestamp is the delivery time in Unix seconds. Answer with a 2xx: anything else, a redirect, or no answer within 10 seconds is retried, and repeated failures raise a connection alert ([`wayai alerts`](#troubleshooting-connection-health-wayai-alerts)).
 
 ---
 
@@ -993,6 +1030,7 @@ connections:
 | Instagram | `f9e8d7c6-5b4a-3210-9876-543210fedcba` | Channel | OAuth |
 | Resend | `a1b2c3d4-e5f6-4a89-b012-3e5e0d000001` | Channel | API Key |
 | Telegram | `a1b2c3d4-e5f6-4a89-b012-3e5e0d000002` | Channel | API Key |
+| API Channel | `a1b2c3d4-e5f6-4a89-b012-3e5e0d000003` | Channel | Caller's API token |
 | **Wayai** | `b17d9f3a-4e1b-46c9-b648-a2f0c3611aa4` | Tool | None (auto-created) |
 | External Resources | `e8f9a0b1-2c3d-4e5f-6789-0abcdef12345` | Tool | API Key |
 | Base Toolset | `2cf279bf-29ae-4983-a67f-bf619e391586` | Tool | None |

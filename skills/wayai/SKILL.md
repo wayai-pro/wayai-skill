@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.669
+version: 7.0.670
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -143,10 +143,10 @@ What the organization holds is never in a hub's files: a hub reaches it by name,
 
 | Type | Conversations | Channels | For |
 |------|---------------|----------|-----|
-| `chat` | one per person | WhatsApp, Instagram, email, Telegram, app | person-centered: support, sales |
-| `task` | many per person | WhatsApp, email, Telegram, app | task-centered: invoices, approvals |
+| `chat` | one per person | WhatsApp, Instagram, email, Telegram, app, API | person-centered: support, sales |
+| `task` | many per person | WhatsApp, email, Telegram, app, API | task-centered: invoices, approvals |
 
-On a `task` hub, an email opens a task, and a reply in its thread continues it while it is open; each WhatsApp or Telegram message opens its own task, a reply included. One ongoing conversation per person needs `chat`; work on objects or tasks, `task`. Adding a channel: [Channels](#channels).
+On a `task` hub, an email opens a task, and a reply in its thread continues it while it is open; each WhatsApp or Telegram message opens its own task, a reply included; an API call opens a task by its `external_ref`, and a later call with the same ref continues it while it is open ([API Channel](references/connections.md#api-channel)). One ongoing conversation per person needs `chat`; work on objects or tasks, `task`. Adding a channel: [Channels](#channels).
 
 ## AI Modes & the Conversation Model
 
@@ -182,7 +182,7 @@ Read [`references/connections.md`](references/connections.md) before adding a co
 
 ## Channels
 
-A channel is where a hub's messages arrive and its replies go. Channels are never written in files: the app channel comes with the hub; WhatsApp, Instagram, email and Telegram come with their connection. To try one on a preview, register a tester with `#test CODE`: [connections.md](references/connections.md#testing-a-channel-on-a-preview-before-publishing).
+A channel is where a hub's messages arrive and its replies go. Channels are never written in files: the app channel comes with the hub; WhatsApp, Instagram, email, Telegram and [API](references/connections.md#api-channel) come with their connection. To try one on a preview, register a tester with `#test CODE`: [connections.md](references/connections.md#testing-a-channel-on-a-preview-before-publishing).
 
 ## Voice Calls
 
