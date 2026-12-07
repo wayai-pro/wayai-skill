@@ -443,6 +443,9 @@ published: true                # members see a published lesson of a published c
 room: general                  # a room's key in community.yaml, for its discussion; omit for none
 video_url: https://youtu.be/…  # a YouTube video; omit for none
 # video_file: videos/welcome.mp4  # or an uploaded video instead: see Uploaded lesson videos
+captions:                      # the video's captions, a file per language: see Lesson captions
+  pt: welcome.pt.vtt
+  en: welcome.en.srt
 links:                         # at most 10
   - title: Setup guide
     url: https://example.com/setup
@@ -471,7 +474,8 @@ The lesson's text, in Markdown: at most 20,000 characters.
   part of the text; anything else — blank lines, a text that itself starts with `---` — is kept as
   written.
 - **A lesson's video** is a YouTube `video_url:` or an uploaded `video_file:`, never both
-  ([Uploaded lesson videos](#uploaded-lesson-videos)).
+  ([Uploaded lesson videos](#uploaded-lesson-videos)); `captions:` holds its captions
+  ([Lesson captions](#lesson-captions)).
 
 ### Uploaded lesson videos
 
@@ -501,8 +505,8 @@ a paid plan that WayAI has enabled uploaded videos for.
   Captions belong to the lesson, not to its video: they stay when the video is replaced, and a lesson
   whose video is removed keeps them, not shown, until it has a video again or they are removed. When
   copying a caption to the uploaded video's player fails or is refused, **Captions** says so on that
-  language; a refused one is tried again when its file is added again. They are set in the web console
-  only: pull and push neither read nor write them.
+  language; a refused one is tried again when its file is added again. Pull and push read and write
+  them as files too ([Lesson captions](#lesson-captions)).
 - **As code**, `video_file:` names the file: a path from the lesson file's folder
   (`videos/welcome.mp4`, `../../../videos/welcome.mp4`) that stays inside the community's folder and
   is never reached through a symlink.
@@ -525,6 +529,44 @@ a paid plan that WayAI has enabled uploaded videos for.
     a `video_url:` in its place replaces it; a `video_file:` on a lesson with a YouTube video
     replaces that once the upload is ready.
   - Keep large video files out of git — a `.gitignore` entry such as `*.mp4`, or Git LFS.
+
+### Lesson captions
+
+A lesson with a video — a YouTube `video_url:` or an uploaded `video_file:` — can hold its captions,
+one file per language (`pt`, `en`, `es`), each an SRT or WebVTT file. Members' AI assistants read
+them as text, so they can teach from what the video says; an uploaded video's player also shows them
+behind its CC button. They stay with the lesson when its video changes, and are not served while it
+holds none.
+
+- **`captions:`** maps each language to its file: a path from the lesson file's folder that stays
+  inside the community's folder and is never reached through a symlink, like `video_file:`.
+- **WayAI keeps each file as WebVTT**, read the same way whichever you wrote: two files with the same
+  cues are the same captions, so saving an SRT as WebVTT, or changing its line endings, pushes nothing.
+- **Pull writes** each language's captions as `<lesson>.<language>.vtt` beside the lesson file (a
+  `.vtt` the files already name is written where it is), after reading every one, so a failed read
+  writes nothing. A file that already holds the same captions is left as it is, an SRT included;
+  when the captions changed on the server and the files named an SRT, pull writes the `.vtt` beside it,
+  names that, and leaves the SRT on the disk, saying so. Pull and push then agree: pushing right after
+  a pull sends nothing.
+- **Push sends** a new or changed file as written, after the lesson's other changes and its video,
+  and takes out a language you remove from `captions:` (removals first, so they free space for the
+  files after them). A file push reads as captions it checks before sending anything: one no SRT or
+  WebVTT reader takes, one with a cue whose text is too long to read in one piece, or one too large
+  stops the push before any change, naming the file.
+- **A file not in the folder** stands for the lesson's captions in its language while the server holds
+  them, so a clone without caption files still pushes; pull writes it again. With none on the server,
+  push refuses it.
+- **Limits.** Captions need the lesson to hold a video: push refuses to send a caption file to a lesson
+  without one. Captions already on the server stay when the lesson loses its video, unserved until it
+  has one again. A file
+  is at most 1,000,000 characters. The community's captions share one storage limit; a push past it
+  stops, saying how much its other captions hold — remove captions it no longer needs and push again.
+- **The pace.** Captions requests have their own budget, apart from the community's other requests:
+  push and pull send at most 25 a minute, and say how long a large run takes (300 files take about 11
+  minutes). A request refused for going too fast is retried after the wait the server names.
+- **An uploaded video's player.** After setting captions on a lesson with an uploaded video, push asks
+  WayAI to copy them to the player, and says when the video's host refused a copy (members' assistants
+  still read the captions) or when one is still to be made.
 
 ### How pull and push decide
 
@@ -549,10 +591,11 @@ a push until pulled; pull takes it out of `tiers:` and out of every gate and tie
 files — unless the files changed it since, a conflict `--theirs` resolves. A course, module or lesson
 deleted in the web console likewise stops a push until pulled; pull removes the course's folder, or the
 module's entry with its lesson files, or the lesson's file — unless the files changed it, or anything it
-holds, since (a lesson whose `video_file` bytes are not in the files counts as changed: pull cannot
-compare it), a conflict `--theirs` resolves. A lesson the deleted module lists that the course still
-holds elsewhere moves to its module there; files in a course folder that pull did not write (a lesson's
-video) stay.
+holds, since (a lesson whose `video_file` bytes or a caption file are not in the files counts as
+changed: pull cannot compare it), a conflict `--theirs` resolves. A lesson's file goes with its caption
+files named `<lesson>.<language>.vtt`, the name pull writes, whoever wrote them: commit them first to keep
+a copy. A lesson the deleted module lists that the course still holds elsewhere moves to its module
+there; other files in a course folder (a lesson's video, a caption file under another name) stay.
 
 A list's order is compared against its `synced:` list — the ids in the server's order as of the last
 sync — apart from what each entry holds: a lesson moved in the web console and its text edited in the
@@ -622,7 +665,9 @@ either side.
   answer; a pull that takes the image downloads it once more. A push then writes each entry it creates or changes, the image, each course, module or lesson it
   moves, and each course it publishes, and states those requests and the time they take before it
   asks. A first import of a community at the limits — 20 published courses of 20 modules, 500
-  lessons — makes 940 writes after its reads: about 19 minutes.
+  lessons — makes 940 writes after its reads: about 19 minutes. Caption requests (a pull's read of
+  each caption file it writes, a push's sets and removals) are apart from all of this, on their own
+  budget and pace ([Lesson captions](#lesson-captions)).
 
 ## The web console
 
@@ -871,3 +916,7 @@ CLI. Each link: [navigation.md → Community](navigation.md#community).
 | Push stopped at lesson … (video …): … already fill its storage | Remove another lesson's uploaded video (take its `video_file:` out and push, or **Remove video** in the web console), then push again |
 | Push stopped at lesson … (video …): … past its operations quota | Uploads stop until the organization is back within its operations quota |
 | Push stopped at lesson … (video …): … isn't a video that can be played | Export the video again (MP4 plays everywhere) and push |
+| captions.… "…" is not in the files (…), and the lesson holds no … captions on the server | Put the file at that path, or take the language out of `captions:`. Nothing was pushed |
+| "…" holds no cue an SRT or WebVTT reader takes | Export the captions again as SRT or WebVTT. Nothing was pushed |
+| captions need a video: give the lesson a video_url or a video_file, or remove captions | Give the lesson a video first. Nothing was pushed |
+| Push stopped at lesson … (captions: …): this community's caption tracks fill its caption storage … | Take captions the community no longer needs out of their lessons' `captions:` and push, then push again |
