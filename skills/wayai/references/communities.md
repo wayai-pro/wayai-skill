@@ -490,16 +490,19 @@ a paid plan that WayAI has enabled uploaded videos for.
   file, shows its progress (a stopped upload can resume), then processes the video, which can take a
   few minutes — the page can be left meanwhile. **Remove video** deletes it; saving a YouTube link
   removes it too.
-- **Captions.** Under the uploaded video, **Captions** takes an SRT or WebVTT file per language
-  (Portuguese, English, Spanish); adding one in a language that has captions replaces them. Viewers
-  turn them on with the player's CC button, on the web and in the mobile app; none is on by default.
+- **Captions.** Under a lesson's video, **Captions** takes an SRT or WebVTT file per language
+  (Portuguese, English, Spanish), for a YouTube link or an uploaded video alike, once the lesson is
+  saved with its video; adding one in a language that has captions replaces them. On an uploaded
+  video, viewers turn them on with the player's CC button, on the web and in the mobile app; none is
+  on by default. A YouTube video's player shows only YouTube's own captions.
   Where the community lets members connect their own AI assistant (**Members’ AI assistants**), that
   assistant can read the captions' text too, with the same access as the lesson, so it can teach from
   what the video says.
-  Captions belong to the video they were added to: uploading another video, removing it or saving a
-  YouTube link removes them, and the new video starts with none. They are set in the web console only:
-  pull and push neither read nor write them, so a push that uploads a changed `video_file:` leaves the
-  new video without captions until they are added again. A YouTube video shows YouTube's own captions.
+  Captions belong to the lesson, not to its video: they stay when the video is replaced, and a lesson
+  whose video is removed keeps them, not shown, until it has a video again or they are removed. When
+  copying a caption to the uploaded video's player fails or is refused, **Captions** says so on that
+  language; a refused one is tried again when its file is added again. They are set in the web console
+  only: pull and push neither read nor write them.
 - **As code**, `video_file:` names the file: a path from the lesson file's folder
   (`videos/welcome.mp4`, `../../../videos/welcome.mp4`) that stays inside the community's folder and
   is never reached through a symlink.
