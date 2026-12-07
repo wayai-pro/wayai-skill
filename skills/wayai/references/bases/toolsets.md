@@ -637,6 +637,8 @@ Each token lists `mint_channel`, how it was started: `web` for one a person crea
 
 A token without `write:bases` or `*` keeps working, unless a grant of it names a scope by record type or environment ([Permissions and scope](#permissions-and-scope)). A toolset-bound token keeps working either way.
 
+**A token lives at most a year.** An expiry later than a year from its creation is refused, never shortened; left out, a token expires in 90 days. A token that another data token mints on the data host also expires no later than that token: a later `expires_at` is refused, and one left out stops at that token's expiry. Revoking a token does not revoke the tokens it minted, so this is what bounds them. A token created before these limits keeps its expiry.
+
 **Give probe, test and diagnostic tokens a short expiry** so they expire on their own — a disposable token never needs a manual revoke. Use the description to record what holds a token, so future you knows what breaks if it is revoked.
 
 **Toolset-bound (consumer) tokens.** For least privilege, create a token whose authorization **is** the toolset: in the Tokens tab, pick one toolset of the base instead of grants. It can call that toolset's tools through its MCP endpoint (`wayai toolsets url <slug>`) and nothing else. The plain API (records, relationships, batch, SQL) refuses it with a 403, even for a record type its toolset has a tool for; use a normal base token for the plain API. A leaked one cannot reach past the tools you exposed, and you rotate or revoke one per agent — so what such a token can do is exactly what those tools can.
@@ -664,7 +666,8 @@ curl -X POST "https://data.wayai.pro/v1/tokens" \
 - **Ids:** 1 to 16, each 1 to 64 characters of `A-Z a-z 0-9 _ -`. `*` is refused: no token reaches every
   person's records. A token holds no dimension value either.
 - **Lifetime:** within 24 hours: 24 hours from the mint when `expires_at` is omitted; a later `expires_at` is
-  refused.
+  refused. Never past the token minting it: in that token's last 24 hours, an omitted `expires_at` stops at its
+  expiry, so rotate the app's minting token before it expires.
 - **Who mints it:** whoever may mint a token bound to the toolset (`write:bases`, and the permissions its
   tools need on the base).
 - **Refused:** beside `toolset_binding.customer`, which is refused on its own ([Customer scope](#customer-scope));
