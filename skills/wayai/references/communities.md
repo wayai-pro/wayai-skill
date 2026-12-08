@@ -9,7 +9,7 @@ admins** manage it.
 | List the organization's communities; read, rotate or turn off a join link; read the stats; the access list (whom an invite-only community admits) and the tiers each entry gives, in any community | CLI (`wayai communities`) or the [web console](#the-web-console) |
 | Read a room; post a chat message, a forum post or reply, or an announcement, with at most one image, as yourself — or let an agent do it under your sign-in | CLI (`wayai communities rooms`, `read`, `send`: [Reading and posting](#reading-and-posting)) or the community's own rooms ([For members](#for-members)) |
 | As a member, read the community's published courses, a course's outline and a lesson's text — or let an AI assistant in your terminal read them with you | CLI (`wayai communities courses`: [Reading courses](#reading-courses)) or the community's Courses tab ([For members](#courses-1)) |
-| Settings (including who may join: `admission`, which hubs' agents manage tiers: `tier_managers`, and what the join link's preview says: `share_title`, `share_description`), the community's image, rules, the join link's on/off state, tiers, rooms and courses and the tiers they are gated to | Files in the workspace, applied with `wayai pull` / `wayai push communities/<folder>` ([Communities as code](#communities-as-code)), or the [web console](#the-web-console) |
+| Settings (including who may join: `admission`, which hubs' agents manage tiers: `tier_managers`, what the join link's preview says: `share_title`, `share_description`, and whether course and lesson links show the community: `show_on_shared_links`), the community's image, rules, the join link's on/off state, tiers, rooms and courses and the tiers they are gated to | Files in the workspace, applied with `wayai pull` / `wayai push communities/<folder>` ([Communities as code](#communities-as-code)), or the [web console](#the-web-console) |
 | Give tiers from a payment provider or another system, with no person in the loop | An agent with the `community_tiers` tool, woken by a webhook automation ([Tiers from a webhook](#tiers-from-a-webhook)) |
 | Moderators and moderation | The [web console](#the-web-console) and the community's own rooms, never the CLI ([Moderation](#moderation)) |
 | What a member sees and can do — to answer a member's question | [For members](#for-members) |
@@ -73,6 +73,13 @@ in new pastes first.
 
 When the community has an image ([The community's image](#the-communitys-image)), the card shows a
 small copy of it, cropped to a square of 256 pixels a side; without one the card stays text only.
+
+A member who shares one of the community's courses or lessons copies a link to it, not the join
+link. The setting `show_on_shared_links` (**Show this community on shared links** in the Join link
+section; off by default) records whether such a link should preview with the community's card and
+the course or lesson title once those previews arrive; a course locked to tiers, unpublished or
+coming soon will never show its title. Until then a course or lesson link previews as it does today,
+whatever the setting holds. The join link's card never reads this setting.
 
 ### Invite-only: the access list
 
@@ -331,6 +338,7 @@ settings:                      # settings and rules.md share one rev
       tiers: [gold]
   share_title: Join Acme Builders          # the join link's preview title; omit for the community's name
   share_description: Weekly build nights.  # its description; omit for the line naming the organization
+  show_on_shared_links: true   # course and lesson links to show the community's card once those previews arrive; omit for off
 join_link_enabled: true        # the link itself is never written to disk
 join_link_rev: v1:77ac01e5f9d2
 avatar: avatar.png             # the image file beside community.yaml; omit for none
@@ -846,7 +854,7 @@ admin, which opens them.
 |---------|-------------|-------|
 | Rooms | `rooms` | **New room**, **Rename**, **Archive**, **Bring back** and **Tiers** (the room's gate). The kinds read **Chat**, **Forum** and **Announcements** (`discussion`, `forum`, `announcements` in `community.yaml`) |
 | General | `rules` | **Image** ([The community's image](#the-communitys-image)), the name, the rules (shown on the join page), slow mode, **Show member count** (off hides the count from members and the join page; owners and admins still see it) |
-| Join link | `link` | The link, its rotation and turning it off, the source tags, and **Link preview**: `share_title` and `share_description` ([The join link](#the-join-link)) |
+| Join link | `link` | The link, its rotation and turning it off, the source tags, **Link preview**: `share_title` and `share_description`, and **Show this community on shared links**: `show_on_shared_links` ([The join link](#the-join-link)) |
 | Access | `access` | `admission` and the access list, each entry with its tiers: given to the emails an add lists, changed per entry ([Entry tiers](#entry-tiers)) |
 | Tiers | `tiers` | The tiers, each with **Edit tier** (its name and access link) and **Delete tier** (refused while it gates a room or course); **New tier**; and **Tier managers**, the hubs whose agents may give them, with a warning of what that lets those agents do ([Tiers](#tiers)) |
 | Members | `members` | The current members, by the name members see, each with their role, when they joined and their tiers, where an owner or admin gives and takes away a member's direct tiers ([Tiers](#tiers)); no emails |
