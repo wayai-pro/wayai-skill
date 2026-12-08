@@ -265,8 +265,8 @@ organization. It only reads: **Mark complete** stays in the web and mobile apps.
   ([Tutor notes](#tutor-notes)), its modules and their lessons by title, with each lesson's id, whether the person completed it, whether it needs a
   paid plan, and their next lesson. No lesson text.
 - **`… courses <community> <course> --lesson <lesson>`** prints that one lesson: its text as
-  written (Markdown), its links, its attachments (kind, name, size, moment, description — they open on the
-  lesson's page on the web), its tutor notes, and its video — a YouTube video's link, or, for an uploaded video,
+  written (Markdown), its links, its attachments (kind, name, size, moment, description — files and frames
+  open on the lesson's page on the web; skills are listed apart, to install in your own AI agent), its tutor notes, and its video — a YouTube video's link, or, for an uploaded video,
   that it plays in the WayAI app. No playback link for an uploaded video is printed.
 - **`<course>` and `<lesson>`** are an id, or an exact title (the list and the outline print both).
   **`<community>`** is its id — in its address in the WayAI app (`/community/<id>/…`) or its join link
@@ -468,6 +468,9 @@ attachments:                   # files the lesson holds: see Lesson attachments;
     kind: frame
     description: The hub's settings screen, where the channel is turned on
     at: 225                    # 3:45 in the video; omit for none
+  - file: welcome/deploy       # a folder holding SKILL.md: see Skills in a lesson
+    kind: skill
+    description: The skill this lesson builds
 tutor_notes: |                 # notes for members' AI tutors on this lesson: see Tutor notes; omit for none
   Expected result: the agent answers a message on its own.
   Check: send "hi" from another phone; the reply arrives within a minute.
@@ -653,26 +656,22 @@ them, [Reading courses](#reading-courses)), so write nothing you would not show 
 ### Lesson attachments
 
 A lesson can hold files for its learners: reference files (a checklist, a sample configuration,
-slides) and frames of its video (a still of a screen the video shows). Members open them on the
-lesson's page on the web; authors manage them there too, in the lesson editor's **Files, frames and
-skills**. A lesson can also hold a skill: a folder of text files with a `SKILL.md` at its top, which
-members read on the lesson's page and download as a folder for their own AI agent; authors upload it
-in the same block, as a folder or as several files.
+slides), frames of its video (a still of a screen the video shows), and skills — a folder of text
+files with a `SKILL.md` at its top, which a learner installs in their own AI agent themselves.
+Members open files and frames on the lesson's page on the web, and read a skill's files there and
+download it as a folder; authors manage them there too, in the lesson editor's **Files, frames and
+skills**, uploading a skill as a folder or as several files.
 Where the community lets members connect their own AI assistant (**Members’ AI assistants**), that
-assistant reads a text file's text and sees a frame, with the same access as the lesson; of a skill
-it sees only the name and description.
+assistant reads a text file's text and sees a frame, with the same access as the lesson. It sees a
+skill only by its name and description: a skill's files are never sent to an AI assistant.
 
 - **`attachments:`** is a list in a lesson file's frontmatter, before `tutor_notes:`. Each entry:
   - **`file`** — a path from the lesson file's folder (`welcome/checklist.md`) that stays inside the
     course's folder (`courses/<course>/`) and is never reached through a symlink. Its last part is the
-    attachment's name, which gives its type.
+    attachment's name, which gives its type. A `skill`'s path names a folder ([Skills in a lesson](#skills-in-a-lesson)).
   - **`kind`** — `file`, `frame` or `skill`. A `file` is text (`.txt`, `.md`, `.csv`, `.json`, `.yaml`), a PDF
     or an image (`.png`, `.jpg`, `.webp`, `.gif`), at most 7 MiB. A `frame` is a PNG, JPEG or WebP of
-    at most 512 KiB and 1,568 pixels on its long side, and needs a description. A `skill` entry is
-    one pull writes for a skill the lesson holds: its `file` names that skill and is never read from
-    the folder. Pushing the entry keeps the skill; taking it out removes the skill from the lesson.
-    Push cannot upload a skill, so it refuses a `skill` entry the lesson does not hold: upload a
-    lesson's skill on the web.
+    at most 512 KiB and 1,568 pixels on its long side, and needs a description.
   - **`description`** — what it is, at most 300 characters; omit for none (a `file`).
   - **`at`** — the moment of the lesson's video it belongs to, in whole seconds (`225` is 3:45; at
     most 86,400); omit for none.
@@ -707,6 +706,30 @@ it sees only the name and description.
   and from captions: push sends at most 25 a minute.
 - A CLI older than the one that reads `attachments:` refuses a lesson file that has them: update the
   CLI (`wayai update`).
+
+#### Skills in a lesson
+
+- **A skill entry names a folder** — `file: welcome/deploy` with `kind: skill`. Push sends its files
+  as one skill. The folder holds a `SKILL.md` at its top whose front matter gives the skill's `name` and
+  `description`; that name is the attachment's, whatever the folder is called. An entry whose folder
+  is not in the files goes by the folder's name instead, so it stands for the lesson's skill only when
+  the folder is named as the skill — the path pull writes. Name a folder after its skill, or a clone
+  without it refuses the push until you pull.
+- **What push takes from the folder.** Every file, in its subfolders too, except a name starting
+  with `.` (`.DS_Store`, `.git/`), which push leaves out with all under it. Files must be `.md`,
+  `.txt`, `.json`, `.yaml`, `.yml` or `.csv` and UTF-8 text — no script, no image. Each part of a
+  path is letters, digits, `_`, `.` or `-`, starting with a letter or digit. A skill holds at most 20
+  files and 256 KiB as sent, where an escaped character (a line break, a quote) counts twice. A
+  symlink in the folder is refused, never followed. Push checks all of this before sending anything
+  and names each file it refuses.
+- **Push compares the skill's content.** A byte-order mark is dropped and line endings are kept, so
+  the same files pushed again send nothing, and a file whose line endings changed sends the skill
+  again. Changed files upload the skill again and remove the old one; a changed `description` is
+  edited in place. A skill's upload takes no `at`, so push sets an `at` right after it, in the same
+  push.
+- **Pull never downloads a skill's files.** It writes the entry — `<lesson>/<name>` for a skill the
+  files do not list — and, when that path already holds a folder with other files, or a file or a
+  link, says so, as for a file.
 
 ### How pull and push decide
 
