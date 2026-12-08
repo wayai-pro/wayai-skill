@@ -838,7 +838,7 @@ The app's composer offers the voice-message button, to end users and team alike,
 | Connector | connector_id | Auth | Description |
 |-----------|--------------|------|-------------|
 | Groq STT | `78328cbf-19d5-4310-9c37-fea2d792f356` | API Key | Fast speech-to-text transcription using Groq's Whisper implementation. |
-| OpenAI STT | `c3d4e5f6-7a8b-4c9d-0e1f-2a3b4c5d6e7f` | API Key | Speech-to-text transcription using OpenAI gpt-4o-transcribe models. |
+| OpenAI STT | `c3d4e5f6-7a8b-4c9d-0e1f-2a3b4c5d6e7f` | API Key | Speech-to-text transcription using OpenAI gpt-transcribe. |
 | ElevenLabs STT | `8a1a1917-3559-4858-bdef-313991341277` | API Key | Speech-to-text transcription using ElevenLabs Scribe v2 (state-of-the-art accuracy across 90+ languages). |
 
 ### Groq STT
@@ -869,7 +869,7 @@ The app's composer offers the voice-message button, to end users and team alike,
    - **API Key** (required): Your OpenAI API key
 4. Click Save
 
-**Settings** (`settings:` in `hub.yaml`, or the connection form): `model` (`gpt-4o-mini-transcribe` / `gpt-4o-transcribe`), `language` (ISO-639-1, empty = auto-detect), `prompt` (context/vocabulary hints).
+**Settings** (`settings:` in `hub.yaml`, or the connection form): `model` (`gpt-transcribe`; a connection set to `whisper-1`, `gpt-4o-transcribe` or `gpt-4o-mini-transcribe`, which OpenAI shuts down on 2027-02-26, is sent as `gpt-transcribe`), `language` (ISO-639-1, empty = auto-detect), `prompt` (context/vocabulary hints).
 
 **Usage:** Transcribes voice messages to text.
 
