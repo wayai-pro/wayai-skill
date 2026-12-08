@@ -654,18 +654,25 @@ them, [Reading courses](#reading-courses)), so write nothing you would not show 
 
 A lesson can hold files for its learners: reference files (a checklist, a sample configuration,
 slides) and frames of its video (a still of a screen the video shows). Members open them on the
-lesson's page on the web; authors manage them there too, in the lesson editor's **Files and frames**.
+lesson's page on the web; authors manage them there too, in the lesson editor's **Files, frames and
+skills**. A lesson can also hold a skill: a folder of text files with a `SKILL.md` at its top, which
+members read on the lesson's page and download as a folder for their own AI agent; authors upload it
+in the same block, as a folder or as several files.
 Where the community lets members connect their own AI assistant (**Members’ AI assistants**), that
-assistant reads a text file's text and sees a frame, with the same access as the lesson.
+assistant reads a text file's text and sees a frame, with the same access as the lesson; of a skill
+it sees only the name and description.
 
 - **`attachments:`** is a list in a lesson file's frontmatter, before `tutor_notes:`. Each entry:
   - **`file`** — a path from the lesson file's folder (`welcome/checklist.md`) that stays inside the
     course's folder (`courses/<course>/`) and is never reached through a symlink. Its last part is the
     attachment's name, which gives its type.
-  - **`kind`** — `file` or `frame`. A `file` is text (`.txt`, `.md`, `.csv`, `.json`, `.yaml`), a PDF
+  - **`kind`** — `file`, `frame` or `skill`. A `file` is text (`.txt`, `.md`, `.csv`, `.json`, `.yaml`), a PDF
     or an image (`.png`, `.jpg`, `.webp`, `.gif`), at most 7 MiB. A `frame` is a PNG, JPEG or WebP of
-    at most 512 KiB and 1,568 pixels on its long side, and needs a description. A lesson's skill is
-    not available yet: push refuses a `skill` entry.
+    at most 512 KiB and 1,568 pixels on its long side, and needs a description. A `skill` entry is
+    one pull writes for a skill the lesson holds: its `file` names that skill and is never read from
+    the folder. Pushing the entry keeps the skill; taking it out removes the skill from the lesson.
+    Push cannot upload a skill, so it refuses a `skill` entry the lesson does not hold: upload a
+    lesson's skill on the web.
   - **`description`** — what it is, at most 300 characters; omit for none (a `file`).
   - **`at`** — the moment of the lesson's video it belongs to, in whole seconds (`225` is 3:45; at
     most 86,400); omit for none.
