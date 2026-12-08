@@ -115,7 +115,7 @@ The rule is **asymmetric**, and the credential's tags are the side that gates: a
 - All Agent connectors (OpenAI, Anthropic, Google AI Studio, OpenRouter, xAI, TypeSafe)
 - Channel connectors with API Key auth (Resend, Telegram)
 - STT (Groq STT, OpenAI STT, ElevenLabs STT)
-- TTS (OpenAI TTS, Groq TTS, ElevenLabs TTS, Google AI Studio TTS)
+- TTS (Groq TTS, ElevenLabs TTS, Google AI Studio TTS; OpenAI TTS is [retired](#openai-tts))
 - Realtime (OpenAI GPT-Live — voice calls; see [Realtime](#realtime))
 
 **Key entered on the connection (no org credential):**
@@ -310,7 +310,7 @@ When a hub misbehaves at runtime — audio/TTS not delivered, the agent goes sil
 wayai alerts [--hub <uuid|name>]   # active connection/credential alerts for the hub
 ```
 
-The **category**, not the HTTP status, says what to fix. A rejected key shows as `connection_auth`, usually at HTTP 401/403 (e.g. `OpenAI TTS · 401`); Google answers an invalid Google AI Studio TTS key with HTTP 400, which is still filed `connection_auth` (`Google AI Studio TTS · 400`). A rate/quota limit (402/429) shows as `connection_quota`; an expired channel token as `channel_token`. A **request/config rejection** (HTTP 400 — e.g. an unsupported `response_format` on the model) shows as `connection_config`: the credential is fine, so re-entering it won't help — fix the connection's model or settings instead (the alert carries a `detail` like `invalid_request_error · response_format`). **Run this FIRST** — before reading source or filing `wayai report create`. For the credential categories the fix is to re-enter the credential (`wayai set-connection-credential`, or the UI), which auto-resolves the alert.
+The **category**, not the HTTP status, says what to fix. A rejected key shows as `connection_auth`, usually at HTTP 401/403 (e.g. `OpenAI TTS · 401`); Google answers an invalid Google AI Studio TTS key with HTTP 400, which is still filed `connection_auth` (`Google AI Studio TTS · 400`). A rate/quota limit (402/429) shows as `connection_quota`; an expired channel token as `channel_token`. A **request/config rejection** (HTTP 400 — e.g. an unsupported `response_format` on the model) shows as `connection_config`: the credential is fine, so re-entering it won't help — fix the connection's model or settings instead (the alert carries a `detail` like `invalid_request_error · response_format`). A hub still on OpenAI TTS after January 6, 2027 shows `openai_tts_retired` (warn): voice replies go out as text until it switches to another TTS connector ([OpenAI TTS](#openai-tts)). **Run this FIRST** — before reading source or filing `wayai report create`. For the credential categories the fix is to re-enter the credential (`wayai set-connection-credential`, or the UI), which auto-resolves the alert.
 
 ---
 
@@ -322,7 +322,7 @@ The **category**, not the HTTP status, says what to fix. A rejected key shows as
 | `Channel` | Messaging channels (WhatsApp, Instagram, Resend, Telegram), and API Channel for your own systems |
 | `Tool` | Agent tools. One type with three variants (disambiguate with `service:`): **native** — platform built-ins (Wayai, External Resources, Base Toolset); **custom** — your own API integrations (REST API); **mcp** — external MCP servers (MCP Server) |
 | `STT` | Speech-to-text services (Groq STT, OpenAI STT, ElevenLabs STT) |
-| `TTS` | Text-to-speech services (OpenAI TTS, Groq TTS, ElevenLabs TTS, Google AI Studio TTS) |
+| `TTS` | Text-to-speech services (Groq TTS, ElevenLabs TTS, Google AI Studio TTS; OpenAI TTS, retired) |
 | `Realtime` | The voice of live AI voice calls (OpenAI GPT-Live) |
 
 ---
@@ -903,26 +903,20 @@ Text-to-speech services for generating voice responses.
 
 | Connector | connector_id | Auth | Description |
 |-----------|--------------|------|-------------|
-| OpenAI TTS | `b2c3d4e5-f6a7-4b89-c012-3456789abcdf` | API Key | Text-to-speech synthesis using OpenAI voices. |
+| OpenAI TTS | `b2c3d4e5-f6a7-4b89-c012-3456789abcdf` | API Key | **Retired** — OpenAI shuts down its text-to-speech models on January 6, 2027. No new connection can be added. |
 | Groq TTS | `d7e8f9a0-1b2c-4d3e-8f40-5a6b7c8d9e0f` | API Key | Expressive text-to-speech using Canopy Labs Orpheus models via Groq (Preview). |
 | ElevenLabs TTS | `a1b2c3d4-e5f6-4789-a012-3456789abcde` | API Key | High-quality text-to-speech with custom voice cloning. |
 | Google AI Studio TTS | `54448ab4-7457-436d-ae1a-4d7713130cb9` | API Key | Expressive text-to-speech with Gemini TTS models (30 voices, style prompts, 100+ languages). |
 
 ### OpenAI TTS
 
-**Prerequisites:** OpenAI API key
+**Retired.** OpenAI shuts down every model this connector uses (`gpt-4o-mini-tts`, `tts-1`, `tts-1-hd`) on **January 6, 2027**, and its speech service offers no replacement. A new OpenAI TTS connection can no longer be added (in the UI, or by `wayai push` creating one); an existing one keeps working until that date and can still be edited and published.
 
-**Setup:**
-1. Settings → Organizations → Hub → Connections
-2. In the **TTS** group, click the **OpenAI TTS** card
-3. Fill the form:
-   - **Connection Name** (required): A name to identify this connection
-   - **API Key** (required): Your OpenAI API key
-4. Click Save
+**From January 6, 2027:** a hub's OpenAI TTS connection no longer synthesizes. A voice message is answered in text (the reply itself is unchanged), no request is sent to OpenAI, and the hub shows one Status & Notices alert, `openai_tts_retired` (a warning — no email), naming the replacement connectors. It clears on its own a day after the last reply it affected.
 
-**Voices available:** alloy, ash, ballad, coral, echo, fable, nova, onyx, sage, shimmer, verse
+**Switch:** add a [Google AI Studio TTS](#google-ai-studio-tts), [ElevenLabs TTS](#elevenlabs-tts) or [Groq TTS](#groq-tts) connection (each needs that provider's API key), then remove the OpenAI TTS connection.
 
-**Models:** `gpt-4o-mini-tts` (default — supports `instructions` for custom speaking style), `tts-1`, `tts-1-hd`
+**Settings** (existing connections, until the date): `voice_reply_enabled`, `voice` (alloy, ash, ballad, coral, echo, fable, nova, onyx, sage, shimmer, verse), `model` (`gpt-4o-mini-tts` — supports `instructions` for a speaking style —, `tts-1`, `tts-1-hd`), `speed`, `instructions`.
 
 ### Groq TTS
 

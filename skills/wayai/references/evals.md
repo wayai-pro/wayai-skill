@@ -479,7 +479,7 @@ A text eval never runs the voice: `run-eval` refuses a session in which any scen
 
 ```bash
 wayai eval call --journey "Book a cleaning" --runs 5 --clips ./clips
-OPENAI_API_KEY=… wayai eval call --journey "Book a cleaning"      # synthesize the caller's lines instead
+GEMINI_API_KEY=… wayai eval call --journey "Book a cleaning"      # synthesize the caller's lines instead
 ```
 
 A machine caller places a real call to the journey's voice agent and speaks the journey's caller lines in real time, over WebRTC straight to the voice provider. Each run hangs up, reads the call's record, scores it, and closes the call's own eval conversation, which belongs to a synthetic caller — never to you, and never mixed into production analytics.
@@ -490,7 +490,7 @@ A machine caller places a real call to the journey's voice agent and speaks the 
 - **WebRTC for Node, installed once by you, next to the CLI:** `npm install -g @roamhq/wrtc@0.10`. It is not a dependency of the CLI; without it the command fails before placing any call.
 - **Caller audio, made on your machine** and sent straight to the voice provider:
   - `--clips <dir>`: pre-recorded 16-bit PCM WAV files, `<dir>/<N>.wav` for caller line N (1, 2, …). The same audio every run, so pass rates measure the call, not the synthesis.
-  - or `OPENAI_API_KEY` in your shell: each line is synthesized once with your own OpenAI key and cached on disk (`--tts-voice`, default `coral`; `--tts-model`, default `gpt-4o-mini-tts`).
+  - or `GEMINI_API_KEY` in your shell (a Google AI Studio API key): each line is synthesized once with Gemini TTS on your own key and cached on disk (`--tts-voice`, default `Kore`, or any Gemini TTS voice; `--tts-model`, default `gemini-3.8-flash-lite-tts`). An `OPENAI_API_KEY` no longer synthesizes: OpenAI shuts down its text-to-speech models on January 6, 2027, and lines it cached earlier are not reused, so each line is synthesized once more with Gemini.
 
 **What it scores**, deterministically, per run: recognition of the caller's numbers and CPFs; delegation recall (every line whose answer carries a figure reached the hub's agent); the answer's facts; unvetted claims (every figure the voice said, checked against what the hub's agent answered — prices, amounts and dates tolerate none); read-back of a dictated number; style (plain text, short sentences); and latency (the caller's end of speech to the voice's first audio, as a p95). A run passes when every dimension passes.
 
