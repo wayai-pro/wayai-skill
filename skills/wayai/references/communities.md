@@ -76,10 +76,12 @@ small copy of it, cropped to a square of 256 pixels a side; without one the card
 
 A member who shares one of the community's courses or lessons copies a link to it, not the join
 link. The setting `show_on_shared_links` (**Show this community on shared links** in the Join link
-section; off by default) records whether such a link should preview with the community's card and
-the course or lesson title once those previews arrive; a course locked to tiers, unpublished or
-coming soon will never show its title. Until then a course or lesson link previews as it does today,
-whatever the setting holds. The join link's card never reads this setting.
+section; off by default) decides how such a link previews in a chat app. On, its card shows the
+course or lesson title with the community's share title (or name), the course's description (else
+the share description, else the line naming the organization) and the community's image; a course
+locked to tiers, unpublished or coming soon, or a lesson unpublished or coming soon, never shows its
+title or description — the card then names the community alone. Off, the card is plain text that
+names nothing. The join link's card never reads this setting.
 
 ### Invite-only: the access list
 
@@ -338,7 +340,7 @@ settings:                      # settings and rules.md share one rev
       tiers: [gold]
   share_title: Join Acme Builders          # the join link's preview title; omit for the community's name
   share_description: Weekly build nights.  # its description; omit for the line naming the organization
-  show_on_shared_links: true   # course and lesson links to show the community's card once those previews arrive; omit for off
+  show_on_shared_links: true   # course and lesson links preview with the community's card; omit for off
 join_link_enabled: true        # the link itself is never written to disk
 join_link_rev: v1:77ac01e5f9d2
 avatar: avatar.png             # the image file beside community.yaml; omit for none
@@ -393,11 +395,12 @@ synced:                        # the courses' order as of the last sync, by id: 
 ### The community's image
 
 The community's image shows wherever the community does — its header and the community switcher,
-the join page — and as the image of the join link's card when it is pasted into a chat app ([The
-join link](#the-join-link)). It is a **PNG or JPEG** of at most **1 MB**, each side **200 to 4096
+the join page — and as the image of its links' cards when they are pasted into a chat app: the
+join link's, and its course and lesson links' while `show_on_shared_links` is on ([The join
+link](#the-join-link)). It is a **PNG or JPEG** of at most **1 MB**, each side **200 to 4096
 pixels**; square shows best, as it is shown in a circle and on a square card. The file's contents
 decide its type, never its name: any other image (SVG, GIF, WebP) is refused. WayAI keeps the file as
-it was sent — it is not resized or cropped; only the join link's card takes a small square copy.
+it was sent — it is not resized or cropped; only those link cards take a small square copy.
 
 - **In the files**: `avatar:` names an image file in the community's folder — a plain file name
   ending in `.png`, `.jpg` or `.jpeg`, never a path or a symlink. Push uploads it when it changed
