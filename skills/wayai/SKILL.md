@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.673
+version: 7.0.674
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -108,7 +108,7 @@ End with a three-line report, with no file location and no word about commits, a
 | Bug reporting | CLI (`wayai report create`) |
 | Workspace discovery | CLI (`wayai list`) |
 | Communities — list an organization's, read / rotate / turn off a join link, read the stats, the access list (whom an invite-only community admits) and the tiers each entry gives, in any community | CLI (`wayai communities`, browser sign-in only) or UI — see [`references/communities.md`](references/communities.md) |
-| Communities — the name, settings (who may join: `admission`; which hubs manage tiers: `tier_managers`), rules, the join link's on/off state, tiers, rooms, courses (modules, lessons, each lesson's YouTube or uploaded video) and their tier gates | CLI (`wayai-ws/communities/<folder>/`, `wayai pull`/`push communities/<folder>`; push edits the live community) or UI — see [`references/communities.md`](references/communities.md) |
+| Communities — the name, settings (who may join: `admission`; which hubs manage tiers: `tier_managers`), rules, the join link's on/off state, tiers, rooms, courses (modules, lessons, each lesson's YouTube or uploaded video, captions and attached files) and their tier gates | CLI (`wayai-ws/communities/<folder>/`, `wayai pull`/`push communities/<folder>`; push edits the live community) or UI — see [`references/communities.md`](references/communities.md) |
 | Communities — give and take away tiers from a payment provider's webhook, with no person in the loop | An agent with the native `community_tiers` tool in a production task hub's webhook automation — see [`references/communities.md`](references/communities.md#tiers-from-a-webhook) |
 | Communities — read a room; post a chat message, forum post or reply, or announcement (with at most one image) as the signed-in person | CLI (`wayai communities rooms`, `read`, `send`; browser sign-in only; an announcement asks first) or UI — see [`references/communities.md`](references/communities.md#reading-and-posting) |
 | Communities — read a community's published courses as a member: the list with your progress, a course's outline, one lesson's text (to study a course with an AI assistant in the terminal) | CLI (`wayai communities courses`; browser sign-in only; reads only) or UI — see [`references/communities.md`](references/communities.md#reading-courses) |

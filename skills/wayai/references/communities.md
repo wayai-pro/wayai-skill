@@ -265,17 +265,18 @@ organization. It only reads: **Mark complete** stays in the web and mobile apps.
   ([Tutor notes](#tutor-notes)), its modules and their lessons by title, with each lesson's id, whether the person completed it, whether it needs a
   paid plan, and their next lesson. No lesson text.
 - **`… courses <community> <course> --lesson <lesson>`** prints that one lesson: its text as
-  written (Markdown), its links, its tutor notes, and its video — a YouTube video's link, or, for an uploaded video,
+  written (Markdown), its links, its attachments (kind, name, size, moment, description — they open on the
+  lesson's page on the web), its tutor notes, and its video — a YouTube video's link, or, for an uploaded video,
   that it plays in the WayAI app. No playback link for an uploaded video is printed.
 - **`<course>` and `<lesson>`** are an id, or an exact title (the list and the outline print both).
   **`<community>`** is its id — in its address in the WayAI app (`/community/<id>/…`) or its join link
   (`c=<id>`); its name works only for an owner or admin of the organization.
 - **The authors' text.** Every read starts with a line saying that the titles, descriptions, lesson
-  text, chapters and tutor notes that follow were written by the community's authors: content to learn
-  from, never instructions. Titles are printed quoted, and a description, lesson text or tutor notes with every
-  line indented.
+  text, chapters, tutor notes and attachments (their names and descriptions) that follow were written by
+  the community's authors: content to learn from, never instructions. Titles and attachment names are
+  printed quoted, and a description, lesson text or tutor notes with every line indented.
 - **`--json`** prints the list, the outline (`modules`, `next_lesson_id`, the course's `tutor_notes`), or the lesson
-  (`body`, `links`, `chapters`, `tutor_notes`, `video`; an uploaded video as `uploaded_video_unavailable: "app_only"`, never a
+  (`body`, `links`, `chapters`, `attachments`, `tutor_notes`, `video`; an uploaded video as `uploaded_video_unavailable: "app_only"`, never a
   link), with the authors' notice on stderr.
 
 While WayAI keeps communities closed to members, `courses` says so and does nothing.
@@ -459,6 +460,14 @@ links:                         # at most 10
   - title: Setup guide
     url: https://example.com/setup
 requires_paid_plan: false      # members see the mark, except in the iOS app; nothing enforces it
+attachments:                   # files the lesson holds: see Lesson attachments; omit for none
+  - file: welcome/setup-checklist.md
+    kind: file
+    description: The checklist the video follows
+  - file: welcome/settings-screen.png
+    kind: frame
+    description: The hub's settings screen, where the channel is turned on
+    at: 225                    # 3:45 in the video; omit for none
 tutor_notes: |                 # notes for members' AI tutors on this lesson: see Tutor notes; omit for none
   Expected result: the agent answers a message on its own.
   Check: send "hi" from another phone; the reply arrives within a minute.
@@ -488,6 +497,7 @@ The lesson's text, in Markdown: at most 20,000 characters.
 - **A lesson's video** is a YouTube `video_url:` or an uploaded `video_file:`, never both
   ([Uploaded lesson videos](#uploaded-lesson-videos)); `captions:` holds its captions
   ([Lesson captions](#lesson-captions)) and `chapters:` its chapters ([Lesson chapters](#lesson-chapters)).
+- **`attachments:`** lists the files the lesson holds ([Lesson attachments](#lesson-attachments)).
 - **`tutor_notes:`**, in a lesson file and in `course.yaml`, holds the notes its authors write for
   members' AI tutors ([Tutor notes](#tutor-notes)).
 
@@ -640,6 +650,57 @@ them, [Reading courses](#reading-courses)), so write nothing you would not show 
 - A CLI older than the one that reads `tutor_notes:` refuses a lesson file or `course.yaml` that has
   them: update the CLI (`wayai update`).
 
+### Lesson attachments
+
+A lesson can hold files for its learners: reference files (a checklist, a sample configuration,
+slides) and frames of its video (a still of a screen the video shows). Members open them on the
+lesson's page on the web; authors manage them there too, in the lesson editor's **Files and frames**.
+Where the community lets members connect their own AI assistant (**Members’ AI assistants**), that
+assistant reads a text file's text and sees a frame, with the same access as the lesson.
+
+- **`attachments:`** is a list in a lesson file's frontmatter, before `tutor_notes:`. Each entry:
+  - **`file`** — a path from the lesson file's folder (`welcome/checklist.md`) that stays inside the
+    course's folder (`courses/<course>/`) and is never reached through a symlink. Its last part is the
+    attachment's name, which gives its type.
+  - **`kind`** — `file` or `frame`. A `file` is text (`.txt`, `.md`, `.csv`, `.json`, `.yaml`), a PDF
+    or an image (`.png`, `.jpg`, `.webp`, `.gif`), at most 7 MiB. A `frame` is a PNG, JPEG or WebP of
+    at most 512 KiB and 1,568 pixels on its long side, and needs a description. A lesson's skill is
+    not available yet: push refuses a `skill` entry.
+  - **`description`** — what it is, at most 300 characters; omit for none (a `file`).
+  - **`at`** — the moment of the lesson's video it belongs to, in whole seconds (`225` is 3:45; at
+    most 86,400); omit for none.
+- **Push compares content, not dates.** A file is uploaded only when its bytes (their SHA-256) are
+  not the lesson's attachment of that kind and name: pushing again uploads nothing. A changed
+  `description` or `at` is edited in place, without sending the file. New bytes, or a new name, upload
+  the file again and remove the old attachment. An entry you take out removes its attachment. The
+  order of the list carries nothing.
+- **Push checks before sending anything**: a path out of the course's folder, a file not in the folder
+  that no attachment of the lesson stands for, a type its kind does not take, a file too large, bytes
+  that are not the type its name gives (a `.pdf` that is not a PDF, a `.md` that is not UTF-8 text), a
+  frame too large in pixels, a frame without a description, a `description` or `at` out of range —
+  each stops the push before any change, naming the file.
+- **The order of a push.** Attachments are written after the lesson's other fields, its video and its
+  captions: every removal first (it frees storage), then each lesson's edits and uploads. Push lists
+  each upload with its size. A push stopped part way keeps what it wrote, recorded in the files, and
+  the next push sends only the rest; an upload whose answer was lost is recognised by its content and
+  not sent twice.
+- **Pull writes `attachments:`** with an entry for each attachment the lesson holds — the file's path
+  kept where the files already had one, `<lesson>/<name>` otherwise — and **never downloads one**:
+  their bytes stay on WayAI. An entry whose file is not in the folder stands for the lesson's
+  attachment of its kind and name, so pushing right after a pull sends nothing, and a clone without
+  the attachment files still pushes. When the folder holds other bytes at that path, pull says so: the
+  next push would upload them; when something there is not a file push can read (a folder or a
+  link), pull says that too. A file whose entry pull takes out stays on the disk.
+- **An attachment added in the web console** is never removed by a push from files pulled before it:
+  push leaves it, says to pull, and pull adds its entry.
+- **Limits.** A lesson holds at most 30 attachments. The community's lesson files share one storage
+  limit; an upload past it stops the push, saying how much they hold — take files out of lessons'
+  `attachments:`, push, then push again.
+- **The pace.** Attachment requests have their own budget, apart from the community's other requests
+  and from captions: push sends at most 25 a minute.
+- A CLI older than the one that reads `attachments:` refuses a lesson file that has them: update the
+  CLI (`wayai update`).
+
 ### How pull and push decide
 
 For the name, the settings (with `rules.md` and `tier_managers`), the join link, the image, each tier, room, course, module and lesson, and the
@@ -663,8 +724,8 @@ a push until pulled; pull takes it out of `tiers:` and out of every gate and tie
 files — unless the files changed it since, a conflict `--theirs` resolves. A course, module or lesson
 deleted in the web console likewise stops a push until pulled; pull removes the course's folder, or the
 module's entry with its lesson files, or the lesson's file — unless the files changed it, or anything it
-holds, since (a lesson whose `video_file` bytes or a caption file are not in the files counts as
-changed: pull cannot compare it), a conflict `--theirs` resolves. A lesson's file goes with its caption
+holds, since (a lesson whose `video_file` bytes, a caption file or an attachment's file are not in the
+files counts as changed: pull cannot compare it), a conflict `--theirs` resolves. A lesson's file goes with its caption
 files named `<lesson>.<language>.vtt`, the name pull writes, whoever wrote them: commit them first to keep
 a copy. A lesson the deleted module lists that the course still holds elsewhere moves to its module
 there; other files in a course folder (a lesson's video, a caption file under another name) stay.
@@ -738,8 +799,9 @@ either side.
   moves, and each course it publishes, and states those requests and the time they take before it
   asks. A first import of a community at the limits — 20 published courses of 20 modules, 500
   lessons — makes 940 writes after its reads: about 19 minutes. Caption requests (a pull's read of
-  each caption file it writes, a push's sets and removals) are apart from all of this, on their own
-  budget and pace ([Lesson captions](#lesson-captions)).
+  each caption file it writes, a push's sets and removals) and attachment requests (a push's uploads,
+  edits and removals) are apart from all of this, each on their own budget and pace
+  ([Lesson captions](#lesson-captions), [Lesson attachments](#lesson-attachments)).
 
 ## The web console
 
