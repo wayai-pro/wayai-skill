@@ -71,8 +71,8 @@ link section; leave one out for its default. Anyone holding the link reads them 
 they read the name. A chat app keeps the preview it first fetched for a while, so a change shows
 in new pastes first.
 
-When the community has an image ([The community's image](#the-communitys-image)), the card shows it
-beside the title; without one the card stays text only.
+When the community has an image ([The community's image](#the-communitys-image)), the card shows a
+small copy of it, cropped to a square of 256 pixels a side; without one the card stays text only.
 
 ### Invite-only: the access list
 
@@ -388,7 +388,7 @@ the join page — and as the image of the join link's card when it is pasted int
 join link](#the-join-link)). It is a **PNG or JPEG** of at most **1 MB**, each side **200 to 4096
 pixels**; square shows best, as it is shown in a circle and on a square card. The file's contents
 decide its type, never its name: any other image (SVG, GIF, WebP) is refused. WayAI keeps the file as
-it was sent — it is not resized or cropped.
+it was sent — it is not resized or cropped; only the join link's card takes a small square copy.
 
 - **In the files**: `avatar:` names an image file in the community's folder — a plain file name
   ending in `.png`, `.jpg` or `.jpeg`, never a path or a symlink. Push uploads it when it changed
