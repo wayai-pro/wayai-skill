@@ -67,6 +67,8 @@ draft of it. These commands take your own sign-in (`wayai login`), never a case 
 - A folder with no package, pushed from a version that holds one, is taken as a draft but cannot
   be published (it would drop the type's instructions): the push says so. Push again with the
   package.
+- What `type.json` may hold (every field, its default and rules), how a case runs that plan, the
+  package's files and the limits: [Case type definition](case-type-definition.md).
 
 ### A type's skills
 
