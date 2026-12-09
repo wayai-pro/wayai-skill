@@ -306,6 +306,7 @@ wayai-ws/communities/<folder>/
 └── courses/
     └── <course>/
         ├── course.yaml     # the course, its modules, and each module's lessons in order
+        ├── cover.png       # the course's cover, when it has one (or cover.jpg)
         └── lessons/
             └── <lesson>.md # the lesson's fields, then its text (Markdown)
 ```
@@ -435,6 +436,8 @@ tutor_notes: |                 # notes for members' AI tutors on the whole cours
 published: false               # members see a course once it is published
 coming_soon: true              # members see its title marked Soon; never with published: true; omit for none
 tiers: [gold]                  # tier keys in community.yaml: members holding one of them; omit for every member
+cover: cover.png               # the cover image file beside course.yaml: see A course's cover; omit for none
+cover_rev: v1:6d2b8e0f4a91
 modules:                       # in the order members see them
   - key: getting-started       # stable local name; a rename keeps it
     id: 9a2e…
@@ -517,6 +520,25 @@ The lesson's text, in Markdown: at most 20,000 characters.
 - **`attachments:`** lists the files the lesson holds ([Lesson attachments](#lesson-attachments)).
 - **`tutor_notes:`**, in a lesson file and in `course.yaml`, holds the notes its authors write for
   members' AI tutors ([Tutor notes](#tutor-notes)).
+- **`cover:`** in `course.yaml` names the course's cover image ([A course's cover](#a-courses-cover)).
+
+### A course's cover
+
+A course's cover is its picture. It is a **PNG or JPEG** of at most **2 MB**, at least
+**640×360 pixels** and at most **4096** on each side. Any shape is taken; a 16:9 image (1280×720,
+1920×1080) suits it best. The file's contents decide its type, never its name, and WayAI keeps the
+file as it was sent.
+
+`cover:` in `course.yaml` names an image file in the course's folder — a plain file name ending in
+`.png`, `.jpg` or `.jpeg`, never a path or a symlink. Push uploads it when it changed since the last
+sync — for a new course, right after creating it, before its lessons and before it is published —
+and removes the course's cover when `cover:` is taken out. Pull writes the server's cover as
+`cover.png` or `cover.jpg` and records it in `cover:`, removing the file `cover:` named before; when
+the server's cover is removed, pull removes the file `cover:` names. A cover changed on both sides
+since the last sync is a conflict push refuses and pull leaves alone — `--theirs` replaces or
+removes it like any other side it takes. While WayAI keeps communities closed to members covers are
+not served: pull leaves them as they are in your files, says so, and takes the rest. A cover checked
+and refused stops the push before any request. `cover_rev` is the cover's rev: leave it alone.
 
 ### Uploaded lesson videos
 
@@ -766,7 +788,7 @@ applies right after its read. A tier, room, course, module or lesson on the serv
 list is left as is by push, and added to the files by pull. A tier deleted in the web console stops
 a push until pulled; pull takes it out of `tiers:` and out of every gate and tier manager in the
 files — unless the files changed it since, a conflict `--theirs` resolves. A course, module or lesson
-deleted in the web console likewise stops a push until pulled; pull removes the course's folder, or the
+deleted in the web console likewise stops a push until pulled; pull removes the course's folder (its cover included), or the
 module's entry with its lesson files, or the lesson's file — unless the files changed it, or anything it
 holds, since (a lesson whose `video_file` bytes, a caption file or an attachment's file are not in the
 files counts as changed: pull cannot compare it), a conflict `--theirs` resolves. A lesson's file goes with its caption
@@ -839,10 +861,12 @@ either side.
   and your messages share (60 a minute). Pull and push pace themselves at 50 a minute, and a
   request turned away for the budget is sent again after the wait the server names. A pull or a
   push reads six times plus once per course, and a push that asks reads them again after your
-  answer; a pull that takes the image downloads it once more. A push then writes each entry it creates or changes, the image, each course, module or lesson it
+  answer; a pull downloads once more the image and each course's cover it takes. A push then writes
+  each entry it creates or changes, the image, each course's cover, each course, module or lesson it
   moves, and each course it publishes, and states those requests and the time they take before it
   asks. A first import of a community at the limits — 20 published courses of 20 modules, 500
-  lessons — makes 940 writes after its reads: about 19 minutes. Caption requests (a pull's read of
+  lessons, no covers — makes 940 writes after its reads: about 19 minutes; a cover on each course
+  adds 20. Caption requests (a pull's read of
   each caption file it writes, a push's sets and removals) and attachment requests (a push's uploads,
   edits and removals) are apart from all of this, each on their own budget and pace
   ([Lesson captions](#lesson-captions), [Lesson attachments](#lesson-attachments)).
