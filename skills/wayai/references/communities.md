@@ -79,8 +79,9 @@ link. The setting `show_on_shared_links` (**Show this community on shared links*
 section; on by default, for every community) decides how such a link previews in a chat app. On,
 its card shows the course or lesson title with the community's share title (or name), the course's
 description (else the share description, else the line naming the organization) and the
-community's image; a course locked to tiers, unpublished or coming soon, or a lesson unpublished or
-coming soon, never shows its title or description — the card then names the community alone. To
+community's image, or, for a link to a course with a cover, that cover; a course locked to tiers,
+unpublished or coming soon, or a lesson unpublished or coming soon, never shows its title,
+description or cover — the card then names the community alone. To
 keep course and lesson links from naming the community, turn the switch off in the console, or set
 `show_on_shared_links: false` in `community.yaml` and push. Off, the card is plain text that names
 nothing. The join link's card never reads this setting.
@@ -398,9 +399,9 @@ synced:                        # the courses' order as of the last sync, by id: 
 
 The community's image shows wherever the community does — its header and the community switcher,
 the join page — and as the image of its links' cards when they are pasted into a chat app: the
-join link's, and its course and lesson links' while `show_on_shared_links` is on ([The join
-link](#the-join-link)). It is a **PNG or JPEG** of at most **1 MB**, each side **200 to 4096
-pixels**; square shows best, as it is shown in a circle and on a square card. The file's contents
+join link's, and its course and lesson links' while `show_on_shared_links` is on, save a course
+link to a course with a cover ([The join link](#the-join-link)). It is a **PNG or JPEG** of at
+most **1 MB**, each side **200 to 4096 pixels**; square shows best, as it is shown in a circle and on a square card. The file's contents
 decide its type, never its name: any other image (SVG, GIF, WebP) is refused. WayAI keeps the file as
 it was sent — it is not resized or cropped; only those link cards take a small square copy.
 
