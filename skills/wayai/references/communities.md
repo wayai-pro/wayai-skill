@@ -76,12 +76,14 @@ small copy of it, cropped to a square of 256 pixels a side; without one the card
 
 A member who shares one of the community's courses or lessons copies a link to it, not the join
 link. The setting `show_on_shared_links` (**Show this community on shared links** in the Join link
-section; off by default) decides how such a link previews in a chat app. On, its card shows the
-course or lesson title with the community's share title (or name), the course's description (else
-the share description, else the line naming the organization) and the community's image; a course
-locked to tiers, unpublished or coming soon, or a lesson unpublished or coming soon, never shows its
-title or description — the card then names the community alone. Off, the card is plain text that
-names nothing. The join link's card never reads this setting.
+section; on by default, for every community) decides how such a link previews in a chat app. On,
+its card shows the course or lesson title with the community's share title (or name), the course's
+description (else the share description, else the line naming the organization) and the
+community's image; a course locked to tiers, unpublished or coming soon, or a lesson unpublished or
+coming soon, never shows its title or description — the card then names the community alone. To
+keep course and lesson links from naming the community, turn the switch off in the console, or set
+`show_on_shared_links: false` in `community.yaml` and push. Off, the card is plain text that names
+nothing. The join link's card never reads this setting.
 
 ### Invite-only: the access list
 
@@ -340,7 +342,7 @@ settings:                      # settings and rules.md share one rev
       tiers: [gold]
   share_title: Join Acme Builders          # the join link's preview title; omit for the community's name
   share_description: Weekly build nights.  # its description; omit for the line naming the organization
-  show_on_shared_links: true   # course and lesson links preview with the community's card; omit for off
+  show_on_shared_links: false  # course and lesson links preview with a plain card; omit for on (the community's card)
 join_link_enabled: true        # the link itself is never written to disk
 join_link_rev: v1:77ac01e5f9d2
 avatar: avatar.png             # the image file beside community.yaml; omit for none
