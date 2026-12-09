@@ -170,17 +170,18 @@ An output is one piece the phase delivers: a document or a file.
 | `position` | integer 0 to 9,999 | `0` | its place in the phase's set |
 | `label` | text or `null` | `null` | at most 100 characters: how it is shown in the set (`Annex I`) |
 | `case_items_allowed` | boolean | `false` | a case may add items of its own; documents only |
-| `approving_team_ids` | array of team ids | `[]` | at most 20, no repeats. In a joint phase every output names the same teams |
+| `approving_team_ids` | array of team ids | `[]` | at most 20, no repeats: only their Approve holders approve its delivery (none: any holder of the Approve right on the case). In a joint phase every output names the same teams |
 | `output_items` | array of [items](#item) | `[]` | at most 200; documents only |
 
 A file output carries a `.yaml` beside it (the same path with `.yaml` for its extension) for its
 title, confidentiality and correction reason; that path counts as the output's too, so no other
 output may bind it.
 
-`approving_team_ids` routes the approval a deviation from an item's [playbook](#item) needs in
-external review, when the playbook names no escalation team (none: any holder of the Approve right
-on the case). A delivery's own approval step is taken by any holder of the Approve right on the case,
-whatever this lists.
+`approving_team_ids` names who approves the output's delivery at its approval step
+([Sign-off](#sign-off-approval-and-return)): a person holding the Approve right through one of these
+teams; none listed, any holder of the Approve right on the case. It also routes the approval a
+deviation from an item's [playbook](#item) needs in external review, when the playbook names no
+escalation team.
 
 ### Item
 
@@ -353,8 +354,9 @@ not the type's. A delivery goes through at most three steps, each one decision o
    (the default), anyone with Conduct; `team`, anyone with Edit holding a seat on
    `review_team_id`. The person who submitted never signs off their own delivery.
 2. **Approval**, when any of the set's outputs has `executive_approval`: a holder of the Approve
-   right on the case approves, which publishes it. An author of the work may approve it; the
-   approval is marked as their own work.
+   right on the case approves, which publishes it; when the output names `approving_team_ids`,
+   only someone holding the Approve right through one of those teams. An author of the work may
+   approve it; the approval is marked as their own work.
 3. Otherwise, **publication** by anyone with Conduct.
 
 - **One sign-off per delivery.** A type cannot ask for two sign-offs, or for approvals from several
