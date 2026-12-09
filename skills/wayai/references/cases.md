@@ -25,7 +25,8 @@ Two roles, two skills:
 
 | Task | Where |
 |------|-------|
-| Hold a case type as files and push a draft of it (a space administrator) | CLI (`type pull`, `type diff`, `type push`, or `wayai pull`/`push cases/<space>/<type>` in the organization's workspace), with your own sign-in ([Case types as files](#case-types-as-files)) |
+| Create a case type, or hold one as files and push a draft of it (a space administrator) | CLI (`type create`, `type pull`, `type diff`, `type push`, or `wayai pull`/`push cases/<space>/<type>` in the organization's workspace), with your own sign-in ([Case types as files](#case-types-as-files)) |
+| Turn a case type on, so cases can open on it | A space administrator, in the web app only (a type created from the CLI starts inactive: [Creating a type](#creating-a-type)) |
 | Review a case type draft and publish it, choosing which cases a package revision reaches | A space administrator, in the web app only ([Reviewing and publishing a draft](#reviewing-and-publishing-a-draft)) |
 | Connect a machine to a case and work it | The operator skill, `wayai-cases` ([full text](https://github.com/wayai-pro/wayai-skill/blob/main/skills/wayai-cases/SKILL.md)) |
 | Open a case, submit, approve, publish, Keep, accept a stopped review chain, and every other human decision | A person, in the web app (some also in the mobile app) ([What only a person does](#what-only-a-person-does)) |
@@ -45,7 +46,9 @@ also be done in the mobile app's Cases tab.
 - authorize an agent, or switch an agent's Confidential right;
 - write a case's own instructions and skills (`instructions/case/`);
 - publish a case type draft, and choose which cases a package revision reaches (a space
-  administrator, in the web app only: [Reviewing and publishing a draft](#reviewing-and-publishing-a-draft)).
+  administrator, in the web app only: [Reviewing and publishing a draft](#reviewing-and-publishing-a-draft));
+- turn a case type on or off (a space administrator, in the web app only, on the type's page).
+  A type created from the CLI starts off ([Creating a type](#creating-a-type)).
 
 **Package confidentiality.** A case type's administrators read it whole: `type pull` writes every
 package file, confidential ones included, and says how many the definition marks; `type diff`
@@ -55,11 +58,11 @@ with `--confidential`. Keep confidential method in the files the definition mark
 
 ## Case types as files
 
-A space administrator (or the organization's owner) can hold a case type as files and push a
-draft of it. These commands take your own sign-in (`wayai login`), never a case token.
+A space administrator (or the organization's owner) can create a case type, hold one as files
+and push a draft of it. These commands take your own sign-in (`wayai login`), never a case token.
 
-`wayai cases --help` gives each type command's grammar and what `type pull`, `type diff` and
-`type push` do. Beyond it:
+`wayai cases --help` gives each type command's grammar and what `type create`, `type pull`,
+`type diff` and `type push` do. Beyond it:
 
 - `type pull` writes the package's confidential files too, and `type diff` marks them. Nothing
   else in the folder is read or written.
@@ -69,6 +72,33 @@ draft of it. These commands take your own sign-in (`wayai login`), never a case 
   package.
 - What `type.json` may hold (every field, its default and rules), how a case runs that plan, the
   package's files and the limits: [Case type definition](case-type-definition.md).
+
+### Creating a type
+
+`type create` creates a type's first version from the CLI:
+
+```bash
+wayai cases type create <org_id> <space_id> --abbreviation <ABBR> --dir <folder> [--dry-run] [--yes]
+wayai cases type create <org_id> <space_id> --abbreviation <ABBR> --name "<name>" [--dry-run] [--yes]
+```
+
+- **The abbreviation is permanent.** It is the type's part of its cases' codes (`ABBR-2026-0001`),
+  2 to 6 letters, unique in the organization, and no other type can ever take it, even after this
+  one is turned off. The command says so and asks first; `--yes` agrees where there is no terminal
+  to ask, and `--dry-run` runs every check and creates nothing.
+- **The type starts inactive.** No case opens on it until a space administrator turns it on, in
+  the web app, on the type's page (the address the command prints). The CLI never turns a type on.
+- **From a folder** (`--dir`): the folder's `type.json` (its name and definition) and package,
+  checked as `type push` checks them, so a problem is named before anything is created. The
+  package, if any, is pushed as the type's first draft, whose review page the command prints:
+  publish it before turning the type on, so its first cases open with the package. The folder then
+  becomes the type's folder, where `type diff` and `type push` work. `--name`, if given, must be the
+  name `type.json` holds.
+- **Without a folder**: a starter type named `--name`, with one phase holding one placeholder
+  task (each phase needs an output or a required task), pulled into `./<ABBR>` as `type pull`
+  would write it. Edit it there, then push a draft and publish it in the web app.
+- The workspace's `wayai push cases/<space>/<folder>` does not create a type: create it with
+  `type create --dir <folder>`, and the folder is a type folder from then on.
 
 ### A type's skills
 
