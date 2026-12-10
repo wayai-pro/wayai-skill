@@ -379,7 +379,7 @@ The host context tells a page who is using it and the hub's time zone, so it can
 
 - **`wayai.viewer.displayName`:** the name of the person's WayAI account, on either audience.
 - **`wayai.viewer.personId`:** on a team page only, the person's person id in the organization (`prs_…`), the id a base's person fields hold ([Person entries](bases/access.md#person-entries)). Use it to default a list to the person's own records (`assignee` equal to it). It is a person id and only that: other ids WayAI gives the same person elsewhere (a case space's own id for its members) are not this one.
-- **`wayai.hub.timeZone`:** the hub's time zone, an IANA name (`America/Sao_Paulo`). Format dates with it (`new Intl.DateTimeFormat(locale, { timeZone })`), so every teammate sees the same day the hub's agents and reports use.
+- **`wayai.hub.timeZone`:** the hub's time zone, an IANA name (`America/Sao_Paulo`). Format dates with it (`new Intl.DateTimeFormat(document.documentElement.lang || undefined, { timeZone })`), so every teammate sees the same day the hub's agents and reports use.
 - **A user page** hears the name and the time zone, never a person id: its calls already reach only the person's own records, and a `create` fills the `owner` field for them ([User Pages](#user-pages)).
 - **Never** the person's email, their access values, or the id of their WayAI account.
 - **It grants nothing.** Every call is still decided from the person's sign-in and the toolset: a page that sends another person's id in a filter or a field reaches only what this person may read and write.
@@ -391,7 +391,7 @@ The host context tells a page who is using it and the hub's time zone, so it can
 const { viewer = {}, hub = {} } = hostContext.wayai;
 title.textContent = viewer.displayName ? t('hello', { name: viewer.displayName }) : t('helloAnonymous');
 const mine = viewer.personId ? { assignee: viewer.personId } : {};
-const when = new Intl.DateTimeFormat(hostContext.locale, { dateStyle: 'medium', timeStyle: 'short', ...(hub.timeZone ? { timeZone: hub.timeZone } : {}) });
+const when = new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: 'medium', timeStyle: 'short', ...(hub.timeZone ? { timeZone: hub.timeZone } : {}) });
 ```
 
 ### Reading a Tool's Input Schema
@@ -612,7 +612,32 @@ function onContextChanged(changed) {   // each host-context-changed's params
 
 ## Designing a Page
 
-A page looks like the WayAI app by default. The host hands every page WayAI's look, and this guide says how to build on it. Nothing here is enforced: push warns about a few of these rules ([The Design Warnings](#the-design-warnings)) and never refuses a page for its design.
+How a page looks, its layout, type, components and words, is yours: design it with your own design guidance, inside what this section says a page must do. The rest of the section is what that guidance cannot know: what the host draws around a page, and what it hands every page to build with, WayAI's tokens, base classes and kit, which give a page the app's look. Nothing here is enforced: push warns about a few of these rules ([The Design Warnings](#the-design-warnings)) and never refuses a page for its design.
+
+### What a Page Must Do
+
+Whatever its look:
+
+- **Both themes.** Follow the viewer's light or dark theme ([Light and Dark Mode](#light-and-dark-mode)). A page with colors of its own gives each a value for each theme, as custom properties under `:root[data-theme="light"]` and `:root[data-theme="dark"]`.
+- **Contrast.** Body text reaches 4.5:1 on what it sits on, in both themes ([Accessibility](#accessibility)).
+- **Keyboard.** Real controls, a visible focus ring, labels ([Accessibility](#accessibility)).
+- **Loading, empty and error states** for everything it reads from a tool, the host's refusals among the errors ([Loading, Empty and Error States](#loading-empty-and-error-states)).
+- **Its people's language.** Its text is in the language its people read, and `<html lang>` names it ([Language](#language)).
+- **Nothing the host already draws** ([What the Host Draws](#what-the-host-draws)).
+
+### What the Host Draws
+
+The host draws these outside the page's frame, in WayAI's look and the viewer's app language, and the page cannot cover or restyle them:
+
+- **A bar above the page:** the page's title, the hub's name under it, **View only** when the viewer may run only the page's read tools, and a close. In the mobile app the page fills a full-screen sheet, which dragging the bar down, or Android's back, closes too.
+- **On web, the list of pages beside it** in the **Pages** entry, which the person may hide, and show again from the bar. A page opened from another is a new entry in the browser's history, so Back returns to the page before.
+- **Its confirmations and notices:** it asks the person before a delete or a composite Action runs and before a file is saved, and says when the page was updated since it opened (offering a reload) or is not available.
+
+So a page:
+
+- starts with its content, never with its own title or its hub's name;
+- draws no close, no back and no list of the hub's pages: it opens another page with a link ([Linking to Another Page](#linking-to-another-page));
+- with several sections, shows them as a strip of tabs at its top, right under the host's bar (`wayai-tabs`, [Controls, Dialogs and Icons](#controls-dialogs-and-icons)).
 
 ### WayAI's Look or the Page's Own
 
@@ -621,14 +646,7 @@ A page looks like the WayAI app by default. The host hands every page WayAI's lo
 - **`app`**, the default when it is unset: the page looks like the WayAI app, built the way the rest of this section says.
 - **`free`**: the page has a look of its own, its colors, type and layout chosen by you. It sets aside this section's advice on WayAI's look: styling with the tokens rather than fixed colors ([Styling With the Tokens](#styling-with-the-tokens)), and the app's base classes, type scale and radii. Push no longer warns about hard-coded colors on it; every other design warning still applies.
 
-The field changes push's warnings and nothing else. Under either value the page gets the same base stylesheet and app font ([What Every Page Gets](#what-every-page-gets)), so the tokens and base classes stay available to a `free` page, which may use as many of them as it likes, and any rule it writes wins over them. The host's bar around the page and its confirmations keep WayAI's look under both.
-
-What a page owes the people using it is the same under both values:
-
-- **Both themes.** Follow the viewer's light or dark theme ([Light and Dark Mode](#light-and-dark-mode)). A `free` page gives each of its own colors a value for each theme, as custom properties under `:root[data-theme="light"]` and `:root[data-theme="dark"]`.
-- **Contrast.** Body text reaches 4.5:1 on what it sits on, in both themes ([Accessibility](#accessibility)).
-- **Keyboard.** Real controls, a visible focus ring, labels ([Accessibility](#accessibility)).
-- **Loading, empty and error states** for everything it reads from a tool ([Loading, Empty and Error States](#loading-empty-and-error-states)).
+The field changes push's warnings and nothing else. Under either value the page gets the same base stylesheet and app font ([What Every Page Gets](#what-every-page-gets)), so the tokens and base classes stay available to a `free` page, which may use as many of them as it likes, and any rule it writes wins over them. The host's bar around the page and its confirmations keep WayAI's look under both, and [What a Page Must Do](#what-a-page-must-do) holds under both.
 
 ### Start From the Scaffold
 
@@ -645,8 +663,10 @@ The starter page passes push as written, with no design warning. It already does
 - it is styled only with the tokens and the base classes;
 - it shows its list as one card per row on a narrow frame, and as a table once its container is 560px wide;
 - it speaks the MCP Apps messages by hand: no SDK to inline;
-- it follows the viewer's theme and language, and pads itself by the safe-area insets;
-- it shows loading, empty and error states, the host's refusal codes among the errors, with every string in English, Portuguese and Spanish;
+- it follows the viewer's theme, and pads itself by the safe-area insets;
+- it shows loading, empty and error states, the host's refusal codes among the errors;
+- it leaves its title to the host's bar;
+- its text is English, in one `STRINGS` table, and `<html lang="en">` says so: rewrite the strings in the language the page's people read and set `lang` to match ([Language](#language));
 - it reads its list again when `wayai.refresh` rises ([Live Refresh](#live-refresh)).
 
 To make it list your records, add the tool to `page.yaml`'s `tools` and put its name in `LIST_TOOL` at the top of the page's script, then shape `nameOf` and `updatedOf` to your records' fields. To show an image a base holds as a file, pass a file `get` tool's answer to its `fileImageSrc` ([Showing an Image From a File](#showing-an-image-from-a-file)).
@@ -661,7 +681,7 @@ To make it list your records, add the tool to `page.yaml`'s `tools` and put its 
 | Field | What it holds |
 |-------|---------------|
 | `theme` | `light` or `dark`: the appearance the viewer chose in WayAI |
-| `locale` | `en`, `pt` or `es`: the viewer's app language |
+| `locale` | `en`, `pt` or `es`: the viewer's app language, which WayAI's own text around the page is in ([Language](#language)) |
 | `styles.variables` | Every MCP Apps standard style variable, at the current theme's values |
 | `wayai.styles.variables` | WayAI's own tokens ([Styling With the Tokens](#styling-with-the-tokens)), at the current theme's values |
 | `wayai.page` | The page's `slug` and `title` |
@@ -734,7 +754,7 @@ function applyContext(changed) {   // the ui/initialize answer's hostContext, th
 
 - **Wrap the page in `wayai-page`**: full width on a phone, at most 960px wide and centered, padded 16px (24px from 640px wide). Add `wayai-page--wide` for a screen of tables and panels, at most 1440px wide ([Business Screens](#business-screens)).
 - **Stack with `wayai-stack`** (12px apart) and lay out a row with `wayai-row` (wraps, 8px apart). Space everything else with the spacing tokens.
-- **Type scale:** text is 14px (`--font-text-sm-size`). A page title is `wayai-title` (22px, semibold). Use `--font-text-xs-size` for captions and metadata, and `wayai-muted` for secondary text.
+- **Type scale:** text is 14px (`--font-text-sm-size`). A section title is `wayai-title` (22px, semibold). Use `--font-text-xs-size` for captions and metadata, and `wayai-muted` for secondary text.
 - **Radii:** cards, lists and tables use `--border-radius-lg`; buttons and fields `--border-radius-md`.
 
 ### The Base Classes
@@ -746,7 +766,7 @@ The host's stylesheet defines these. A modifier goes beside its block's class: `
 | `wayai-page` | The page's content column |
 | `wayai-stack` | A vertical stack |
 | `wayai-row` | A horizontal row that wraps, its items centered |
-| `wayai-title` | A page or section title |
+| `wayai-title` | A section title |
 | `wayai-muted` | Secondary text: hints, captions, metadata |
 | `wayai-card` | A raised surface with a border, for a group of content |
 | `wayai-button` | A button, or a link styled as one: outlined, at least `--wayai-control-height` tall |
@@ -766,8 +786,8 @@ The host's stylesheet defines these. A modifier goes beside its block's class: `
 
 ```html
 <main class="wayai-page">
-  <h1 class="wayai-title">Results</h1>
   <form class="wayai-card wayai-stack" id="entry">
+    <h2 class="wayai-title">New result</h2>
     <div class="wayai-field">
       <label class="wayai-label" for="time">Time</label>
       <input class="wayai-input" id="time" name="time" inputmode="decimal" required>
@@ -923,7 +943,6 @@ A selected row of a table, or of a list beside its detail, is marked by the page
 - **Focus.** `wayai-button` and `wayai-input` show a 2px `--color-ring-primary` ring on `:focus-visible`. Never remove an outline without a ring of your own, and give a control you build yourself the same ring.
 - **Real controls.** Use `<button>` for actions and `<a>` only for links; a clickable `<div>` is unreachable by keyboard.
 - **Labels.** Give every field a `<label for>` (`wayai-label`), or an `aria-label` when there is no room for one, and every icon-only button an `aria-label`. Put hints in text, not only in a placeholder.
-- **Language.** Set `<html lang>` from the host context's `locale`.
 - **Announce changes.** Mark the region a load or a save updates with `aria-live="polite"` (and `aria-busy="true"` while it loads), and an error with `role="alert"`.
 
 ### Loading, Empty and Error States
@@ -950,37 +969,29 @@ Write each refusal of [a tool call](#writing-a-page-as-an-mcp-apps-view) for the
 | A JSON-RPC error with `data.code` `CONFIRMATION_PENDING` | Another call, or a file the page asked to save, is waiting for the viewer's confirmation (in the mobile app, a file until its share sheet or folder picker closes): nothing was sent. Disable the action while a call or an export runs |
 | Any other JSON-RPC error | The call did not get through: "Could not reach WayAI." with a "Try again" button the viewer presses. Never retry a call by itself: a call that writes may run twice, and a declined one would ask the viewer again |
 
-### UI Text
+### Language
 
-- **Short and plain.** Sentence case, no exclamation marks, no jargon. Address the viewer as "you".
-- **Buttons name their action:** "Save result", "Delete athlete", not "OK" or "Submit".
-- **An error says what happened and what to do next**, never a code, an id or a stack trace.
-- **A confirmation names what it will do:** "Delete Ana's result?" with "Delete" and "Cancel" buttons (`confirm()` returns `false` in a page). The host also confirms deletes and composite Actions itself ([Writing a Page as an MCP Apps View](#writing-a-page-as-an-mcp-apps-view)), naming only the page and the tool.
-- **Your text, every language.** Write each string in English, Portuguese and Spanish ([Switching Language](#switching-language)); a record's own values stay as written.
+Write a page's text in the language its people read; one is enough. `<html lang>` names that language, whatever the viewer's app language: `<html lang="pt">` for a page in Portuguese, so a screen reader reads it right. Format numbers and dates in it too: `new Intl.NumberFormat(document.documentElement.lang || undefined).format(58.21)` (an empty `lang` is no locale to `Intl`, which throws). A record's own values stay as written. WayAI's own text around the page, its bar and its confirmations, follows the viewer's app language, `en`, `pt` or `es`.
 
-### Switching Language
-
-The host context's `locale` is the viewer's app language, `en`, `pt` or `es`, and `host-context-changed` carries a new one when the viewer switches. Keep every string in one table per language, pick the table from `locale`, and redraw on a change:
+A page whose people read several languages keeps one table of strings per language, picks the table from the host context's `locale`, which `host-context-changed` carries anew when the viewer switches, sets `<html lang>` to the table it picked, and redraws:
 
 ```js
 const STRINGS = {
-  en: { save: 'Save result', empty: 'No results yet.' },
   pt: { save: 'Salvar resultado', empty: 'Nenhum resultado ainda.' },
   es: { save: 'Guardar resultado', empty: 'Todavía no hay resultados.' },
 };
-let locale = 'en';
-const t = (key) => (STRINGS[locale] ?? STRINGS.en)[key];
+const FALLBACK = 'pt';   // the language the page falls back to
+let lang = FALLBACK;
+const t = (key) => STRINGS[lang][key];
 
-function applyContext(changed) {
+function applyContext(changed) {   // the ui/initialize answer's hostContext, then each change
   if (changed.locale) {
-    locale = changed.locale;
-    document.documentElement.lang = locale;
+    lang = STRINGS[changed.locale] ? changed.locale : FALLBACK;
+    document.documentElement.lang = lang;
     render();   // redraw every string from STRINGS
   }
 }
 ```
-
-Format numbers and dates for the same locale: `new Intl.NumberFormat(locale).format(58.21)`, `date.toLocaleDateString(locale)`.
 
 ### The Design Warnings
 
