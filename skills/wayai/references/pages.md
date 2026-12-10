@@ -74,6 +74,7 @@ tools:                          # tool names must be unique across the manifest
 | `user_writes` | No (unset) | A user page's: lets each user run its tools that change data, on their own records of a record type with person entries, and on every record of a `{ shared: true }` type ([User Pages](#user-pages)). Push refuses `true` on a team page |
 | `show_in_conversation` | No (`false`) | Lists the page in the conversation's menu (**⋮**), on either audience, on web and in the mobile app; a page without it is not listed there. It never decides who may open a page: a page without it, of either audience, opens from the web's **Pages** entry and the mobile app's **Pages** tab ([Where people open them](#pages)) |
 | `allow_messages` | No (unset, which is `false`) | Either audience's: lets the page put text in the person's own message box in the conversation it was opened from, for them to send or not. It never sends ([Putting Text in the Person's Message Box](#putting-text-in-the-persons-message-box)) |
+| `design` | No (unset, which is `app`) | Either audience's: `app` keeps WayAI's look, `free` gives the page a look of its own. It changes only push's design warnings, never how the page runs ([WayAI's Look or the Page's Own](#wayais-look-or-the-pages-own)). Push refuses any other value |
 | `order` | No (`0`) | Menu position, 0–1000, lowest first; pages of equal order sort by slug |
 | `params` | No | A JSON Schema whose root is `type: object`, at most 16 KiB of JSON: the values a link or a [page card](#page-cards) may open the page with |
 | `tools` | No (`[]`) | Up to 50 toolset tools the page calls, each `{ connection, tool, notify }` |
@@ -613,6 +614,22 @@ function onContextChanged(changed) {   // each host-context-changed's params
 
 A page looks like the WayAI app by default. The host hands every page WayAI's look, and this guide says how to build on it. Nothing here is enforced: push warns about a few of these rules ([The Design Warnings](#the-design-warnings)) and never refuses a page for its design.
 
+### WayAI's Look or the Page's Own
+
+`design:` in `page.yaml` says which look a page takes, on a team page or a user page alike:
+
+- **`app`**, the default when it is unset: the page looks like the WayAI app, built the way the rest of this section says.
+- **`free`**: the page has a look of its own, its colors, type and layout chosen by you. It sets aside this section's advice on WayAI's look: styling with the tokens rather than fixed colors ([Styling With the Tokens](#styling-with-the-tokens)), and the app's base classes, type scale and radii. Push no longer warns about hard-coded colors on it; every other design warning still applies.
+
+The field changes push's warnings and nothing else. Under either value the page gets the same base stylesheet and app font ([What Every Page Gets](#what-every-page-gets)), so the tokens and base classes stay available to a `free` page, which may use as many of them as it likes, and any rule it writes wins over them. The host's bar around the page and its confirmations keep WayAI's look under both.
+
+What a page owes the people using it is the same under both values:
+
+- **Both themes.** Follow the viewer's light or dark theme ([Light and Dark Mode](#light-and-dark-mode)). A `free` page gives each of its own colors a value for each theme, as custom properties under `:root[data-theme="light"]` and `:root[data-theme="dark"]`.
+- **Contrast.** Body text reaches 4.5:1 on what it sits on, in both themes ([Accessibility](#accessibility)).
+- **Keyboard.** Real controls, a visible focus ring, labels ([Accessibility](#accessibility)).
+- **Loading, empty and error states** for everything it reads from a tool ([Loading, Empty and Error States](#loading-empty-and-error-states)).
+
 ### Start From the Scaffold
 
 ```bash
@@ -967,7 +984,7 @@ Format numbers and dates for the same locale: `new Intl.NumberFormat(locale).for
 
 ### The Design Warnings
 
-`wayai push` and `wayai diff` read every page in the `pages/` folder, changed or not, and print a warning for each rule below a page breaks, in the same block as the platform's warnings: `page "<slug>" (design): …`. A warning never stops a push. Each rule but the last reads the page's HTML as text, so each has limits:
+`wayai push` and `wayai diff` read every page in the `pages/` folder, changed or not, and print a warning for each rule below a page breaks, in the same block as the platform's warnings: `page "<slug>" (design): …`. A warning never stops a push. A page whose `page.yaml` sets `design: free` gets every warning but Hard-coded colors ([WayAI's Look or the Page's Own](#wayais-look-or-the-pages-own)). Each rule but the last reads the page's HTML as text, so each has limits:
 
 | Warning | When | Not read |
 |---------|------|----------|
