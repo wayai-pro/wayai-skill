@@ -516,7 +516,7 @@ if (hostCapabilities.downloadFile) {
 
 ### Printing the Page's View
 
-On web (the browser and the desktop app), a page of either audience may print what it shows: an order, a day's list. It is WayAI's own request, `wayai/print`, since MCP Apps has none. The page sends a copy of its view as HTML, and the host prints that copy in a frame of its own that runs no script, under the page's own policy, so nothing in it reaches the network; the browser's print dialog, where the person may still cancel, is the only dialog. The page itself cannot print or open a dialog (`window.print()`, `alert()` do nothing), and learns nothing of whether the person printed: the answer is the same.
+On web (the browser and the desktop app), a page of either audience may print what it shows: an order, a day's list. It is WayAI's own request, `wayai/print`, since MCP Apps has none. The page sends a copy of its view as HTML, and the host prints that copy in a frame of its own that runs no script, under the page's own policy, so nothing in it reaches the network; the browser's print dialog, where the person may still cancel, is the only dialog. The page itself cannot print or open a browser dialog (`window.print()`, `alert()` do nothing; its own `<dialog>` works), and learns nothing of whether the person printed: the answer is the same.
 
 - **What it takes:** `{ html }`, the page's view as a string: `document.documentElement.outerHTML` prints the page as it is now, its own styles, `@media print` rules included. Or send a document made for paper (an order laid out for A4); it gets WayAI's base stylesheet and font as the page does.
 - **What the copy keeps:** its markup only. No script runs in it, so what a script drew lives only in the page: write a field's typed value into its `value` attribute (a checkbox's `checked`, a `<textarea>`'s text, a `<select>`'s `selected` option) before copying, and a `<canvas>` as an `<img>` of its `toDataURL()`. Images print only as `data:` URLs.
@@ -737,6 +737,55 @@ The host's stylesheet defines these. A modifier goes beside its block's class: `
 
 **`hidden` and the base classes.** A base class that sets `display`, such as `wayai-empty` or `wayai-stack`, wins over the browser's own rule for the `hidden` attribute, so a hidden element keeps showing. Add `[hidden] { display: none !important; }` to your styles, as the scaffold does.
 
+### Controls, Dialogs and Icons
+
+The host's stylesheet also styles the WayAI app's own controls. Each class goes on a native element, so it needs no script of WayAI's; your page's script opens a dialog, switches a tab or fills a progress bar as it would any element. They look the same in every browser and in the mobile app, follow the theme, and pass the contrast rules below in both themes.
+
+| Class | Put it on | What it is |
+|-------|-----------|------------|
+| `wayai-tabs` | The element holding the tabs (`role="tablist"`) | A strip of tabs on a muted track; it scrolls sideways when the tabs do not fit |
+| `wayai-tab` | Each `<button role="tab">`, or `<a>` | One tab. Mark the open one `aria-selected="true"` (a link: `aria-current="page"`); show its panel and hide the others with `hidden` |
+| `wayai-switch` | `<input type="checkbox" role="switch">` | An on/off switch |
+| `wayai-checkbox` | `<input type="checkbox">` | A checkbox, with its checked and `indeterminate` states |
+| `wayai-radio` | `<input type="radio">` | A radio button |
+| `wayai-progress` | `<progress value max>` | A progress bar. With no `value` it shows an empty track: use `wayai-spinner` for a wait of unknown length |
+| `wayai-avatar` | A `<span>` holding initials or an `<img>` | A round 40px picture of a person or thing |
+| `wayai-accordion` | `<details>`, its `<summary>` the heading | A section that opens and closes; several stack as divided rows |
+| `wayai-dialog` | `<dialog>` | A dialog box, opened by your script with `showModal()`. For a confirmation, add `role="alertdialog"` |
+| `wayai-dialog--sheet` | Beside `wayai-dialog` | The dialog as a side sheet: full height, along the end edge |
+| `wayai-dialog-actions` | The dialog's button row, such as its `<form method="dialog">` | Its buttons: stacked on a phone with the first one at the bottom, at the end from 640px |
+| `wayai-tooltip` | A `<span>` around a focusable control and its tooltip | Shows the tooltip while the control is hovered or focused |
+| `wayai-tooltip-content` | The tooltip's text: `role="tooltip"`, named by the control's `aria-describedby` | A short note above the control |
+| `wayai-field-error` | The error's text, under a field's control | A field's error. Mark the control `aria-invalid="true"` too, which colors its border |
+| `wayai-spinner` | An empty `<span role="status" aria-label="…">` | A small turning ring in the text color. It stops turning when the viewer asks for less motion, so give it a label or words beside it |
+| `wayai-skeleton` | An empty block, sized by your styles | A still placeholder where content will load |
+| `wayai-icon` | An empty `<span aria-hidden="true">`, beside one `wayai-icon--…` class | An icon, 16px, in the text color around it; set its `width` and `height` to resize it |
+
+```html
+<label class="wayai-row"><input type="checkbox" class="wayai-switch" role="switch" checked> Email me</label>
+
+<button class="wayai-button wayai-button--danger" id="ask"><span class="wayai-icon wayai-icon--trash-2" aria-hidden="true"></span>Delete</button>
+<dialog class="wayai-dialog" id="confirm" role="alertdialog" aria-labelledby="confirm-title">
+  <h2 class="wayai-title" id="confirm-title">Delete Ana's result?</h2>
+  <p>This cannot be undone.</p>
+  <form method="dialog" class="wayai-dialog-actions">
+    <button class="wayai-button" value="cancel">Cancel</button>
+    <button class="wayai-button wayai-button--danger" value="delete">Delete</button>
+  </form>
+</dialog>
+<script>
+  const confirmBox = document.getElementById('confirm');
+  document.getElementById('ask').addEventListener('click', () => confirmBox.showModal());
+  confirmBox.addEventListener('close', () => { if (confirmBox.returnValue === 'delete') remove(); });
+</script>
+```
+
+**Icons.** `wayai-icon` with one of: `wayai-icon--{check,x,plus,pencil,trash-2,search,filter,chevron-down,chevron-up,chevron-left,chevron-right,arrow-left,ellipsis-vertical,external-link,download,upload,copy,refresh-cw,calendar,clock,user,users,mail,phone,info,triangle-alert,circle-alert,circle-check,eye,lock,settings,file-text,send}`. They are the app's own icons, from Lucide (ISC licence), so they need no copy in your page and do not count toward its 512 KiB. Draw any other icon as inline `<svg>` in your HTML. An icon alone carries no meaning for a screen reader: give its button an `aria-label`.
+
+- **No menu or popover.** They rest on the `popover` attribute, which the oldest browsers and phones WayAI supports lack. Show a short list of actions as buttons, or in a `wayai-dialog--sheet`.
+- **Tooltips** appear on hover and on focus, so their control must be focusable, and a touch screen shows one only when that control takes focus. Keep what a tooltip says inessential, and keep it out of a `wayai-list` or `wayai-table-wrap`, whose edges cut it off.
+- **Dialogs.** `confirm()` and `alert()` do nothing in a page: ask in a `wayai-dialog` instead. A `<form method="dialog">` closes its dialog and sets `returnValue` to the button's `value`; Escape closes it too.
+
 ### Responsive Layout
 
 - **The frame is the page's screen.** It fills the area the page opens in. Media queries and container queries measure the frame, not the device, and resizing it re-lays the page out as it happens. A `<meta name="viewport">` does nothing inside the frame.
@@ -832,7 +881,7 @@ The sandbox keeps page code from ever running with the WayAI app's origin or sig
 - **An opaque origin.** The page runs in a sandboxed frame of its own. Inline `<script>` and `<style>`, and `eval` / `new Function`, work.
 - **No network.** `fetch`, XHR, WebSockets, remote scripts, stylesheets, images and fonts are all refused. Images and fonts work only as `data:` (or `blob:`) URLs. **Inline every library, the MCP Apps SDK included, inside the 512 KiB cap.** The page's only way out is `tools/call`.
 - **No storage.** No cookies, `localStorage`, `sessionStorage` or IndexedDB. Keep state in memory, and in the base through the page's tools.
-- **No popups, modals, printing or downloads.** `window.open` does nothing. `alert()`, `prompt()` and `print()` do nothing, and `confirm()` returns `false`. The host confirms deletes and composite Actions itself ([Writing a Page as an MCP Apps View](#writing-a-page-as-an-mcp-apps-view)); to name what will change, confirm in the page's own UI too (an "Are you sure?" button pair). A page cannot download a file itself: to hand the person a CSV or text file it built, ask the host, on web and in the mobile app ([Saving a File for the Person](#saving-a-file-for-the-person)); to print its view, ask the host too, on web ([Printing the Page's View](#printing-the-pages-view)).
+- **No popups, browser dialogs, printing or downloads.** `window.open` does nothing. `alert()`, `prompt()` and `print()` do nothing, and `confirm()` returns `false`; a `<dialog>` of the page's own works ([Controls, Dialogs and Icons](#controls-dialogs-and-icons)). The host confirms deletes and composite Actions itself ([Writing a Page as an MCP Apps View](#writing-a-page-as-an-mcp-apps-view)); to name what will change, confirm in the page's own UI too (a `wayai-dialog` with `role="alertdialog"`). A page cannot download a file itself: to hand the person a CSV or text file it built, ask the host, on web and in the mobile app ([Saving a File for the Person](#saving-a-file-for-the-person)); to print its view, ask the host too, on web ([Printing the Page's View](#printing-the-pages-view)).
 - **No navigation.** Links and `location` changes do not leave the page, and `ui/open-link` is refused. To open another page of the hub, ask the host ([Linking to Another Page](#linking-to-another-page)).
 - **Forms work, but a submit never navigates.** `<form onsubmit>` and Enter-to-save fire your handler. Call `event.preventDefault()` and save through `tools/call`.
 
