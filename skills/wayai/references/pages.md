@@ -683,7 +683,7 @@ function applyContext(changed) {   // the ui/initialize answer's hostContext, th
 
 ### Layout and Spacing
 
-- **Wrap the page in `wayai-page`**: full width on a phone, at most 960px wide and centered, padded 16px (24px from 640px wide).
+- **Wrap the page in `wayai-page`**: full width on a phone, at most 960px wide and centered, padded 16px (24px from 640px wide). Add `wayai-page--wide` for a screen of tables and panels, at most 1440px wide ([Business Screens](#business-screens)).
 - **Stack with `wayai-stack`** (12px apart) and lay out a row with `wayai-row` (wraps, 8px apart). Space everything else with the spacing tokens.
 - **Type scale:** text is 14px (`--font-text-sm-size`). A page title is `wayai-title` (22px, semibold). Use `--font-text-xs-size` for captions and metadata, and `wayai-muted` for secondary text.
 - **Radii:** cards, lists and tables use `--border-radius-lg`; buttons and fields `--border-radius-md`.
@@ -743,12 +743,12 @@ The host's stylesheet also styles the WayAI app's own controls. Each class goes 
 
 | Class | Put it on | What it is |
 |-------|-----------|------------|
-| `wayai-tabs` | The element holding the tabs (`role="tablist"`) | A strip of tabs on a muted track; it scrolls sideways when the tabs do not fit |
+| `wayai-tabs` | The element holding the tabs (`role="tablist"`) | A strip of tabs on a muted track; it scrolls sideways when the tabs do not fit. Holding radios, a segmented control ([Business Screens](#business-screens)) |
 | `wayai-tab` | Each `<button role="tab">`, or `<a>` | One tab. Mark the open one `aria-selected="true"` (a link: `aria-current="page"`); show its panel and hide the others with `hidden` |
 | `wayai-switch` | `<input type="checkbox" role="switch">` | An on/off switch |
 | `wayai-checkbox` | `<input type="checkbox">` | A checkbox, with its checked and `indeterminate` states |
 | `wayai-radio` | `<input type="radio">` | A radio button |
-| `wayai-progress` | `<progress value max>` | A progress bar. With no `value` it shows an empty track: use `wayai-spinner` for a wait of unknown length |
+| `wayai-progress` | `<progress value max>`, or `<meter>` | A progress bar. With no `value` it shows an empty track: use `wayai-spinner` for a wait of unknown length. On a `<meter>`, a meter ([Business Screens](#business-screens)) |
 | `wayai-avatar` | A `<span>` holding initials or an `<img>` | A round 40px picture of a person or thing |
 | `wayai-accordion` | `<details>`, its `<summary>` the heading | A section that opens and closes; several stack as divided rows |
 | `wayai-dialog` | `<dialog>` | A dialog box, opened by your script with `showModal()`. For a confirmation, add `role="alertdialog"` |
@@ -786,12 +786,85 @@ The host's stylesheet also styles the WayAI app's own controls. Each class goes 
 - **Tooltips** appear on hover and on focus, so their control must be focusable, and a touch screen shows one only when that control takes focus. Keep what a tooltip says inessential, and keep it out of a `wayai-list` or `wayai-table-wrap`, whose edges cut it off.
 - **Dialogs.** `confirm()` and `alert()` do nothing in a page: ask in a `wayai-dialog` instead. A `<form method="dialog">` closes its dialog and sets `returnValue` to the button's `value`; Escape closes it too.
 
+### Business Screens
+
+The host's stylesheet also lays out the screens of an ERP or a CRM: toolbars, a list beside its detail, stat tiles, dense tables, forms in steps and charts drawn in CSS. Like the controls above, each class styles plain markup and needs no script of WayAI's: your page's script marks the state (`aria-current`, `aria-selected`, `aria-pressed`, `hidden`). The layout classes answer the frame's width, so each is right beside the list of pages, with that list hidden, and on a phone.
+
+**Layout**
+
+| Class | Put it on | What it is |
+|-------|-----------|------------|
+| `wayai-page--wide` | Beside `wayai-page` | A wider content column, at most 1440px, for a screen of tables and panels |
+| `wayai-toolbar` | A `<div role="search">` or `<div role="toolbar">` | Search, filters and actions in a row that wraps. A `wayai-input-group` or text `wayai-input` in it grows to fill the line, which keeps the actions after it at the end; a `<select class="wayai-input">` keeps its own width |
+| `wayai-split` | A wrapper of two children | A list beside its detail: the first child a third of the width, the second the rest, from 720px wide; stacked below, the list first |
+| `wayai-grid` | A `<div>` or `<ul>` of cards | As many columns of at least 240px as fit; one on a phone |
+| `wayai-grid--compact` | Beside `wayai-grid` | Columns of at least 150px that share the row: stat tiles, two to a row on a phone |
+| `wayai-section-header` | A `<div>` holding an `<h2>` or `<h3>` and its actions | The section's heading at the start and its actions at the end, wrapping on a phone |
+| `wayai-action-bar` | A `<div>` of buttons, the last child of its form or section | Stays at the foot of the frame while the page scrolls, until its section ends |
+
+**Data**
+
+| Class | Put it on | What it is |
+|-------|-----------|------------|
+| `wayai-stat` | A `wayai-card` | A stat tile: a `wayai-muted` label, then a `wayai-stat-value`, then a `wayai-badge` for its change |
+| `wayai-stat-value` | The figure's `<span>` | Large, with digits of one width so figures line up |
+| `wayai-facts` | `<dl>` | Each `<dt>` label, muted, beside its `<dd>` value |
+| `wayai-table--dense` | Beside `wayai-table` | Tighter cells, for many rows |
+| `wayai-table-number` | Each numeric `<th>` and `<td>` | Aligned to the end, with digits of one width |
+| `wayai-table-wrap--sticky` | Beside `wayai-table-wrap` | The table scrolls inside a box at most 640px tall (70% of the frame on a short one), its `<thead>` row pinned at the top |
+| `wayai-table--cards` | Beside `wayai-table` | Below 640px wide, each row is a card and each cell a line, labelled by its `data-label`; the header row is read only by screen readers |
+| `wayai-badge--dot` | Beside `wayai-badge` and its color (`wayai-badge--success` …) | A status: a colored dot before the text, with no fill. The text says the status; the dot only repeats it |
+| `wayai-timeline` | `<ol>`, its `<li>` the events, newest first | Events joined by a line, each with a dot |
+
+A selected row of a table, or of a list beside its detail, is marked by the page: `aria-current="true"` on the `<tr>` or the row (or `aria-selected="true"`, in a `role="grid"` or `role="listbox"`). It takes the accent's tint and a bar along its start edge. A row of a `wayai-list` that opens something is a link or a button: put `wayai-list-item` on each `<a>` or `<button>`, directly inside a `<nav class="wayai-list">` or `<div class="wayai-list">`, and it takes the whole row, a hover and a focus ring.
+
+**Controls and feedback**
+
+| Class | Put it on | What it is |
+|-------|-----------|------------|
+| `wayai-chip` | A `<button aria-pressed="false">`, or a `<span>` | A filter chip, filled while the page sets `aria-pressed="true"`; or, as a `<span>`, a value with its remove button |
+| `wayai-chip-remove` | A `<button aria-label="Remove …">` inside a `<span class="wayai-chip">`, holding a `wayai-icon--x` | Removes the chip's value |
+| `wayai-input-group` | A `<div>` around a `wayai-input` and its addons | A field with a prefix or a suffix: the group draws the field and its focus ring. An input marked `aria-invalid="true"` turns the group's border the danger color, and a disabled one fills it as disabled, except on Firefox before 121, where the `wayai-field-error` text alone shows the error |
+| `wayai-input-addon` | A `<span>` before or after the input | A unit, a currency or a `wayai-icon` |
+| `wayai-pagination` | A `<nav aria-label="…">` of `wayai-button`s | Previous, page numbers and next; mark the current page `aria-current="page"`. On a phone, show previous, next and "Page 2 of 9" |
+| `wayai-steps` | `<ol>`, one `<li>` per step | The steps of a form in steps. Mark the current step `aria-current="step"`; every step before it shows as done, every step after it as to come. Keep the labels to a word or two |
+| `wayai-toast` | A `<div role="status">`, shown and hidden by your script with `hidden` | A short notice at the top of the frame (at the top end from 640px wide), above the page and clear of a `wayai-action-bar` at the foot; put a `wayai-icon` first. Hide it after a few seconds, and never put the only way to undo something in it |
+| `wayai-bar-row` | A `<div>` of a label, a `wayai-progress` bar and its value | One row of a bar chart; rows stacked in a `wayai-stack` line up, and a long label wraps |
+
+- **A segmented control** is a `wayai-tabs` holding radio inputs, each followed by its label: `<div class="wayai-tabs" role="radiogroup" aria-label="Delivery">`, then `<input type="radio" name="speed" id="s1" checked><label class="wayai-tab" for="s1">Standard</label>` for each choice. The radios are out of sight, and the arrow keys move between them.
+- **A meter** is a `wayai-progress` on `<meter min max value>`. Give it `low`, `high` and `optimum`, and its bar takes the warning color, then the danger color, as the value moves away from the best range. With none of them it stays the accent, as a bar chart's bars do.
+- **No progress ring.** It has no native element to carry its value, so it would need a custom property of the page's own for the stylesheet to read; draw a ring as inline `<svg>` instead.
+- **A table that is both** `wayai-table--cards` and in a `wayai-table-wrap--sticky` scrolls as cards inside its box on a phone.
+
+```html
+<div class="wayai-toolbar" role="search">
+  <div class="wayai-input-group">
+    <span class="wayai-input-addon"><span class="wayai-icon wayai-icon--search" aria-hidden="true"></span></span>
+    <input class="wayai-input" type="search" aria-label="Search orders" placeholder="Search orders">
+  </div>
+  <button class="wayai-chip" type="button" aria-pressed="true">Late</button>
+  <span class="wayai-chip">Since Dec 1<button class="wayai-chip-remove" type="button" aria-label="Remove Since Dec 1"><span class="wayai-icon wayai-icon--x" aria-hidden="true"></span></button></span>
+</div>
+<div class="wayai-grid wayai-grid--compact">
+  <div class="wayai-card wayai-stat"><span class="wayai-muted">Revenue</span><span class="wayai-stat-value">R$ 128.400</span><span class="wayai-badge wayai-badge--success">↑ 12%</span></div>
+</div>
+<div class="wayai-table-wrap">
+  <table class="wayai-table wayai-table--dense wayai-table--cards">
+    <thead><tr><th>Order</th><th>Status</th><th class="wayai-table-number">Total</th></tr></thead>
+    <tbody>
+      <tr aria-current="true"><td data-label="Order">#4522</td><td data-label="Status"><span class="wayai-badge wayai-badge--warning wayai-badge--dot">Late</span></td><td data-label="Total" class="wayai-table-number">R$ 896,50</td></tr>
+    </tbody>
+  </table>
+</div>
+<div class="wayai-bar-row"><span>Beverages</span><meter class="wayai-progress" min="0" max="100" value="82"></meter><span>R$ 41.200</span></div>
+```
+
 ### Responsive Layout
 
 - **The frame is the page's screen.** It fills the area the page opens in. Media queries and container queries measure the frame, not the device, and resizing it re-lays the page out as it happens. A `<meta name="viewport">` does nothing inside the frame.
 - **Write mobile first.** Make the narrow layout the default, and widen it inside `@media (min-width: …)` or a container query; 640px is where `wayai-page` widens its padding. Give nothing a fixed width wider than a phone outside such a query.
 - **Prefer container queries for a component**: `container-type: inline-size` on its wrapper, then `@container (min-width: 560px) { … }`. It then fits whatever area it lands in.
-- **Tables scroll or become cards.** Wrap a table in `wayai-table-wrap`, so it scrolls sideways on a narrow frame, or show the rows as cards until the container is wide enough for columns (the scaffold does both).
+- **Tables scroll or become cards.** Wrap a table in `wayai-table-wrap`, so it scrolls sideways on a narrow frame, or show the rows as cards until the container is wide enough for columns (the scaffold does both; `wayai-table--cards` does it below 640px).
 - **Touch.** Under `@media (pointer: coarse)`, the base stylesheet raises `--wayai-control-height` to 44px and sets `wayai-input`'s text to 16px, so a phone does not zoom into a focused field. Make your own tap targets at least `--wayai-control-height` tall, and do not hide an action behind hover alone.
 - **Safe area.** Pad the page by `safeAreaInsets` when they are not 0, so content clears a notch or a home indicator. They are 0 on every side the app already keeps clear.
 
@@ -869,7 +942,7 @@ Format numbers and dates for the same locale: `new Intl.NumberFormat(locale).for
 | Hard-coded colors | A hex color, or `rgb()`, `hsl()` and the other color functions, in a color property (`color`, `background`, `border`, `outline`, `fill`, `stroke`, …) of a `<style>` or a `style` attribute | A `var()` fallback, a `color-mix()` from a token, your own custom property's value, shadows, named colors (`white`), colors set from script or in SVG attributes |
 | No dark mode | The HTML never names `data-theme` (or `applyDocumentTheme`) | Whether it is actually set |
 | Fixed widths | A `width` or `inline-size` over 430px, outside every media and container query | `min-width`, `width` attributes |
-| Tables that overflow | A table with nothing in the page that lets it fit a phone: no `wayai-table-wrap`, no `overflow` of `auto` or `scroll`, and no table rule inside a media or container query | Which table is handled: one handled table passes them all |
+| Tables that overflow | A table with nothing in the page that lets it fit a phone: no `wayai-table-wrap` or `wayai-table--cards`, no `overflow` of `auto` or `scroll`, and no table rule inside a media or container query | Which table is handled: one handled table passes them all |
 | Loads the sandbox refuses | A `<script src>`, a stylesheet `<link>`, an image loading anything but a `data:` or `blob:` URL, any frame, video or audio source (a `data:` one too), a CSS `url()` or `@import` of a file, and `fetch`, `WebSocket` or `EventSource` called with a literal URL | Markup inside script strings, URLs built at run time |
 | No empty state / no error state | A page that declares tools and builds a list, with no `wayai-empty` and no check for zero rows (`.length === 0`, `!rows.length`), or no `isError` and no `wayai-alert` | Whether the check guards that list: an inlined library holding those words passes too |
 | Long description | The manifest's `description` is over 100 characters, about 2 lines on a phone, where the lists cut it | How wide the characters are |
