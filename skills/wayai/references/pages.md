@@ -844,7 +844,7 @@ The host's stylesheet also lays out the screens of an ERP or a CRM: toolbars, a 
 | Class | Put it on | What it is |
 |-------|-----------|------------|
 | `wayai-page--wide` | Beside `wayai-page` | A wider content column, at most 1440px, for a screen of tables and panels |
-| `wayai-toolbar` | A `<div role="search">` or `<div role="toolbar">` | Search, filters and actions in a row that wraps. A `wayai-input-group` or text `wayai-input` in it grows to fill the line, which keeps the actions after it at the end; a `<select class="wayai-input">` keeps its own width |
+| `wayai-toolbar` | A `<div role="search">` or `<div role="toolbar">` | Search, filters and actions in a row that wraps. A `wayai-input-group` or text `wayai-input` in it grows to fill the line, which keeps the actions after it at the end; a `<select class="wayai-input">` keeps its own width, or the line's where its longest option is wider |
 | `wayai-split` | A wrapper of two children | A list beside its detail: the first child a third of the width, the second the rest, from 720px wide; stacked below, the list first |
 | `wayai-grid` | A `<div>` or `<ul>` of cards | As many columns of at least 240px as fit; one on a phone |
 | `wayai-grid--compact` | Beside `wayai-grid` | Columns of at least 150px that share the row: stat tiles, two to a row on a phone |
