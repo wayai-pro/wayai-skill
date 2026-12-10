@@ -636,7 +636,7 @@ To make it list your records, add the tool to `page.yaml`'s `tools` and put its 
 
 ### What Every Page Gets
 
-- **WayAI's base stylesheet**, placed before anything the page writes: every token for both themes, `body` defaults (the app font, 14px text, the theme's text and background colors, no margin), and the base classes. All of it sits in the `wayai-base` cascade layer, so any rule your page writes outside a layer wins over it, whatever its specificity. So does a rule in a layer of your own: `wayai-base` is declared first.
+- **WayAI's base stylesheet**, placed before anything the page writes: every token for both themes, `body` defaults (the app font, 14px text, the theme's text and background colors, no margin), and the base classes. All of it sits in the `wayai-base` cascade layer, so any rule your page writes outside a layer wins over it, whatever its specificity. So does a rule in a layer of your own: `wayai-base` is declared first. One exception: a dropdown `<select class="wayai-input">`, one with neither `multiple` nor `size`. WayAI draws its arrow in place of the browser's, so the select is as tall as the fields beside it in every browser, and holds that arrow against your own rules: your `background` changes the select's fill and never the arrow, and your `padding` its top, its bottom and, where the text runs left to right, its left side. For an arrow of your own, leave `wayai-input` off the select.
 - **The app font**, Plus Jakarta Sans, as `--font-sans`, already loaded.
 - **Neither counts toward the page's 512 KiB.** Do not inline them.
 - **The host context** in the answer to `ui/initialize`:
