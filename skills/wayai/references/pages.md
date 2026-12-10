@@ -472,6 +472,38 @@ async function load(filters, cursor) {   // cursor: null for the first page, wit
 load({ status: 'open' }, null);   // as the page starts, and again on each new filter or sort
 ```
 
+### Showing an Image From a File
+
+A page shows an image a base holds as a [file](bases/files.md) (a product photo, a signed form's scan) by reading it whole through the toolset's file `get` tool and drawing it from the answer. Nothing else reaches the file: a page has no network, and a tool that answers a signed file URL (`get_url`) is never a page's ([The Manifest](#the-manifest)).
+
+- **Set it up:** give the toolset a file `get` tool over the image's folder ([File tools](bases/toolsets.md#file-tools)), sync the connection's tools, and name the tool in `page.yaml`. It is a read, so every viewer may call it. Store each image with its media type: `wayai files put` takes it as `--content-type`, a file tool `put` as `content_type`, and a folder push from the file's extension when it creates the file (it keeps an existing file's type). An image stored without one (`application/octet-stream`, or `text/plain` for an SVG put as text) is no image to the page: put it again with `wayai files put --content-type`. A file type's `--allowed-content-types` and `--max-size` (1048576) keep every file it holds an image a page can read ([files.md](bases/files.md#file-types)).
+- **The call:** `{ path }`, the file's full path, from a file `list` tool or a record's field. One image per call, each counted against the page's [Limits](#limits): read an image when it is shown, keep it once read, and never read one per row of a long list as the page opens.
+- **The answer:** `structuredContent.data` (and its text, the same JSON) holds the file's `path`, `version`, `content_type` and `content`. An image comes as base64, `encoding: "base64"`; an SVG, whose type ends in `+xml`, as UTF-8 text, `encoding: "utf-8"`.
+- **Drawing it:** set an `<img>`'s `src` to a `data:` URL: `data:<content_type>;base64,<content>`, or for an SVG's text `data:image/svg+xml,` and the text through `encodeURIComponent`. The sandbox admits `data:` and `blob:` images only. Prefer `data:`: it needs no decoding, and a [print](#printing-the-pages-view) keeps it (counting it toward the copy's 5 MiB), where it drops a `blob:` one. Never put a file's text into the page as markup: an SVG can carry script, which would run as the page, with its tools.
+- **Up to 1 MiB.** A file `get` carries a file of at most 1 MiB (1,048,576 bytes) as stored, before base64; its base64 is a third larger, and the answer carries it twice, so one image of 1 MiB is about 2.8 MB of answer. A larger file is refused with nothing read: `isError: true`, whose text gives the file's size and the limit.
+- **What to show instead:** a text line in the image's place (the file's name, and that it cannot be shown) when the call is refused, when `content_type` is not an `image/` type, or when the `<img>` fires `error` (its bytes are no image the browser draws). On a user page, and on a team page whose viewer does not read every person's records on a base whose [person entries](bases/access.md#person-entries) are in `enforce`, a file is read only from a file type [marked shared](bases/access.md#shared-file-types), or when an owning link holds it from a record the viewer reads; any other answers `isError: true`, as not found.
+- **`wayai page check`** sends the call as any read and reports the answer's size; with `--images`, its images show the drawn image.
+
+```js
+// The starter page's fileImageSrc: a file get answer as an <img> src, or null
+function fileImageSrc(result) {
+  const file = !result.isError && result.structuredContent && result.structuredContent.data;
+  const type = file && String(file.content_type || '').split(';')[0].trim();
+  if (!file || typeof file.content !== 'string' || !/^image\/[\w.+-]+$/.test(type)) return null;
+  return file.encoding === 'base64' ? 'data:' + type + ';base64,' + file.content
+    : 'data:' + type + ',' + encodeURIComponent(file.content);
+}
+
+// get_photos: a file get tool over the photos' folder
+async function showPhoto(img, path) {
+  const src = fileImageSrc(await request('tools/call', { name: 'get_photos', arguments: { path } }));
+  if (!src) return showNoImage(img, path);
+  img.onerror = () => showNoImage(img, path);
+  img.alt = path;
+  img.src = src;
+}
+```
+
 ### Saving a File for the Person
 
 On web (the browser and the desktop app) and in the mobile app, a page of either audience may hand the person a file it built from data it already read: a list as CSV, a summary as plain text. It asks with `ui/download-file`, the MCP Apps request (the SDK's `downloadFile`). The host asks the person first, in a dialog of its own drawn outside the page that names the page, the file's name and its size; only **Save** hands the file over: on web as a download from the app (the desktop app shows its save dialog); in the mobile app through the phone's share sheet on iPhone (Save to Files, or another app) and a folder the person picks on Android. The page never reaches the network or the person's disk itself, and learns nothing of where the file went, nor whether the person kept it once the share sheet or folder picker opened: the answer is the same.
@@ -600,7 +632,7 @@ The starter page passes push as written, with no design warning. It already does
 - it shows loading, empty and error states, the host's refusal codes among the errors, with every string in English, Portuguese and Spanish;
 - it reads its list again when `wayai.refresh` rises ([Live Refresh](#live-refresh)).
 
-To make it list your records, add the tool to `page.yaml`'s `tools` and put its name in `LIST_TOOL` at the top of the page's script, then shape `nameOf` and `updatedOf` to your records' fields.
+To make it list your records, add the tool to `page.yaml`'s `tools` and put its name in `LIST_TOOL` at the top of the page's script, then shape `nameOf` and `updatedOf` to your records' fields. To show an image a base holds as a file, pass a file `get` tool's answer to its `fileImageSrc` ([Showing an Image From a File](#showing-an-image-from-a-file)).
 
 ### What Every Page Gets
 
@@ -968,6 +1000,7 @@ The sandbox keeps page code from ever running with the WayAI app's origin or sig
 | `tools/list` answer | The input schemas of at most 50 tools, 1 MiB of JSON |
 | One page of a list a person scrolls | `limit` rows, at most 100, and 256 KiB of them ([Showing a Long List](#showing-a-long-list)) |
 | A whole catalogue in one call | `default_limit` rows, at most 1000 ([Loading a Whole Catalogue](#loading-a-whole-catalogue)) |
+| An image read from a file | 1 MiB (1,048,576 bytes) of the file as stored, before base64 ([Showing an Image From a File](#showing-an-image-from-a-file)) |
 | A file saved for the person (`ui/download-file`) | One CSV or plain-text file, 5 MiB of UTF-8, a 120-character name |
 | Files a person is asked to save | 10 in any 10 minutes, across the pages open in one app window |
 | A copy of the view to print (`wayai/print`) | 5 MiB of UTF-8, `data:` images included |
