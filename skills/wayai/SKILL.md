@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.692
+version: 7.0.693
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -176,7 +176,7 @@ Read [`references/agents/roles-and-settings.md`](references/agents/roles-and-set
 
 A **connection** links one hub to a service: an AI provider, a channel, a tool's API, a speech or voice service. An **organization credential** holds a service's key once for every hub; a key never goes in a file. A push creates each connection that needs no sign-in ([Key Rules](#key-rules)). Unless the person named a provider, use one whose key the organization holds: when a push warns its connection was created without its key, try another before asking for a key.
 
-**OAuth connection handoff**, at setup or later: WhatsApp, Instagram and MCP OAuth need a one-time step in the app. Hand the person the hub's connections link ([deeplink 7](references/first-time-setup.md#deeplinks-canonical-urls--never-breadcrumbs)), then `wayai pull -y` when they are done. Instagram cannot be connected yet: say so.
+**OAuth connection handoff**, at setup or later: WhatsApp, Instagram and MCP OAuth need a one-time step in the app. Hand the person the hub's connections link ([deeplink 7](references/first-time-setup.md#deeplinks-canonical-urls--never-breadcrumbs)), then `wayai pull -y` when they are done.
 
 Read [`references/connections.md`](references/connections.md) before adding a connection or a key.
 

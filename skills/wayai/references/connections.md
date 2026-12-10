@@ -126,7 +126,7 @@ The rule is **asymmetric**, and the credential's tags are the side that gates: a
 - Channel connectors (WhatsApp, Instagram)
 - Tool / mcp variant (MCP Server — **OAuth** auth only; Bearer Token MCP connections are auto-created, and take their token on the connection)
 
-OAuth setup is UI-only for all of the above. Hand the user the connections deeplink for the connector — `…/connections?connector=<slug>` with `<slug>` ∈ `whatsapp`, `instagram`, `mcp-server` (full path with org + hub; see [navigation.md](navigation.md) and SKILL.md → Connections & Credentials → OAuth connection handoff) — then `wayai pull` once they finish. Instagram cannot be connected yet ([Instagram](#instagram)): say so instead.
+OAuth setup is UI-only for all of the above. Hand the user the connections deeplink for the connector — `…/connections?connector=<slug>` with `<slug>` ∈ `whatsapp`, `instagram`, `mcp-server` (full path with org + hub; see [navigation.md](navigation.md) and SKILL.md → Connections & Credentials → OAuth connection handoff) — then `wayai pull` once they finish.
 
 ---
 
@@ -477,8 +477,6 @@ Only registered testers reach a preview-owned channel — all other inbound is d
 
 ### Instagram
 
-**Connecting Instagram is refused for now.** Its token can be kept only by the platform's credentials vault, which does not renew Instagram tokens yet. Clicking **Connect with Meta** ends on the connections page with "Instagram cannot be connected yet", and nothing is created. The steps below apply once the vault renews Instagram tokens.
-
 **Prerequisites:**
 - Instagram Business or Creator account
 - Connected to Facebook Page
@@ -492,7 +490,7 @@ Only registered testers reach a preview-owned channel — all other inbound is d
 5. Select Instagram account
 6. Connection created automatically
 
-**Features:** Instagram DMs, with the token renewed every 7 days once Instagram can be connected.
+**Features:** Instagram DMs. The connection's token lasts 60 days and is renewed automatically a week before it expires; one that expires anyway can't be renewed, and Instagram must be connected again.
 
 ### WhatsApp
 
