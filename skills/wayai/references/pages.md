@@ -89,7 +89,7 @@ tools:                          # the names the page calls them by must be uniqu
 - the tool is not in the connection's synced tool list, or is turned off there (sync its tools first: `wayai sync-mcp --connection "<name>"`);
 - the tool hands back a signed file URL, which a page never receives.
 
-**`notify`** (`none`, the default, or `summary`) is the most the conversation's agent hears of the page's calls to that tool. Put `summary` on the tools whose calls the agent should hear of: in practice, the write tools. A user page's tools are all `none`: push refuses `summary` on one, since the agent hears nothing of a user page's calls yet.
+**`notify`** (`none`, the default, or `summary`) is the most the conversation's agent hears of the page's calls to that tool. Put `summary` on the tools whose calls the agent should hear of: in practice, the write tools. A user page's tools are all `none`, and so is an [MCP Server tool](#mcp-server-tools)'s: push refuses `summary` on either, since the agent hears nothing of those calls.
 
 - **What is noted:** a `summary` call that the tool answered, made on web from a page opened from a conversation's header. It is noted in that conversation, and the agent reads the note on its next turn.
 - **Only where the person may send:** a call is noted only when the person using the page may send a team message in that conversation, and, when the conversation has a contact, only once that contact is approved. A pending or blocked contact's conversation is never noted, and a page call never approves a contact.
@@ -100,7 +100,7 @@ The platform decides whether a Base Toolset tool reads or writes from the toolse
 
 ### MCP Server Tools
 
-A team page may call a tool of one of the hub's MCP Server connections ([connections.md](connections.md#mcp-server)). Its entry states `credential: hub`, and may state `kind` and an `alias`:
+A team page may call a tool of one of the hub's MCP Server connections ([connections.md](connections.md#mcp-server)), beside its Base Toolset tools: one page can combine a base with other systems. Its entry states `credential: hub`, and may state `kind` and an `alias`:
 
 ```yaml
 tools:
@@ -108,12 +108,26 @@ tools:
   - { connection: crm, tool: search, alias: crm_search, credential: hub, kind: read }
 ```
 
-- **`credential: hub`:** every call carries the connection's own credential, so it acts with the hub's account on that system. Only a person who may write on the page may call it, whatever its `kind`; a person who may only read is refused, with nothing sent. `credential: viewer`, each person's own account, is not available yet: push refuses it.
-- **`kind`:** `read`, `write` (the default) or `delete`. The builder declares it, since the platform cannot know what another system's tool does. The host asks the person to confirm a `delete` before it is sent.
+- **`credential: hub`:** every call carries the connection's own credential, so it acts with the hub's account on that system, and the system cannot tell the people using the page apart. Only a person who may write on the page may call it, whatever its `kind`; a person who may only read is refused, with nothing sent. `credential: viewer`, each person's own account, is not available yet: push refuses it.
+- **`kind`:** `read`, `write` (the default) or `delete`. The builder declares it, since the platform cannot know what another system's tool does. On web and in the mobile app the host asks the person to confirm a `delete` before it is sent; a wrong `kind` is not caught.
 - **`alias`:** the name the page calls the tool by, `tools/list` names it by, and the host confirms it by. Give one when two connections share a tool name.
-- **Push and publish refuse** such an entry on a user page, `kind` or `credential` on a Base Toolset tool, an MCP Server tool that states no `credential`, a tool the connection's synced tool list lacks or has turned off, and a connection whose URL is one of WayAI's own data hosts (reach a base through a Base Toolset connection). Publish judges the entry against production's own connections.
-- **Never noted:** the agent hears nothing of a call to an MCP Server tool, whatever its `notify`.
-- **Not from the CLI:** [`wayai page check`](#checking-a-page) never sends such a call, and the platform refuses one from a `wayai login` sign-in.
+- **Push and publish refuse** such an entry on a user page, `kind` or `credential` on a Base Toolset tool, `notify: summary` on it, an MCP Server tool that states no `credential`, a tool the connection's synced tool list lacks or has turned off, and a connection whose URL is one of WayAI's own data hosts (reach a base through a Base Toolset connection). Publish judges the entry against production's own connections, and a page it refuses fails the publish.
+- **Never noted:** the agent hears nothing of a call to an MCP Server tool, so its `notify` stays `none`.
+
+**What a call answers.** The tool's text blocks, its `structuredContent` when that is an object, and its own `isError`. Images, files and any other kind of block are dropped. An answer over **1 MiB** is not read: the call answers `isError` saying so, and the tool may already have run, so keep such a tool's answers small (page through results). Arguments are checked against the tool's schema from the connection's last sync, which is no bound on what the system accepts. A connection that is down, refuses or has lost its credential answers only its own calls with `isError`; the page and its other tools keep working, so show the error beside that system's part of the page.
+
+**Budgets.** These calls count toward the same limits as the page's base calls ([Limits](#limits)), and take from the hub's share they leave. No limit is the other system's protection: when the platform cannot count a call, it lets it through. That system's own rate limits apply too, and its refusal reaches the page as `isError`.
+
+**No live refresh.** WayAI never hears of a change in another system, so `wayai.refresh` never rises for one. Read again after the page's own writes, and when the person asks.
+
+**Which connections the page has.** The host context's `wayai.connections` lists each MCP Server connection the page declares, in `page.yaml`'s order, as `{ connection, credential }` (`credential: "hub"` today). Whether the person may call a `hub` one is `wayai.viewerLevel`: only at `write`. An older app version sends no `wayai.connections`, so read it when present and otherwise call the tools and show what they answer:
+
+```js
+const crm = (hostContext.wayai.connections || []).find((c) => c.connection === 'crm');
+const canCallCrm = hostContext.wayai.viewerLevel === 'write';   // true for a `hub` connection
+```
+
+**From the CLI.** [`wayai page check --external`](#checking-a-page) calls them as you; without it, nothing is sent to that system. Any other `wayai login` session is refused such a call, and a `delete` is never sent from one.
 
 ## Who Sees a Team Page
 
@@ -211,6 +225,7 @@ wayai push
 wayai page check results            # the page the preview holds, run as you
 wayai page check results --json     # the same report, for a script or an agent
 wayai page check results --images   # also images of the page, to look at what you wrote
+wayai page check orders --external  # also call the page's MCP Server read tools, on the live system
 ```
 
 `wayai page check <slug>` runs the page your preview hub holds, signed in as you, in a headless browser on your machine, inside the same pages shell and under the same sandbox as the WayAI app, and prints:
@@ -223,7 +238,8 @@ wayai page check results --images   # also images of the page, to look at what y
 
 It exits 1 unless the page initialized, raised no error, and every call it sent answered `ok`. It ends once the page initialized and has been quiet for a moment, or after `--timeout` seconds (20 by default).
 
-- **What it sends.** By default only calls to tools the toolset classifies as reads go through the bridge, and calls to a tool `page.yaml` does not declare, which the bridge refuses before any tool runs (the check fails, as the page would in the app); any other call is answered as not sent, and reported. `--writes` sends writes too, as you, to the preview's bases. A delete or composite Action is never sent: in the app it waits for a person's confirmation. A call to a tool of an external MCP server is never sent either, with `--writes` too: a preview hub reaches the live system, and the platform refuses such a call from a `wayai login` sign-in.
+- **What it sends.** By default only calls to tools the toolset classifies as reads go through the bridge, and calls to a tool `page.yaml` does not declare, which the bridge refuses before any tool runs (the check fails, as the page would in the app); any other call is answered as not sent, and reported. `--writes` sends writes too, as you, to the preview's bases. A delete or composite Action is never sent: in the app it waits for a person's confirmation.
+- **[MCP Server tools](#mcp-server-tools) (`--external`).** Without `--external`, no call to one is sent. A preview hub has its own bases but no copy of another system, so with it each call reaches **the live system**, as you, on the hub's connection: the tools declared `read`, and with `--writes` too those declared `write` or with no `kind`. A `delete` is never sent, and the platform refuses one from the CLI anyway. You need the write level on the page, as in the app. With `--images`, the dark-theme run repeats those reads and sends no write.
 - **What it runs.** The page and its tools as the preview holds them, with your own access, in light theme, in English (`--locale pt` or `--locale es` for another) and with no params (`--params '{"meet":"m1"}'` opens it with params, as a link to the page carries them; a key or value your `params` schema does not accept is refused, as the app would drop it). The page's frame is the size the web app gives a page beside the list of pages, 916×660 in a 1280×720 window, and the page is told that size and no safe-area insets, as on web. When the `index.html` in your folder differs from the one the preview holds, it says so: push first.
 - **Images (`--images`).** The check also writes a PNG of the page's frame at each size the web app gives a page: beside the list of pages (916×660), with the list hidden (1216×660) and a phone's (390×784, a 390×844 portrait window under the page's bar). They are taken in the same run: the frame is resized, the page is told its new size as on web, and each image is taken once the page has settled again. Then the check runs the page once more in the dark theme for the same three images; that run sends no write, even with `--writes`, so with `--writes` it shows what the first run wrote.
   - **What an image shows.** The page's frame only. In the app the host draws around it: the page's title and hub in a bar above it, with its close, and on web the navigation rail and the list of pages beside it. Do not draw them again in the page.
@@ -715,6 +731,7 @@ To make it work on your records, add its tool to `page.yaml`'s `tools` and put i
 | `wayai.methods` | The WayAI requests the host answers: `"wayai/open-page"` and `"wayai/replace-params"` ([Linking to Another Page](#linking-to-another-page)), then, on web only, `"wayai/print"` where the host prints ([Printing the Page's View](#printing-the-pages-view)). Check for the one you need, never the whole list. Absent in a mobile app version older than this |
 | `wayai.viewer` | Who is using the page, from their sign-in: `displayName`, and on a team page `personId` ([Knowing Who Uses the Page](#knowing-who-uses-the-page)). Each field may be absent |
 | `wayai.hub` | `timeZone`: the hub's time zone, an IANA name. Absent when the hub states none ([Knowing Who Uses the Page](#knowing-who-uses-the-page)) |
+| `wayai.connections` | Each [MCP Server connection](#mcp-server-tools) the page declares, in `page.yaml`'s order: `connection` (its name) and `credential` (`hub`). Absent when it declares none, and in a mobile app version older than this |
 | `wayai.viewerLevel` | `write` when the viewer may run every tool the page declares, `read` when only its Base Toolset read tools, never an MCP Server tool ([Who Sees a Team Page](#who-sees-a-team-page)); on a user page, `write` when it sets `user_writes: true` ([User Pages](#user-pages)). Hide or disable write controls at `read`; the platform refuses those calls anyway |
 | `wayai.refresh` | A number WayAI raises when the person comes back to a user page, or when a team page's data may have changed, on web and in the mobile app ([Live Refresh](#live-refresh)) |
 | `platform` | `web` in the web app, `mobile` in the mobile app |
@@ -1055,6 +1072,7 @@ The sandbox keeps page code from ever running with the WayAI app's origin or sig
 | One page of a list a person scrolls | `limit` rows, at most 100, and 256 KiB of them ([Showing a Long List](#showing-a-long-list)) |
 | A whole catalogue in one call | `default_limit` rows, at most 1000 ([Loading a Whole Catalogue](#loading-a-whole-catalogue)) |
 | An image read from a file | 1 MiB (1,048,576 bytes) of the file as stored, before base64 ([Showing an Image From a File](#showing-an-image-from-a-file)) |
+| An [MCP Server tool](#mcp-server-tools)'s answer | 1 MiB as the system sends it; a larger one is not read, and the tool may already have run |
 | A file saved for the person (`ui/download-file`) | One CSV or plain-text file, 5 MiB of UTF-8, a 120-character name |
 | Files a person is asked to save | 10 in any 10 minutes, across the pages open in one app window |
 | A copy of the view to print (`wayai/print`) | 5 MiB of UTF-8, `data:` images included |
