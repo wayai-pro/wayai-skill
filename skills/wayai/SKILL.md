@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.699
+version: 7.0.700
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -285,7 +285,7 @@ A **page** is a small working tool a hub offers its team or its users: a back-of
 Decide before building:
 
 - **The audience.** `team`: the people who see the hub's conversations. `users`: the hub's signed-in users, each reaching only their own and shared records, read-only unless the manifest allows writes.
-- **The tools it calls.** They must already be synced on one of the hub's Base Toolset connections; a user page's toolsets must meet the customer-facing rules.
+- **The tools it calls.** They must already be synced on a Base Toolset or, for a team page, MCP Server connection; a user page's toolsets must meet the customer-facing rules.
 - **Where it shows:** in the conversation menu, or only in the Pages list.
 
 On every page task:

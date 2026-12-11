@@ -1,6 +1,6 @@
 # Pages
 
-A **page** is a small working tool a hub offers its people: a coach entering swim-meet results at the pool, a back-office review queue, an athlete checking their own results. It is one self-contained HTML file plus a manifest. The page reads and writes the hub's [bases](bases/README.md) through the hub's **Base Toolset** connections ([connections.md](connections.md#base-toolset)), calling only the toolset tools its manifest names. A page is an [MCP Apps](https://blog.modelcontextprotocol.io/posts/2026-01-26-mcp-apps/) view, and WayAI is its host. A coding agent that knows MCP Apps already knows the page API.
+A **page** is a small working tool a hub offers its people: a coach entering swim-meet results at the pool, a back-office review queue, an athlete checking their own results. It is one self-contained HTML file plus a manifest. The page reads and writes the hub's [bases](bases/README.md) through the hub's **Base Toolset** connections ([connections.md](connections.md#base-toolset)), calling only the toolset tools its manifest names. A team page may also call tools of the hub's **MCP Server** connections, on the hub's own credential ([MCP Server Tools](#mcp-server-tools)). A page is an [MCP Apps](https://blog.modelcontextprotocol.io/posts/2026-01-26-mcp-apps/) view, and WayAI is its host. A coding agent that knows MCP Apps already knows the page API.
 
 Pages are hub config: you write them in the hub folder, push them to a preview with `wayai push`, and publish them with the rest of the hub. Each page serves one audience: the hub's **team**, or its **users**, each of whom reaches only their own records and shared ones ([User Pages](#user-pages)).
 
@@ -56,7 +56,7 @@ params:                         # what a link or a page card may open the page w
   type: object
   properties:
     athlete: { type: string }
-tools:                          # tool names must be unique across the manifest
+tools:                          # the names the page calls them by must be unique across the manifest
   - { connection: swim-base, tool: list_athletes, notify: none }
   - { connection: swim-base, tool: update_result, notify: summary }
   - { connection: swim-base, tool: delete_result, notify: summary }
@@ -77,12 +77,12 @@ tools:                          # tool names must be unique across the manifest
 | `design` | No (unset, which is `app`) | Either audience's: `app` keeps WayAI's look, `free` gives the page a look of its own. It changes only push's design warnings, never how the page runs ([WayAI's Look or the Page's Own](#wayais-look-or-the-pages-own)). Push refuses any other value |
 | `order` | No (`0`) | Menu position, 0–1000, lowest first; pages of equal order sort by slug |
 | `params` | No | A JSON Schema whose root is `type: object`, at most 16 KiB of JSON: the values a link or a [page card](#page-cards) may open the page with |
-| `tools` | No (`[]`) | Up to 50 toolset tools the page calls, each `{ connection, tool, notify }` |
+| `tools` | No (`[]`) | Up to 50 tools the page calls, each `{ connection, tool, notify }`; on a team page also an optional `alias`, and an MCP Server tool's `credential` and `kind` ([MCP Server Tools](#mcp-server-tools)) |
 
-**Each tool** names a hub connection by its name in `hub.yaml` (`connection:`) and a tool by its name in that connection's synced tool list (`tool:`). The page calls a tool by its name alone, so no two entries may share a tool name, even across connections. Push refuses an entry when:
+**Each tool** names a hub connection by its name in `hub.yaml` (`connection:`) and a tool by its name in that connection's synced tool list (`tool:`). The page calls a tool by its name alone: on a team page its `alias` when the entry states one, else its tool name. No two entries may be called by one name, even across connections, and an alias may not be another entry's tool name. Push refuses an entry when:
 
 - the hub has no connection of that name, or two connections share it;
-- the connection is not a Base Toolset;
+- the connection is not a Base Toolset, nor on a team page an MCP Server connection;
 - the connection is not bound yet (bind it first: [`wayai bind-toolset-connection`](connections.md#base-toolset));
 - on a team page, the connection still records its toolset as customer-scoped, from before bases lost [customer scope](bases/toolsets.md#customer-scope) (sync its tools to record it again; on production, which can't sync, bind it again);
 - on a user page, the customer-facing rule refuses the toolset; the refusal says what it reaches ([User Pages](#user-pages));
@@ -94,9 +94,26 @@ tools:                          # tool names must be unique across the manifest
 - **What is noted:** a `summary` call that the tool answered, made on web from a page opened from a conversation's header. It is noted in that conversation, and the agent reads the note on its next turn.
 - **Only where the person may send:** a call is noted only when the person using the page may send a team message in that conversation, and, when the conversation has a contact, only once that contact is approved. A pending or blocked contact's conversation is never noted, and a page call never approves a contact.
 - **What a note holds:** the page, the team member who called, and, per tool and record type, the number of calls and the ids of the records they answered (UUIDs only, at most the newest 10). Never the arguments, field values or any text from the page. One note per person and page, updated in place until the agent has read it.
-- **Never noted:** a `none` call, a call the tool refused or that failed, a page opened from the **Pages** entry, a page in the mobile app, and every call of a user page.
+- **Never noted:** a `none` call, a call the tool refused or that failed, a page opened from the **Pages** entry, a page in the mobile app, every call of a user page, and every call to an [MCP Server tool](#mcp-server-tools).
 
-The platform decides whether a tool reads or writes from the toolset, never from the manifest. Anyone a page lets write may call any tool it declares, and anyone it offers reads only may call any of its read tools, each with any arguments that tool's schema accepts, whatever the page's own code does ([Who Sees a Team Page](#who-sees-a-team-page), [User Pages](#user-pages)), so declare only the tools the page needs. The toolset's own rules (`writable_fields`, `base_filter`, `precondition`: [bases/toolsets.md](bases/toolsets.md)) still hold for every call.
+The platform decides whether a Base Toolset tool reads or writes from the toolset, never from the manifest. Anyone a page lets write may call any tool it declares, and anyone it offers reads only may call any of its Base Toolset read tools (never an [MCP Server tool](#mcp-server-tools)), each with any arguments that tool's schema accepts, whatever the page's own code does ([Who Sees a Team Page](#who-sees-a-team-page), [User Pages](#user-pages)), so declare only the tools the page needs. The toolset's own rules (`writable_fields`, `base_filter`, `precondition`: [bases/toolsets.md](bases/toolsets.md)) still hold for every call.
+
+### MCP Server Tools
+
+A team page may call a tool of one of the hub's MCP Server connections ([connections.md](connections.md#mcp-server)). Its entry states `credential: hub`, and may state `kind` and an `alias`:
+
+```yaml
+tools:
+  - { connection: swim-base, tool: search }
+  - { connection: crm, tool: search, alias: crm_search, credential: hub, kind: read }
+```
+
+- **`credential: hub`:** every call carries the connection's own credential, so it acts with the hub's account on that system. Only a person who may write on the page may call it, whatever its `kind`; a person who may only read is refused, with nothing sent. `credential: viewer`, each person's own account, is not available yet: push refuses it.
+- **`kind`:** `read`, `write` (the default) or `delete`. The builder declares it, since the platform cannot know what another system's tool does. The host asks the person to confirm a `delete` before it is sent.
+- **`alias`:** the name the page calls the tool by, `tools/list` names it by, and the host confirms it by. Give one when two connections share a tool name.
+- **Push and publish refuse** such an entry on a user page, `kind` or `credential` on a Base Toolset tool, an MCP Server tool that states no `credential`, a tool the connection's synced tool list lacks or has turned off, and a connection whose URL is one of WayAI's own data hosts (reach a base through a Base Toolset connection). Publish judges the entry against production's own connections.
+- **Never noted:** the agent hears nothing of a call to an MCP Server tool, whatever its `notify`.
+- **Not from the CLI:** [`wayai page check`](#checking-a-page) never sends such a call, and the platform refuses one from a `wayai login` sign-in.
 
 ## Who Sees a Team Page
 
@@ -228,7 +245,7 @@ A page talks to its host by JSON-RPC 2.0 messages posted to its parent window, a
 |---------|------|--------------|
 | `ui/initialize` | request | The first message. Its answer carries the host context: the page's params among it |
 | `ui/notifications/initialized` | notification | Sent once the page has its answer to `ui/initialize` |
-| `tools/call` | request | `{ name, arguments }`: calls one of the manifest's tools by its tool name. The answer is the tool's result: `content`, and `isError` when the tool refused |
+| `tools/call` | request | `{ name, arguments }`: calls one of the manifest's tools by the name the page calls it: its `alias` when the entry states one, else its tool name. The answer is the tool's result: `content`, and `isError` when the tool refused |
 | `tools/list` | request | Answered with `{ tools: [{ name, inputSchema }] }`, the input schema of the manifest's tools, on a user page its read tools only ([Reading a Tool's Input Schema](#reading-a-tools-input-schema)) |
 | `ui/message` | request | `{ role: "user", content: [{ type: "text", text }] }`: puts the text in the person's own message box, never sends it, on a page whose manifest sets `allow_messages: true` opened from a conversation ([Putting Text in the Person's Message Box](#putting-text-in-the-persons-message-box)). Answered empty |
 | `wayai/open-page` | request | `{ page, params }`: opens another page of the same hub, on web and in the mobile app ([Linking to Another Page](#linking-to-another-page)). Answered empty, then the page closes |
@@ -242,7 +259,7 @@ A page talks to its host by JSON-RPC 2.0 messages posted to its parent window, a
 
 **What the host does not support:** display-mode requests, and the tool-input and tool-result notifications. No tool call opens the page: people open it from the hub, so a page never waits for a tool's input or result to start.
 
-**Deletes and composite Actions are confirmed by the host.** On web and in the mobile app, when a page calls a tool the toolset classifies as a delete (a record, relationship or file delete, or a `batch` that allows a delete) or as a [composite Action](bases/toolsets.md#composite-actions), the host asks the viewer first, in a confirmation of its own drawn outside the page that names the page's title and the tool's name. The page cannot draw over it, restyle it or answer it.
+**Deletes and composite Actions are confirmed by the host.** On web and in the mobile app, when a page calls a tool the toolset classifies as a delete (a record, relationship or file delete, or a `batch` that allows a delete) or as a [composite Action](bases/toolsets.md#composite-actions), or an [MCP Server tool](#mcp-server-tools) declared `kind: delete`, the host asks the viewer first, in a confirmation of its own drawn outside the page that names the page's title and the name the page called. The page cannot draw over it, restyle it or answer it.
 
 - **Run** sends the call, and the page gets the tool's result as usual.
 - **Cancel** (or dismissing the confirmation, or closing the page) sends nothing. The call is answered with a JSON-RPC error, code `-32000`, whose `data.code` is `TOOL_CALL_DECLINED`.
@@ -629,7 +646,7 @@ Whatever its look:
 
 The host draws these outside the page's frame, in WayAI's look and the viewer's app language, and the page cannot cover or restyle them:
 
-- **A bar above the page:** the page's title, the hub's name under it, **View only** when the viewer may run only the page's read tools, and a close. In the mobile app the page fills a full-screen sheet, which dragging the bar down, or Android's back, closes too; on a page opened from another, the bar shows a back, and Android's back returns to the page before instead.
+- **A bar above the page:** the page's title, the hub's name under it, **View only** when the viewer may run only the page's Base Toolset read tools, and a close. In the mobile app the page fills a full-screen sheet, which dragging the bar down, or Android's back, closes too; on a page opened from another, the bar shows a back, and Android's back returns to the page before instead.
 - **On web, the list of pages beside it** in the **Pages** entry, which the person may hide, and show again from the bar. A page opened from another is a new entry in the browser's history, so Back returns to the page before.
 - **Its confirmations and notices:** it asks the person before a delete or a composite Action runs and before a file is saved, and says when the page was updated since it opened (offering a reload) or is not available.
 
@@ -698,7 +715,7 @@ To make it work on your records, add its tool to `page.yaml`'s `tools` and put i
 | `wayai.methods` | The WayAI requests the host answers: `"wayai/open-page"` and `"wayai/replace-params"` ([Linking to Another Page](#linking-to-another-page)), then, on web only, `"wayai/print"` where the host prints ([Printing the Page's View](#printing-the-pages-view)). Check for the one you need, never the whole list. Absent in a mobile app version older than this |
 | `wayai.viewer` | Who is using the page, from their sign-in: `displayName`, and on a team page `personId` ([Knowing Who Uses the Page](#knowing-who-uses-the-page)). Each field may be absent |
 | `wayai.hub` | `timeZone`: the hub's time zone, an IANA name. Absent when the hub states none ([Knowing Who Uses the Page](#knowing-who-uses-the-page)) |
-| `wayai.viewerLevel` | `write` when the viewer may run every tool the page declares, `read` when only its read tools ([Who Sees a Team Page](#who-sees-a-team-page)); on a user page, `write` when it sets `user_writes: true` ([User Pages](#user-pages)). Hide or disable write controls at `read`; the platform refuses those calls anyway |
+| `wayai.viewerLevel` | `write` when the viewer may run every tool the page declares, `read` when only its Base Toolset read tools, never an MCP Server tool ([Who Sees a Team Page](#who-sees-a-team-page)); on a user page, `write` when it sets `user_writes: true` ([User Pages](#user-pages)). Hide or disable write controls at `read`; the platform refuses those calls anyway |
 | `wayai.refresh` | A number WayAI raises when the person comes back to a user page (on web and in the mobile app), or, on web only, when a team page's data may have changed ([Live Refresh](#live-refresh)) |
 | `platform` | `web` in the web app, `mobile` in the mobile app |
 | `containerDimensions` | The page's frame: `width` and `height` in CSS pixels |
