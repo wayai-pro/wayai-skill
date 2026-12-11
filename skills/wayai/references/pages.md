@@ -268,6 +268,8 @@ A page talks to its host by JSON-RPC 2.0 messages posted to its parent window, a
 | `wayai/replace-params` | request | `{ params }`: keeps the page's own params (on web, in the URL), the page still running, on web and in the mobile app ([Linking to Another Page](#linking-to-another-page)). Answered empty |
 | `ui/download-file` | request | `{ contents: [{ type: "resource", resource: { uri, mimeType, text \| blob } }] }`: hands the person one CSV, plain-text, PDF or xlsx file the page built, once they confirm it, on web and in the mobile app ([Saving a File for the Person](#saving-a-file-for-the-person)). Answered empty |
 | `wayai/print` | request | `{ html }`: prints a copy of the page's view, on web ([Printing the Page's View](#printing-the-pages-view)). Answered empty |
+| `wayai/get-state` | request | `{}`: reads the page's own state for the person on this device, on web and in the mobile app ([Keeping the Page's State for the Person](#keeping-the-pages-state-for-the-person)). Answered `{ value }`, a string or `null` |
+| `wayai/set-state` | request | `{ value }`: keeps a string as the page's state for the person on this device, `null` removing it ([Keeping the Page's State for the Person](#keeping-the-pages-state-for-the-person)). Answered empty |
 | `ping` | request | Answered empty |
 | `notifications/message` | notification | A log line |
 
@@ -621,6 +623,46 @@ if ((hostContext.wayai.methods ?? []).includes('wayai/print')) {
 }
 ```
 
+### Keeping the Page's State for the Person
+
+A page may keep one small value of its own for the person using it, so a reload, the next visit or a new version of the page finds it again: the tab or filter they chose, a draft they were typing. The page's frame has no storage of its own ([The Sandbox](#the-sandbox-what-a-page-cannot-do)), so it asks the host, which keeps the value in the app's own storage on that device. Both are WayAI's own requests, on web and in the mobile app.
+
+- **What it keeps:** one string per page, the page's whole state: `JSON.stringify` an object to keep several things. `wayai/set-state` with `{ value }` replaces it, and `{ value: null }` removes it. `wayai/get-state` answers `{ value }`, `null` when nothing is kept or the device cannot read it just now (the browser blocks storage, or the mobile app's storage is not open): a page cannot tell the two apart.
+- **Whose and where:** the person signed in, on this device only: it never reaches another device, another person, the agent or WayAI's servers. Kept per hub and per page (`slug`) and per audience, so a preview and its production hub keep separate state. A new version of the page reads what an older one kept: write a version into your value and drop what you no longer read. A page renamed to another slug starts empty; a page removed and pushed again under the same slug reads what the same person kept.
+- **Lossy:** signing out clears it, on web and in the mobile app, and so does another person signing in on that browser or phone. Past the person's limits the page written longest ago loses its state first. The mobile app may not have its storage open (offline at launch). Always start from a sensible default when it reads `null`.
+- **Not a place for secrets or shared data.** It grants nothing, the page's own code reads it, and it sits on the person's device. Data other people need, or that must not be lost, belongs in the base through the page's tools.
+- **Its size:** at most 16 KiB (16,384 bytes) of UTF-8 per page, refused whole, never cut. A person keeps state for at most 64 pages on one device, 1 MiB in all as stored, where a quote or a control character takes more room than it does in the value.
+- **When to write:** when the state changes, not on every keystroke: wait until typing pauses. Read it once, as the page starts.
+- **How to tell it is available:** the host context's `wayai.methods` names both. Older web and mobile app versions answer both `-32601` (method not found), so a page must work without them. `wayai page check` answers both from its run's memory, empty as each run starts.
+
+Refused with a JSON-RPC error, the state kept before left as it was (`wayai/get-state` is refused only for its params):
+
+| Error | `data.code` | When |
+|-------|-------------|------|
+| `-32000` | `STATE_UNAVAILABLE` | `wayai/set-state` only: the device could not keep it just now (the browser blocks storage or it is full, or the mobile app's storage is not open) |
+| `-32601` | (none) | Not available here: an older web or mobile app version |
+| `-32602` | `STATE_TOO_LARGE` | `value` is over 16 KiB of UTF-8 |
+| `-32602` | (none) | `value` neither a string nor `null`, a field other than `value`, or any field on `wayai/get-state` |
+
+```js
+// wayai.methods from the ui/initialize answer
+const keepsState = (hostContext.wayai.methods ?? []).includes('wayai/set-state');
+let view = { v: 1, tab: 'open', note: '' };
+if (keepsState) {
+  const kept = await request('wayai/get-state', {}).catch(() => null);
+  try {
+    const read = JSON.parse(kept?.value ?? 'null');
+    if (read?.v === 1) view = { ...view, ...read };
+  } catch { /* not ours to read: keep the default */ }
+}
+let pending;
+function keep() {
+  if (!keepsState) return;
+  clearTimeout(pending);
+  pending = setTimeout(() => request('wayai/set-state', { value: JSON.stringify(view) }).catch(() => {}), 500);
+}
+```
+
 ## Live Refresh
 
 On web and in the mobile app, an open team page hears when the data its tools reach may have changed, and a user page hears when the person comes back to it. The host context carries a number, `wayai.refresh`, and `host-context-changed` carries a new one each time WayAI raises it. Keep the value from `ui/initialize`, and read again when a later one differs:
@@ -729,7 +771,7 @@ To make it work on your records, add its tool to `page.yaml`'s `tools` and put i
 | `wayai.styles.variables` | WayAI's own tokens ([Styling With the Tokens](#styling-with-the-tokens)), at the current theme's values |
 | `wayai.page` | The page's `slug` and `title` |
 | `wayai.params` | The values the page was opened with ([`params`](#the-manifest)). A `wayai/replace-params` does not change it |
-| `wayai.methods` | The WayAI requests the host answers: `"wayai/open-page"` and `"wayai/replace-params"` ([Linking to Another Page](#linking-to-another-page)), then, on web only, `"wayai/print"` where the host prints ([Printing the Page's View](#printing-the-pages-view)). Check for the one you need, never the whole list. Absent in a mobile app version older than this |
+| `wayai.methods` | The WayAI requests the host answers: `"wayai/open-page"` and `"wayai/replace-params"` ([Linking to Another Page](#linking-to-another-page)), then, on web only, `"wayai/print"` where the host prints ([Printing the Page's View](#printing-the-pages-view)), then `"wayai/get-state"` and `"wayai/set-state"` ([Keeping the Page's State for the Person](#keeping-the-pages-state-for-the-person)). Check for the one you need, never the whole list. Absent in a mobile app version older than this |
 | `wayai.downloadTypes` | The types `ui/download-file` saves: `"text/csv"`, `"text/plain"`, `"application/pdf"` and the xlsx type, only where `hostCapabilities.downloadFile` is present ([Saving a File for the Person](#saving-a-file-for-the-person)). Absent in a web or mobile app version older than this, which answers a `blob` `-32602` |
 | `wayai.viewer` | Who is using the page, from their sign-in: `displayName`, and on a team page `personId` ([Knowing Who Uses the Page](#knowing-who-uses-the-page)). Each field may be absent |
 | `wayai.hub` | `timeZone`: the hub's time zone, an IANA name. Absent when the hub states none ([Knowing Who Uses the Page](#knowing-who-uses-the-page)) |
@@ -1058,7 +1100,7 @@ The sandbox keeps page code from ever running with the WayAI app's origin or sig
 
 - **An opaque origin.** The page runs in a sandboxed frame of its own. Inline `<script>` and `<style>`, and `eval` / `new Function`, work.
 - **No network requests.** `fetch`, XHR, WebSockets, remote scripts, stylesheets, images and fonts are all refused, and the page's script finds no WebRTC (`RTCPeerConnection` and the other `RTC…` interfaces). Images and fonts work only as `data:` (or `blob:`) URLs. **Inline every library, the MCP Apps SDK included, inside the 512 KiB cap.** Read and write data through `tools/call`. These rules do not close every way data could leave a page, so inline only code you trust with what the page's viewers can read.
-- **No storage.** No cookies, `localStorage`, `sessionStorage` or IndexedDB. Keep state in memory, and in the base through the page's tools.
+- **No storage.** No cookies, `localStorage`, `sessionStorage` or IndexedDB. Keep state in memory, a small value for the person through the host ([Keeping the Page's State for the Person](#keeping-the-pages-state-for-the-person)), and data in the base through the page's tools.
 - **No popups, browser dialogs, printing or downloads.** `window.open` does nothing. `alert()`, `prompt()` and `print()` do nothing, and `confirm()` returns `false`; a `<dialog>` of the page's own works ([Controls, Dialogs and Icons](#controls-dialogs-and-icons)). The host confirms deletes and composite Actions itself ([Writing a Page as an MCP Apps View](#writing-a-page-as-an-mcp-apps-view)); to name what will change, confirm in the page's own UI too (a `wayai-dialog` with `role="alertdialog"`). A page cannot download a file itself: to hand the person a CSV, text, PDF or xlsx file it built, ask the host, on web and in the mobile app ([Saving a File for the Person](#saving-a-file-for-the-person)); to print its view, ask the host too, on web ([Printing the Page's View](#printing-the-pages-view)).
 - **No navigation.** Links and `location` changes do not leave the page, and `ui/open-link` is refused. To open another page of the hub, ask the host ([Linking to Another Page](#linking-to-another-page)).
 - **Forms work, but a submit never navigates.** `<form onsubmit>` and Enter-to-save fire your handler. Call `event.preventDefault()` and save through `tools/call`.
@@ -1079,6 +1121,7 @@ The sandbox keeps page code from ever running with the WayAI app's origin or sig
 | Files a person is asked to save | 10 in any 10 minutes, across the pages open in one app window |
 | A copy of the view to print (`wayai/print`) | 5 MiB of UTF-8, `data:` images included |
 | Prints | 10 in any 10 minutes, across the pages open in one app window |
+| The page's state for a person (`wayai/set-state`) | 16 KiB of UTF-8 per page; 64 pages and 1 MiB as stored per person on one device, the page written longest ago dropped first |
 | `params` schema | 16 KiB of JSON |
 | `title` / `description` | 120 / 500 characters |
 | Audiences | `team`, `users` |
