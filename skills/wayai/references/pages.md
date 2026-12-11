@@ -486,7 +486,7 @@ A page shows an image a base holds as a [file](bases/files.md) (a product photo,
 - **`wayai page check`** sends the call as any read and reports the answer's size; with `--images`, its images show the drawn image.
 
 ```js
-// The starter page's fileImageSrc: a file get answer as an <img> src, or null
+// Every starter page's fileImageSrc: a file get answer as an <img> src, or null
 function fileImageSrc(result) {
   const file = !result.isError && result.structuredContent && result.structuredContent.data;
   const type = file && String(file.content_type || '').split(';')[0].trim();
@@ -654,22 +654,31 @@ The field changes push's warnings and nothing else. Under either value the page 
 wayai page new results                          # pages/results/page.yaml and pages/results/index.html
 wayai page new review-queue --title "Review queue" --hub support
 wayai page new my-results --audience users  # a user page
+wayai page new intake --starter form-steps      # a form in steps
 ```
 
-`wayai page new <slug>` writes a starter page into a hub folder, found by `wayai push`'s hub steps: the one `--hub` names, else the hub folder you are in, else the workspace's `default_hub`, else its only preview or new hub folder. Base folders and `default_base` play no part. `--title` sets what menus show (the slug in words by default), and `--audience` is `team`, the default, or `users`. A user page starts with `show_in_conversation: true`, no tools and no `user_writes`, so it only reads; its `page.yaml` comments say to add its list tool from a Base Toolset connection whose record types declare person or inherit entries or `{ shared: true }` ([User Pages](#user-pages)). It never overwrites a file. Before writing anything, it refuses a slug that is not a folder name and any other audience in the words push refuses them in, and it refuses a production mirror's folder and a hub folder already holding 20 pages.
+`wayai page new <slug>` writes a starter page into a hub folder, found by `wayai push`'s hub steps: the one `--hub` names, else the hub folder you are in, else the workspace's `default_hub`, else its only preview or new hub folder. Base folders and `default_base` play no part. `--title` sets what menus show (the slug in words by default), and `--audience` is `team`, the default, or `users`. A user page starts with `show_in_conversation: true`, no tools and no `user_writes`, so it only reads; its `page.yaml` comments say to add its tool from a Base Toolset connection whose record types declare person or inherit entries or `{ shared: true }` ([User Pages](#user-pages)). It never overwrites a file. Before writing anything, it refuses a slug that is not a folder name and any other audience in the words push refuses them in, and it refuses a production mirror's folder and a hub folder already holding 20 pages.
 
-The starter page passes push as written, with no design warning. It already does what the rest of this section asks:
+`--starter` picks what the page starts as:
 
-- it is styled only with the tokens and the base classes;
-- it shows its list as one card per row on a narrow frame, and as a table once its container is 560px wide;
+| Starter | What it shows | What you fill in |
+|---------|---------------|------------------|
+| `list` (the default) | Its records as one card per row on a narrow frame, and as a table once its container is 560px wide | `LIST_TOOL`; `nameOf` and `updatedOf` |
+| `dashboard` | Stat tiles, a bar chart of the records per value of one field, and the latest updated; a notice when the list was cut | `LIST_TOOL`, a list read whole ([Loading a Whole Catalogue](#loading-a-whole-catalogue)); `GROUP_FIELD` |
+| `list-detail` | A list beside the picked record's fields, stacked on a phone, where picking a record moves the focus to them | `LIST_TOOL`; `nameOf` and `factsOf` |
+| `form-steps` | A form in steps, the last a review, saved through one write tool; Save is disabled for a viewer at `read` | `SAVE_TOOL`, the fields of `STEPS`, and `argumentsOf` ([Saving a Form to a Record](#saving-a-form-to-a-record)) |
+
+Each starter passes push as written, with no design warning. Each already does what the rest of this section asks:
+
+- it is styled only with the tokens, the base classes and the kit;
 - it speaks the MCP Apps messages by hand: no SDK to inline;
 - it follows the viewer's theme, and pads itself by the safe-area insets;
 - it shows loading, empty and error states, the host's refusal codes among the errors;
 - it leaves its title to the host's bar;
 - its text is English, in one `STRINGS` table, and `<html lang="en">` says so: rewrite the strings in the language the page's people read and set `lang` to match ([Language](#language));
-- it reads its list again when `wayai.refresh` rises ([Live Refresh](#live-refresh)).
+- it reads its list again when `wayai.refresh` rises ([Live Refresh](#live-refresh)); `form-steps` reads nothing.
 
-To make it list your records, add the tool to `page.yaml`'s `tools` and put its name in `LIST_TOOL` at the top of the page's script, then shape `nameOf` and `updatedOf` to your records' fields. To show an image a base holds as a file, pass a file `get` tool's answer to its `fileImageSrc` ([Showing an Image From a File](#showing-an-image-from-a-file)).
+To make it work on your records, add its tool to `page.yaml`'s `tools` and put its name at the top of the page's script, as `wayai page new` prints, then shape the functions the table names to your records' fields. `form-steps` saves through a write tool, which a team page's team users without a grant run only under `team_writes: true`, and a user page's users only under `user_writes: true`. To show an image a base holds as a file, pass a file `get` tool's answer to its `fileImageSrc` ([Showing an Image From a File](#showing-an-image-from-a-file)).
 
 ### What Every Page Gets
 
