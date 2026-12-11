@@ -606,7 +606,7 @@ if ((hostContext.wayai.methods ?? []).includes('wayai/print')) {
 
 ## Live Refresh
 
-On web, an open team page hears when the data its tools reach may have changed; on web and in the mobile app, a user page hears when the person comes back to it. The host context carries a number, `wayai.refresh`, and `host-context-changed` carries a new one each time WayAI raises it. Keep the value from `ui/initialize`, and read again when a later one differs:
+On web and in the mobile app, an open team page hears when the data its tools reach may have changed, and a user page hears when the person comes back to it. The host context carries a number, `wayai.refresh`, and `host-context-changed` carries a new one each time WayAI raises it. Keep the value from `ui/initialize`, and read again when a later one differs:
 
 ```js
 let refresh;   // hostContext.wayai.refresh from the ui/initialize answer
@@ -625,7 +625,7 @@ function onContextChanged(changed) {   // each host-context-changed's params
 - **It rises at most once until your page reads.** After a raise, WayAI raises it again only once a tool call your page makes has been answered, then once for every change since. While the page is hidden (another browser tab is in front, or the mobile app is in the background), it does not rise; it rises once when the page is shown again.
 - **Every read counts toward the call limits** ([Limits](#limits)). Read again only what the page shows.
 - **On a user page it rises only when the person comes back.** A change signal does not say whose record changed, so a user page never hears of changes in the base, which would tell a user of other users' activity. Its `wayai.refresh` rises when the person comes back to it, at most once until the page reads, as above: on web, when the app's browser tab is shown again after it was hidden; in the mobile app, when the app comes back from the background, or the conversation's screen is shown again with the page open. Read again then, after the page's own writes, and when the viewer asks.
-- **Where it does not exist:** on a team page in the mobile app, which never hears `wayai.refresh`.
+- **Where it does not exist:** on a team page in a mobile app not yet updated to it, which never raises `wayai.refresh`, so a page still works without it.
 
 ## Designing a Page
 
@@ -716,7 +716,7 @@ To make it work on your records, add its tool to `page.yaml`'s `tools` and put i
 | `wayai.viewer` | Who is using the page, from their sign-in: `displayName`, and on a team page `personId` ([Knowing Who Uses the Page](#knowing-who-uses-the-page)). Each field may be absent |
 | `wayai.hub` | `timeZone`: the hub's time zone, an IANA name. Absent when the hub states none ([Knowing Who Uses the Page](#knowing-who-uses-the-page)) |
 | `wayai.viewerLevel` | `write` when the viewer may run every tool the page declares, `read` when only its Base Toolset read tools, never an MCP Server tool ([Who Sees a Team Page](#who-sees-a-team-page)); on a user page, `write` when it sets `user_writes: true` ([User Pages](#user-pages)). Hide or disable write controls at `read`; the platform refuses those calls anyway |
-| `wayai.refresh` | A number WayAI raises when the person comes back to a user page (on web and in the mobile app), or, on web only, when a team page's data may have changed ([Live Refresh](#live-refresh)) |
+| `wayai.refresh` | A number WayAI raises when the person comes back to a user page, or when a team page's data may have changed, on web and in the mobile app ([Live Refresh](#live-refresh)) |
 | `platform` | `web` in the web app, `mobile` in the mobile app |
 | `containerDimensions` | The page's frame: `width` and `height` in CSS pixels |
 | `safeAreaInsets` | How far the device's safe area reaches into the frame, per side, in CSS pixels |
