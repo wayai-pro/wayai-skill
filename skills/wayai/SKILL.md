@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.706
+version: 7.0.707
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -291,7 +291,7 @@ Decide before building:
 On every page task:
 
 - `pages/` is the hub's whole set of pages: deleting a page's folder deletes the page on push.
-- A page has no network: inline every library. Some host features work on web only, so a page must work without them.
+- A page has no network but listed cdnjs libraries, and must work without web-only host features.
 - Start with `wayai page new <slug>`; after each push, run `wayai page check <slug>`.
 
 **Read [`references/pages.md`](references/pages.md) before writing or changing a page**: the manifest, who sees a page and where, page cards, the messages a page may send, the design guide, the sandbox and the limits.
