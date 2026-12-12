@@ -180,14 +180,14 @@ The message is delivered as written: [placeholders](instructions.md) such as `{{
 
 ### open_page
 
-Send the person the conversation is with a **page card**: a message that opens one of the hub's [pages](../pages.md#page-cards), with params. A pilot or pilot specialist only; not served to a hosted agent. Called with no `page`, it lists the pages this person can open where they read the card (each one's slug, title, description and `params` schema) and sends nothing; called with a `page`, it checks again and sends the card. On a voice call it runs once the caller confirms it, as every tool that sends does.
+Send the person the conversation is with a **page card**: a message that opens one of the hub's [pages](../pages.md#page-cards), with params. A pilot or pilot specialist only; not served to a hosted agent. Called with no `page`, it lists the pages this person can open where they read the card (each one's slug, audience, title, description and `params` schema) and sends nothing; called with a `page`, it checks again and sends the card. On a voice call it runs once the caller confirms it, as every tool that sends does.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `page` | string | No | The page's slug, from the listing. Omit it to list the pages |
 | `params` | object | No | Values the page opens with. Only those the page's `params` schema declares and accepts are kept |
 
-**Response.** Listing: `{ audience, pages }`, `audience` being `team` or `users`, or `null` with an empty `pages` and a `message` saying why there are none. Sending: `{ message_id, page, params, dropped_params, delivery }`: the params kept, those dropped, and how the card left on the conversation's channel. Which pages a person is offered, and what each surface shows, is in [pages.md → Page Cards](../pages.md#page-cards).
+**Response.** Listing: `{ pages }`, each page's `audience` being `team` or `users`, or an empty `pages` with a `message` saying why there are none. Sending: `{ message_id, page, params, dropped_params, delivery }`: the params kept, those dropped, and how the card left on the conversation's channel. Which pages a person is offered, and what each surface shows, is in [pages.md → Page Cards](../pages.md#page-cards).
 
 ### run_monitor
 
