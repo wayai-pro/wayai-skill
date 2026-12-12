@@ -238,6 +238,7 @@ wayai page check orders --external  # also call the page's MCP Server read tools
 - **Errors:** what the page itself raised: uncaught script errors, anything the sandbox's content policy blocked (a `fetch`, an image from the Internet), `console.error` lines, and each library that did not load, by name (marked `library`: cdnjs unreachable or answering an error, or a name the sandbox does not admit). Lines marked **Shell note** come from the shell around the page, never from your page, and fail nothing.
 - **Tool calls:** each call the page made, by tool, with its outcome: `ok`, `tool error` (the tool answered an error), `refused` (the bridge refused the call, with its reason: the page was pushed again since it opened, a tool not in `page.yaml`, arguments its schema refuses, a rate limit), `failed` (no answer), or `not sent`.
 - **Refused:** each other request the host refused (`ui/open-link`, `ui/message`, …).
+- **Warnings:** values written into markup, and nested frames or WebRTC, as push warns about them ([The Design Warnings](#the-design-warnings)), read from the HTML the preview holds. Listed only when there are some; they fail nothing.
 
 A check reads no base's file and saves nothing: `wayai/read-image` and `wayai/save-file` are answered with a transparent 1×1 PNG, read from nowhere, and every save (`ui/download-file` too) as saved, written nowhere ([Saving a Base's File for the Person](#saving-a-bases-file-for-the-person)).
 
@@ -364,7 +365,7 @@ A minimal page, with no SDK:
 </html>
 ```
 
-Build each list from text nodes (`textContent`), never by pasting record values into `innerHTML`: a page shows data its viewers and agents wrote.
+Build each list from text nodes (`textContent`), never by pasting record values into `innerHTML`: a page shows data its viewers and agents wrote, and push warns when a script writes anything but a fixed string there ([The Design Warnings](#the-design-warnings)).
 
 ### Putting Text in the Person's Message Box
 
@@ -1151,7 +1152,7 @@ function applyContext(changed) {   // the ui/initialize answer's hostContext, th
 
 ### The Design Warnings
 
-`wayai push` and `wayai diff` read every page in the `pages/` folder, changed or not, and print a warning for each rule below a page breaks, in the same block as the platform's warnings: `page "<slug>" (design): …`. A warning never stops a push. A page whose `page.yaml` sets `design: free` gets every warning but Hard-coded colors ([WayAI's Look or the Page's Own](#wayais-look-or-the-pages-own)). Each rule but the last reads the page's HTML as text, so each has limits:
+`wayai push` and `wayai diff` read every page in the `pages/` folder, changed or not, and print a warning for each rule below a page breaks, in the same block as the platform's warnings: `page "<slug>" (design): …`. A warning never stops a push. A page whose `page.yaml` sets `design: free` gets every warning but Hard-coded colors ([WayAI's Look or the Page's Own](#wayais-look-or-the-pages-own)). Each rule but Long description reads the page's HTML as text, so each has limits. The last two are about what the page's script can reach ([The Sandbox](#the-sandbox-what-a-page-cannot-do)), and [`wayai page check`](#checking-a-page) prints them too:
 
 | Warning | When | Not read |
 |---------|------|----------|
@@ -1162,6 +1163,8 @@ function applyContext(changed) {   // the ui/initialize answer's hostContext, th
 | Loads the sandbox refuses | A `<script src>`, a stylesheet, preload or modulepreload `<link>` and a CSS `@import`, each unless it names a listed library's file as `https://cdnjs.cloudflare.com/ajax/libs/<name>/<version>/<file>` (a preload only `as="script"` or `as="style"`); an image loading anything but a `data:` or `blob:` URL, any frame, video or audio source (a `data:` one too), a CSS `url()` of a file, and `fetch`, `WebSocket` or `EventSource` called with a literal URL | Markup inside script strings, URLs built at run time |
 | No empty state / no error state | A page that declares tools and builds a list, with no `wayai-empty` and no check for zero rows (`.length === 0`, `!rows.length`), or no `isError` and no `wayai-alert` | Whether the check guards that list: an inlined library holding those words passes too |
 | Long description | The manifest's `description` is over 100 characters, about 2 lines on a phone, where the lists cut it | How wide the characters are |
+| Values written into markup | An inline script writes anything but one string literal into `innerHTML` or `outerHTML` (`=` or `+=`), or as `insertAdjacentHTML`'s markup: a record's text there runs as the page's own script. `list.innerHTML = '<li>No athletes yet</li>'` passes, a comment after it too | Whether the value is escaped, or the write is code at all: a value the page escaped itself is warned too, and so are an inlined library's own code and a write inside a comment. Writes from `on…` attributes or through `el['innerHTML']` |
+| Nested frames and WebRTC | The HTML names `RTCPeerConnection` (or `webkitRTCPeerConnection`), the markup has an `<iframe>`, `<frame>` or `<fencedframe>`, or a script creates one or writes one as markup (`'<iframe srcdoc=…>'`). A nested frame's own script still finds WebRTC | What the code does with them: an inlined library or a comment that only names them is warned too |
 
 ## Libraries
 
