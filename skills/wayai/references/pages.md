@@ -19,6 +19,7 @@ Start a page with `wayai page new <slug>`, which writes one already styled like 
 - [Writing a Page as an MCP Apps View](#writing-a-page-as-an-mcp-apps-view)
 - [Live Refresh](#live-refresh)
 - [Designing a Page](#designing-a-page)
+- [Libraries](#libraries)
 - [The Sandbox: What a Page Cannot Do](#the-sandbox-what-a-page-cannot-do)
 - [Limits](#limits)
 
@@ -1134,12 +1135,26 @@ function applyContext(changed) {   // the ui/initialize answer's hostContext, th
 | No empty state / no error state | A page that declares tools and builds a list, with no `wayai-empty` and no check for zero rows (`.length === 0`, `!rows.length`), or no `isError` and no `wayai-alert` | Whether the check guards that list: an inlined library holding those words passes too |
 | Long description | The manifest's `description` is over 100 characters, about 2 lines on a phone, where the lists cut it | How wide the characters are |
 
+## Libraries
+
+A page may load these libraries from cdnjs, written exactly so (case counts): `tabulator-tables`, `Chart.js`, `fullcalendar`, `dayjs`, `flatpickr`, `PapaParse`, `dompurify`, `marked`, `Sortable`, `preact`, `quill`, `jspdf`, `exceljs`. Use each as its own documentation says.
+
+- **The address.** `https://cdnjs.cloudflare.com/ajax/libs/<name>/<version>/<file>`, with one exact release as `<version>` (`MAJOR.MINOR.PATCH`, such as `4.6.3`: no range, `latest` or prerelease), and the file's path as cdnjs lists it. No query, fragment, `%`-encoding, `.` or `..` segment, and nothing but `https`.
+- **How the code arrives.** By a tag or an import the page writes itself: `<script src>`, a stylesheet `<link>`, `<script type="module">` with `import`, or an inline import map. Nothing is added to the page for it, and none of it counts toward the 512 KiB.
+- **What `wayai page push` checks.** Push refuses a page whose text names `cdnjs.cloudflare.com` anywhere other than in such an address of a listed library, written out plainly (prose naming the host is refused too). It reads only addresses written in the page; what loads is the sandbox's decision ([The Sandbox](#the-sandbox-what-a-page-cannot-do)).
+- **`integrity` is optional.** When a tag carries one, it must be a `sha256`, `sha384` or `sha512` hash in base64, as cdnjs gives it. A classic `<script>` or a stylesheet `<link>` with one must also say `crossorigin="anonymous"`, without which the browser refuses the file (a module script and a `modulepreload` fetch that way already); push refuses either problem. Push never checks the hash against the file.
+- **What a library still may not do here.** The sandbox's rules ([The Sandbox](#the-sandbox-what-a-page-cannot-do)) hold for a library's code too, and a worker loads neither from cdnjs nor from a `blob:` URL. Choose options that keep a library inside the page: SVG or canvas drawing, the page's own fonts, no map tiles.
+- **When it does not load.** A blocked or offline network, or cdnjs being down, leaves the library missing, and the page should say so rather than go blank. What survives depends on the form: after a failed `<script src>` or stylesheet `<link>` the rest of the page still runs (check the library's global, such as `typeof Chart !== 'undefined'`, or the tag's `onerror`); a dynamic `await import(…)` inside `try`/`catch` throws where the page can catch it; a static `import` declaration that fails stops the whole module that holds it, so a page that must survive uses dynamic `import()` there, or keeps its fallback in another script. [`wayai page check`](#checking-a-page) reports a library that did not load by name.
+- **What it costs the viewer.** Each view that loads a library sends the viewer's IP address and browser to cdnjs (Cloudflare), with the file's address, and the mobile app, on iPhone and Android, downloads the file again on every open. The largest, compressed as cdnjs sends them (at the releases of late 2026): `exceljs` about 200 KB, `jspdf` 110 KB, `tabulator-tables` 85 KB, `fullcalendar` 70 KB, `Chart.js` 65 KB, `quill` 50 KB; the others 16 KB or less. Load a library only on the page that uses it.
+- **Licences.** Each library comes under its own licence, which is yours to check for how you use it.
+- **Another library.** Ask WayAI to list it; a name is added to the sandbox first, then to push and this list. A listed name is never removed, unless it becomes a security risk; then pages that load it lose it.
+
 ## The Sandbox: What a Page Cannot Do
 
 The sandbox keeps page code from ever running with the WayAI app's origin or sign-in. It does not keep data inside the page: whoever builds a page is trusted with whatever its viewers can read. Write pages to these rules:
 
 - **An opaque origin.** The page runs in a sandboxed frame of its own. Inline `<script>` and `<style>`, and `eval` / `new Function`, work.
-- **No network requests but listed libraries.** `fetch`, XHR, WebSockets, remote images and fonts, and every remote script and stylesheet outside a listed library's cdnjs directory (`https://cdnjs.cloudflare.com/ajax/libs/<name>/`) are all refused, and the page's script finds no WebRTC (`RTCPeerConnection` and the other `RTC…` interfaces). Images and fonts work only as `data:` (or `blob:`) URLs. The browser admits any file under such a directory, at any version; `wayai page push` holds only an address written plainly in the page to an exact version, so a page's script can still request other files and versions there, and can put text in such a request that only cdnjs sees. **Inline every other library, the MCP Apps SDK included, inside the 512 KiB cap.** Read and write data through `tools/call`. These rules do not close every way data could leave a page, so inline only code you trust with what the page's viewers can read.
+- **No network requests but [listed libraries](#libraries).** `fetch`, XHR, WebSockets, remote images and fonts, and every remote script and stylesheet outside a listed library's cdnjs directory (`https://cdnjs.cloudflare.com/ajax/libs/<name>/`) are all refused, and the page's script finds no WebRTC (`RTCPeerConnection` and the other `RTC…` interfaces). Images and fonts work only as `data:` (or `blob:`) URLs. The browser admits any file under such a directory, at any version; `wayai page push` holds only an address written plainly in the page to an exact version, so a page's script can still request other files and versions there, and can put text in such a request that only cdnjs sees. **Inline every other library, the MCP Apps SDK included, inside the 512 KiB cap.** Read and write data through `tools/call`. These rules do not close every way data could leave a page, so inline only code you trust with what the page's viewers can read.
 - **No storage.** No cookies, `localStorage`, `sessionStorage` or IndexedDB. Keep state in memory, a small value for the person through the host ([Keeping the Page's State for the Person](#keeping-the-pages-state-for-the-person)), and data in the base through the page's tools.
 - **No popups, browser dialogs, printing or downloads.** `window.open` does nothing. `alert()`, `prompt()` and `print()` do nothing, and `confirm()` returns `false`; a `<dialog>` of the page's own works ([Controls, Dialogs and Icons](#controls-dialogs-and-icons)). The host confirms deletes and composite Actions itself ([Writing a Page as an MCP Apps View](#writing-a-page-as-an-mcp-apps-view)); to name what will change, confirm in the page's own UI too (a `wayai-dialog` with `role="alertdialog"`). A page cannot download a file itself: to hand the person a CSV, text, PDF or xlsx file it built, ask the host, on web and in the mobile app ([Saving a File for the Person](#saving-a-file-for-the-person)), and to hand over a base's PDF or image, ask the host to read and save it ([Saving a Base's File for the Person](#saving-a-bases-file-for-the-person)): the page never holds a link to a file; to print its view, ask the host too, on web ([Printing the Page's View](#printing-the-pages-view)).
 - **No navigation.** Links and `location` changes do not leave the page, and `ui/open-link` is refused. To open another page of the hub, ask the host ([Linking to Another Page](#linking-to-another-page)).
@@ -1165,6 +1180,8 @@ The sandbox keeps page code from ever running with the WayAI app's origin or sig
 | A copy of the view to print (`wayai/print`) | 5 MiB of UTF-8, `data:` images included |
 | Prints | 10 in any 10 minutes, across the pages open in one app window |
 | The page's state for a person (`wayai/set-state`) | 16 KiB of UTF-8 per page; 64 pages and 1 MiB as stored per person on one device, the page written longest ago dropped first |
+| Libraries a page may load from cdnjs | The names in [Libraries](#libraries), each at one exact version |
+| Library problems push reports for one page | 10 at a time |
 | `params` schema | 16 KiB of JSON |
 | `title` / `description` | 120 / 500 characters |
 | Audiences | `team`, `users` |
