@@ -234,7 +234,9 @@ wayai page check orders --external  # also call the page's MCP Server read tools
 - **Shell** and **Page:** whether the shell loaded, and whether the page initialized: it sent `ui/initialize`, then `ui/notifications/initialized`.
 - **Errors:** what the page itself raised: uncaught script errors, anything the sandbox's content policy blocked (a `fetch`, an image from the Internet), and `console.error` lines. Lines marked **Shell note** come from the shell around the page, never from your page, and fail nothing.
 - **Tool calls:** each call the page made, by tool, with its outcome: `ok`, `tool error` (the tool answered an error), `refused` (the bridge refused the call, with its reason: the page was pushed again since it opened, a tool not in `page.yaml`, arguments its schema refuses, a rate limit), `failed` (no answer), or `not sent`.
-- **Refused:** each other request the host refused (`ui/open-link`, `ui/download-file`, …).
+- **Refused:** each other request the host refused (`ui/open-link`, `ui/message`, …).
+
+A check reads no base's file and saves nothing: `wayai/read-image` and `wayai/save-file` are answered with a transparent 1×1 PNG, read from nowhere, and every save (`ui/download-file` too) as saved, written nowhere ([Saving a Base's File for the Person](#saving-a-bases-file-for-the-person)).
 
 It exits 1 unless the page initialized, raised no error, and every call it sent answered `ok`. It ends once the page initialized and has been quiet for a moment, or after `--timeout` seconds (20 by default).
 
@@ -270,6 +272,8 @@ A page talks to its host by JSON-RPC 2.0 messages posted to its parent window, a
 | `wayai/print` | request | `{ html }`: prints a copy of the page's view, on web ([Printing the Page's View](#printing-the-pages-view)). Answered empty |
 | `wayai/get-state` | request | `{}`: reads the page's own state for the person on this device, on web and in the mobile app ([Keeping the Page's State for the Person](#keeping-the-pages-state-for-the-person)). Answered `{ value }`, a string or `null` |
 | `wayai/set-state` | request | `{ value }`: keeps a string as the page's state for the person on this device, `null` removing it ([Keeping the Page's State for the Person](#keeping-the-pages-state-for-the-person)). Answered empty |
+| `wayai/save-file` | request | `{ tool, path, name? }`: hands the person a PDF or an image a base holds, read through a file `get` tool the manifest declares, once they confirm it, on web and in the mobile app ([Saving a Base's File for the Person](#saving-a-bases-file-for-the-person)). Answered empty |
+| `wayai/read-image` | request | `{ tool, path }`: reads an image a base holds, up to 5 MiB, through a file `get` tool the manifest declares, on web and in the mobile app ([Showing an Image From a File](#showing-an-image-from-a-file)). Answered `{ url, mimeType, size }`, `url` a `data:` URL |
 | `ping` | request | Answered empty |
 | `notifications/message` | notification | A log line |
 
@@ -518,6 +522,7 @@ A page shows an image a base holds as a [file](bases/files.md) (a product photo,
 - **Drawing it:** set an `<img>`'s `src` to a `data:` URL: `data:<content_type>;base64,<content>`, or for an SVG's text `data:image/svg+xml,` and the text through `encodeURIComponent`. The sandbox admits `data:` and `blob:` images only. Prefer `data:`: it needs no decoding, and a [print](#printing-the-pages-view) keeps it (counting it toward the copy's 5 MiB), where it drops a `blob:` one. Never put a file's text into the page as markup: an SVG can carry script, which would run as the page, with its tools.
 - **Up to 1 MiB.** A file `get` carries a file of at most 1 MiB (1,048,576 bytes) as stored, before base64; its base64 is a third larger, and the answer carries it twice, so one image of 1 MiB is about 2.8 MB of answer. A larger file is refused with nothing read: `isError: true`, whose text gives the file's size and the limit.
 - **What to show instead:** a text line in the image's place (the file's name, and that it cannot be shown) when the call is refused, when `content_type` is not an `image/` type, or when the `<img>` fires `error` (its bytes are no image the browser draws). On a user page, and on a team page whose viewer does not read every person's records on a base whose [person entries](bases/access.md#person-entries) are in `enforce`, a file is read only from a file type [marked shared](bases/access.md#shared-file-types), or when an owning link holds it from a record the viewer reads; any other answers `isError: true`, as not found.
+- **Over 1 MiB, ask the host:** `wayai/read-image` with `{ tool, path }`, the same file `get` tool and path, reads the image in the host, up to 5 MiB as stored, and answers `{ url, mimeType, size }`: `url` is a `data:` URL to set as the `<img>`'s `src`, `mimeType` one of `image/png`, `image/jpeg`, `image/webp` and `image/gif`, never SVG. The host checks the file's type and its first bytes; each read counts toward the file reads' own limit and the page's call [Limits](#limits). Use it when `wayai.methods` lists it; its refusals are [Saving a Base's File for the Person](#saving-a-bases-file-for-the-person)'s.
 - **`wayai page check`** sends the call as any read and reports the answer's size; with `--images`, its images show the drawn image.
 
 ```js
@@ -549,7 +554,7 @@ On web (the browser and the desktop app) and in the mobile app, a page of either
 - **Its size:** at most 5 MiB (5,242,880 bytes): of UTF-8 for text, of bytes for a blob (its base64 is a third longer). A larger file is refused whole, never cut: export fewer rows.
 - **How often:** the person is asked at most 10 times in any 10 minutes, across every page they have open in that app window (in the mobile app, in the app until it restarts), whatever they answer. For 3 seconds after they cancel, every request of the page's is declined without asking. The host asks one thing at a time: a file, or a delete or composite Action's confirmation; in the mobile app a file's ask lasts until its share sheet or folder picker closes.
 - **Spreadsheets:** Excel reads a CSV as UTF-8 only when it starts with a byte-order mark: start the text with it (in JavaScript, `\uFEFF`) when it holds accents (`João`). Quote a value holding the separator, a quote or a line break (`"Silva, Ana"`, a quote doubled), and start a value beginning with `=`, `+`, `-`, `@`, a tab or a carriage return with a `'`, so a spreadsheet does not run it as a formula.
-- **How to tell it is available:** the `ui/initialize` answer's `hostCapabilities.downloadFile` is present (`{}`). Offer an export only then. A mobile app version older than this answers it `-32000` (not available), as older web versions and `wayai page check` do, so a page must work without it. Offer a PDF or xlsx only when the host context's `wayai.downloadTypes` lists its type: a host that names none saves CSV and text only, and answers a `blob` `-32602`.
+- **How to tell it is available:** the `ui/initialize` answer's `hostCapabilities.downloadFile` is present (`{}`). Offer an export only then. A mobile app version older than this answers it `-32000` (not available), as older web versions do, so a page must work without it. Offer a PDF or xlsx only when the host context's `wayai.downloadTypes` lists its type: a host that names none saves CSV and text only, and answers a `blob` `-32602`.
 - **Send it when the person asks** (an **Export** button), never as the page starts.
 
 Refused with a JSON-RPC error, with nothing saved:
@@ -559,7 +564,7 @@ Refused with a JSON-RPC error, with nothing saved:
 | `-32000` | `FILE_DECLINED` | The person cancelled, or the page asked again within 3 seconds of a cancel |
 | `-32000` | `FILE_PENDING` | Another file, or a delete or composite Action's confirmation, is waiting for the person to answer (in the mobile app, also while a file's share sheet or folder picker is open) |
 | `-32000` | `FILE_BUDGET_EXCEEDED` | The person was asked 10 times in the last 10 minutes |
-| `-32000` | (none) | Not available here: an older mobile or web app version, `wayai page check` |
+| `-32000` | (none) | Not available here: an older mobile or web app version |
 | `-32602` | `FILE_TYPE_NOT_ALLOWED` | `mimeType` is not exactly one of the four types |
 | `-32602` | `FILE_TYPE_MISMATCH` | A blob's first bytes are not its type's |
 | `-32602` | `FILE_TOO_LARGE` | The text is over 5 MiB of UTF-8, or the blob over 5 MiB of bytes |
@@ -580,6 +585,40 @@ if (hostCapabilities.downloadFile) {
     request('ui/download-file', { contents: [{ type: 'resource', resource: { uri: 'file:///results.csv', mimeType: 'text/csv', text: csv } }] })
       .catch(() => {}); // cancelled, or not available just then: nothing to do
   };
+}
+```
+
+### Saving a Base's File for the Person
+
+On web and in the mobile app, a page of either audience may hand the person a PDF or an image a base holds as a [file](bases/files.md) (an invoice, a signed form's scan): WayAI's own request `wayai/save-file`, with `{ tool, path }`, a file `get` tool the manifest declares and the file's full path, and optionally `name`. The host reads the file itself, through the same checks as a call of that tool (who may read it, on a user page only what the base shows that person), then asks the person in the same dialog as a page's own file, naming the file's real name and size, and saves it the same way. The page never receives the file's bytes or a link to it, and is answered empty.
+
+- **What it saves:** a PDF, PNG, JPEG, WebP or GIF of at most 5 MiB (5,242,880 bytes) as stored. The host checks the type the file was stored with and its first bytes; never HTML, SVG or any other type.
+- **Its name:** `name` if the page gives one, else the path's last part, as written, never read as a link (`Invoice #42` keeps its `#`, `100%` its `%`), with characters a file system refuses taken out (`\ / : * ? " < > |` and control characters: `Invoice #42?` is saved as `Invoice #42.pdf`), at most 120 characters, always ending with its type's extension (`.pdf`, `.png`, `.jpg`, `.webp`, `.gif`; a JPEG's `.jpeg` becomes `.jpg`): `report.html` for a PDF is saved as `report.html.pdf`. The mobile app also turns every character but a letter or digit of the English alphabet, `.`, `-` and `_` into `_` (`Invoice #42` is saved as `Invoice__42.pdf`), and its confirmation names the file that way.
+- **How often:** it shares a page's own files' asks (10 in any 10 minutes, one at a time). Each read also counts toward the file reads' limit, 10 a minute per person across the hub's pages, and the page's call [Limits](#limits), whether or not the person saves.
+- **How to tell it is available:** `wayai.methods` lists `"wayai/save-file"` (and `"wayai/read-image"`, [Showing an Image From a File](#showing-an-image-from-a-file)). A web or mobile app version older than this lists neither and answers both `-32601`, so a page must work without them: offer the download only when it is listed.
+
+Refused with a JSON-RPC error, with nothing saved or shown:
+
+| Error | `data.code` | When |
+|-------|-------------|------|
+| `-32000` | `FILE_NOT_GET_TOOL` | `tool` is not one of its toolset's file `get` tools (an MCP Server tool, a file `list`, a record tool) |
+| `-32000` | `FILE_TYPE_NOT_ALLOWED` | The file is stored as another type: not one of the five to save, not an image to show |
+| `-32000` | `FILE_TYPE_MISMATCH` | The file's first bytes are not its type's |
+| `-32000` | `FILE_TOO_LARGE` | The file is over 5 MiB |
+| `-32000` | `FILE_READ_REFUSED` | The read was refused, with its reason: no such file, one this person may not read (on a user page, a file not shown to them reads as not found), or a `tool` the manifest does not declare |
+| `-32000` | `FILE_READ_BUDGET_EXCEEDED` | 10 files read by this person in the last minute, or the page's or the hub's call [Limits](#limits) reached (a read counts toward both); `retry_after_seconds` says how long to wait |
+| `-32000` | `FILE_READ_UNAVAILABLE` | The file could not be read just then: offline, or a fault on WayAI's side |
+| `-32000` | `PAGE_REVISION_STALE`, `PAGE_USER_UNAVAILABLE` | As for a tool call ([the refusal table](#loading-empty-and-error-states)) |
+| `-32000` | `FILE_DECLINED`, `FILE_PENDING`, `FILE_BUDGET_EXCEEDED` | `wayai/save-file` only: as for a page's own file ([Saving a File for the Person](#saving-a-file-for-the-person)); `FILE_PENDING` also while another `wayai/save-file` is being read |
+| `-32602` | (none) | Not `{ tool, path }` (with `name` on a save only), or another field |
+| `-32601` | (none) | Not available here: an older web or mobile app version |
+
+```js
+// get_invoices: a file get tool over the invoices' folder
+if ((hostContext.wayai.methods || []).includes('wayai/save-file')) {
+  downloadButton.hidden = false;
+  downloadButton.onclick = () => request('wayai/save-file', { tool: 'get_invoices', path: invoice.file })
+    .catch(() => {}); // cancelled, refused or not available just then: the page goes on
 }
 ```
 
@@ -771,7 +810,7 @@ To make it work on your records, add its tool to `page.yaml`'s `tools` and put i
 | `wayai.styles.variables` | WayAI's own tokens ([Styling With the Tokens](#styling-with-the-tokens)), at the current theme's values |
 | `wayai.page` | The page's `slug` and `title` |
 | `wayai.params` | The values the page was opened with ([`params`](#the-manifest)). A `wayai/replace-params` does not change it |
-| `wayai.methods` | The WayAI requests the host answers: `"wayai/open-page"` and `"wayai/replace-params"` ([Linking to Another Page](#linking-to-another-page)), then, on web only, `"wayai/print"` where the host prints ([Printing the Page's View](#printing-the-pages-view)), then `"wayai/get-state"` and `"wayai/set-state"` ([Keeping the Page's State for the Person](#keeping-the-pages-state-for-the-person)). Check for the one you need, never the whole list. Absent in a mobile app version older than this |
+| `wayai.methods` | The WayAI requests the host answers: `"wayai/open-page"` and `"wayai/replace-params"` ([Linking to Another Page](#linking-to-another-page)), then, on web only, `"wayai/print"` where the host prints ([Printing the Page's View](#printing-the-pages-view)), then `"wayai/get-state"` and `"wayai/set-state"` ([Keeping the Page's State for the Person](#keeping-the-pages-state-for-the-person)), then `"wayai/save-file"` and `"wayai/read-image"` ([Saving a Base's File for the Person](#saving-a-bases-file-for-the-person)). Check for the one you need, never the whole list. Absent in a mobile app version older than this |
 | `wayai.downloadTypes` | The types `ui/download-file` saves: `"text/csv"`, `"text/plain"`, `"application/pdf"` and the xlsx type, only where `hostCapabilities.downloadFile` is present ([Saving a File for the Person](#saving-a-file-for-the-person)). Absent in a web or mobile app version older than this, which answers a `blob` `-32602` |
 | `wayai.viewer` | Who is using the page, from their sign-in: `displayName`, and on a team page `personId` ([Knowing Who Uses the Page](#knowing-who-uses-the-page)). Each field may be absent |
 | `wayai.hub` | `timeZone`: the hub's time zone, an IANA name. Absent when the hub states none ([Knowing Who Uses the Page](#knowing-who-uses-the-page)) |
@@ -1101,7 +1140,7 @@ The sandbox keeps page code from ever running with the WayAI app's origin or sig
 - **An opaque origin.** The page runs in a sandboxed frame of its own. Inline `<script>` and `<style>`, and `eval` / `new Function`, work.
 - **No network requests.** `fetch`, XHR, WebSockets, remote scripts, stylesheets, images and fonts are all refused, and the page's script finds no WebRTC (`RTCPeerConnection` and the other `RTC…` interfaces). Images and fonts work only as `data:` (or `blob:`) URLs. **Inline every library, the MCP Apps SDK included, inside the 512 KiB cap.** Read and write data through `tools/call`. These rules do not close every way data could leave a page, so inline only code you trust with what the page's viewers can read.
 - **No storage.** No cookies, `localStorage`, `sessionStorage` or IndexedDB. Keep state in memory, a small value for the person through the host ([Keeping the Page's State for the Person](#keeping-the-pages-state-for-the-person)), and data in the base through the page's tools.
-- **No popups, browser dialogs, printing or downloads.** `window.open` does nothing. `alert()`, `prompt()` and `print()` do nothing, and `confirm()` returns `false`; a `<dialog>` of the page's own works ([Controls, Dialogs and Icons](#controls-dialogs-and-icons)). The host confirms deletes and composite Actions itself ([Writing a Page as an MCP Apps View](#writing-a-page-as-an-mcp-apps-view)); to name what will change, confirm in the page's own UI too (a `wayai-dialog` with `role="alertdialog"`). A page cannot download a file itself: to hand the person a CSV, text, PDF or xlsx file it built, ask the host, on web and in the mobile app ([Saving a File for the Person](#saving-a-file-for-the-person)); to print its view, ask the host too, on web ([Printing the Page's View](#printing-the-pages-view)).
+- **No popups, browser dialogs, printing or downloads.** `window.open` does nothing. `alert()`, `prompt()` and `print()` do nothing, and `confirm()` returns `false`; a `<dialog>` of the page's own works ([Controls, Dialogs and Icons](#controls-dialogs-and-icons)). The host confirms deletes and composite Actions itself ([Writing a Page as an MCP Apps View](#writing-a-page-as-an-mcp-apps-view)); to name what will change, confirm in the page's own UI too (a `wayai-dialog` with `role="alertdialog"`). A page cannot download a file itself: to hand the person a CSV, text, PDF or xlsx file it built, ask the host, on web and in the mobile app ([Saving a File for the Person](#saving-a-file-for-the-person)), and to hand over a base's PDF or image, ask the host to read and save it ([Saving a Base's File for the Person](#saving-a-bases-file-for-the-person)): the page never holds a link to a file; to print its view, ask the host too, on web ([Printing the Page's View](#printing-the-pages-view)).
 - **No navigation.** Links and `location` changes do not leave the page, and `ui/open-link` is refused. To open another page of the hub, ask the host ([Linking to Another Page](#linking-to-another-page)).
 - **Forms work, but a submit never navigates.** `<form onsubmit>` and Enter-to-save fire your handler. Call `event.preventDefault()` and save through `tools/call`.
 
@@ -1118,7 +1157,10 @@ The sandbox keeps page code from ever running with the WayAI app's origin or sig
 | An image read from a file | 1 MiB (1,048,576 bytes) of the file as stored, before base64 ([Showing an Image From a File](#showing-an-image-from-a-file)) |
 | An [MCP Server tool](#mcp-server-tools)'s answer | 1 MiB as the system sends it; a larger one is not read, and the tool may already have run |
 | A file saved for the person (`ui/download-file`) | One CSV, plain-text, PDF or xlsx file, 5 MiB (of UTF-8, or of a blob's bytes), a 120-character name |
-| Files a person is asked to save | 10 in any 10 minutes, across the pages open in one app window |
+| A base's file saved for the person (`wayai/save-file`) | One PDF, PNG, JPEG, WebP or GIF file, 5 MiB as stored |
+| A base's image read by the host (`wayai/read-image`) | One PNG, JPEG, WebP or GIF file, 5 MiB as stored |
+| Files a person is asked to save | 10 in any 10 minutes, across the pages open in one app window, `ui/download-file` and `wayai/save-file` together |
+| Files read by one person (`wayai/save-file`, `wayai/read-image`) | 10 a minute across all of a hub's pages, each also a call toward the call limits below |
 | A copy of the view to print (`wayai/print`) | 5 MiB of UTF-8, `data:` images included |
 | Prints | 10 in any 10 minutes, across the pages open in one app window |
 | The page's state for a person (`wayai/set-state`) | 16 KiB of UTF-8 per page; 64 pages and 1 MiB as stored per person on one device, the page written longest ago dropped first |
