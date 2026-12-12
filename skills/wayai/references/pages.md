@@ -982,7 +982,7 @@ The host's stylesheet also styles the WayAI app's own controls. Each class goes 
 **Icons.** `wayai-icon` with one of: `wayai-icon--{check,x,plus,pencil,trash-2,search,filter,chevron-down,chevron-up,chevron-left,chevron-right,arrow-left,ellipsis-vertical,external-link,download,upload,copy,refresh-cw,calendar,clock,user,users,mail,phone,info,triangle-alert,circle-alert,circle-check,eye,lock,settings,file-text,send}`. They are the app's own icons, from Lucide (ISC licence), so they need no copy in your page and do not count toward its 512 KiB. Draw any other icon as inline `<svg>` in your HTML. An icon alone carries no meaning for a screen reader: give its button an `aria-label`.
 
 - **No menu or popover.** They rest on the `popover` attribute, which the oldest browsers and phones WayAI supports lack. Show a short list of actions as buttons, or in a `wayai-dialog--sheet`.
-- **Tooltips** appear on hover and on focus, so their control must be focusable, and a touch screen shows one only when that control takes focus. Keep what a tooltip says inessential, and keep it out of a `wayai-list` or `wayai-table-wrap`, whose edges cut it off.
+- **Tooltips** appear on hover and on focus, so their control must be focusable, and a touch screen shows one only when that control takes focus. Keep what a tooltip says inessential, and keep it out of a `wayai-list`, a `wayai-table-wrap` or the list of a `wayai-split--sticky-list`, whose edges cut it off.
 - **Dialogs.** `confirm()` and `alert()` do nothing in a page: ask in a `wayai-dialog` instead. A `<form method="dialog">` closes its dialog and sets `returnValue` to the button's `value`; Escape closes it too.
 
 ### Business Screens
@@ -996,10 +996,36 @@ The host's stylesheet also lays out the screens of an ERP or a CRM: toolbars, a 
 | `wayai-page--wide` | Beside `wayai-page` | A wider content column, at most 1440px, for a screen of tables and panels |
 | `wayai-toolbar` | A `<div role="search">` or `<div role="toolbar">` | Search, filters and actions in a row that wraps. A `wayai-input-group` or text `wayai-input` in it grows to fill the line, which keeps the actions after it at the end; a `<select class="wayai-input">` keeps its own width, or the line's where its longest option is wider |
 | `wayai-split` | A wrapper of two children | A list beside its detail: the first child a third of the width, the second the rest, from 720px wide; stacked below, the list first |
+| `wayai-split--sticky-list` | Beside `wayai-split` | From 720px the list stays in view while a long detail scrolls, and scrolls on its own when it is taller than the frame. Its edges cut off a tooltip inside it |
+| `wayai-split--detail-open` | Beside `wayai-split`, while a record is open | Below 720px the list is hidden and the record takes the frame; from 720px nothing changes |
+| `wayai-split-back` | A `wayai-button` in the detail, the split's second child | The way back to the list: shown only below 720px while the split is `wayai-split--detail-open`. Set no `display` on it |
 | `wayai-grid` | A `<div>` or `<ul>` of cards | As many columns of at least 240px as fit; one on a phone |
 | `wayai-grid--compact` | Beside `wayai-grid` | Columns of at least 150px that share the row: stat tiles, two to a row on a phone |
 | `wayai-section-header` | A `<div>` holding an `<h2>` or `<h3>` and its actions | The section's heading at the start and its actions at the end, wrapping on a phone |
 | `wayai-action-bar` | A `<div>` of buttons, the last child of its form or section | Stays at the foot of the frame while the page scrolls, until its section ends |
+
+On a phone a list and its open record do not fit together, so your script marks the split while a record is open and clears the mark when the viewer goes back. Move focus too: to the record's heading when it opens, since the row they tapped is hidden, and back to that row when they return. The back control's text comes from your page's strings, like the rest of its text ([Language](#language)):
+
+```html
+<div class="wayai-split wayai-split--sticky-list" id="split">
+  <ul class="wayai-list" id="list"><!-- one row per record --></ul>
+  <section class="wayai-card">
+    <button class="wayai-button wayai-button--ghost wayai-split-back" id="back"></button>
+    <h2 id="title" tabindex="-1"></h2>
+  </section>
+</div>
+<script>
+  document.getElementById('back').textContent = t('back');  // your page's string for "Back"
+  function openRecord(row) {
+    document.getElementById('split').classList.add('wayai-split--detail-open');
+    document.getElementById('title').focus();
+  }
+  document.getElementById('back').addEventListener('click', () => {
+    document.getElementById('split').classList.remove('wayai-split--detail-open');
+    document.querySelector('#list [aria-current="true"]')?.focus();
+  });
+</script>
+```
 
 **Data**
 
