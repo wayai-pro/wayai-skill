@@ -572,14 +572,16 @@ class:
 | Hub public values | The same | Settings → Organization → Access → Hubs → **Public values** | Reaches nothing |
 | Hub admin values | An organization admin, signed in as a person (a hub admin never sets their own) | Hub → Users → the admin → **Access values** | Reaches nothing |
 | Hub team member values | A hub admin, signed in as a person: one assignment per person per team | Hub → Users → the team member → **Access values** | Reaches nothing |
+| Organization team member values | An organization admin, signed in as a person: one assignment per person per organization team, carried to every hub team linked to it | Not in the app yet | Reaches nothing |
 | Hub user values | A hub admin, signed in as a person | Hub → Users → the hub user → **Access values** | Reaches nothing |
 | Agent values | A hub admin, on a **preview** hub, or an API token holding `hub:admin` | The agent's page in the app, or `access_values` in `agents/<slug>.yaml` with `wayai push` | **Narrows nothing**: the agent reaches what its hub and the person it serves reach |
 
-- **People's values are a person's to assign.** An API token is refused every assignment but an agent's, whatever its permissions. The CLI assigns agent values only (`access_values`); every other layer is set in the app.
+- **People's values are a person's to assign.** An API token is refused every assignment but an agent's, whatever its permissions. The CLI assigns agent values only (`access_values`); every other layer is set in the app, except organization team member values, which cannot be set there yet.
 - **A preview hub uses its production hub's hub values and public values**, so they are set on the production hub. A preview never published has none, and reaches nothing.
 - **Agent values are config**: set on the preview hub, carried to production by `wayai publish`, and shown read-only on production. In `agents/<slug>.yaml`, leaving `access_values` out keeps what is stored, `null` clears it (the agent narrows nothing again), and an assignment replaces it whole. A push that changes them needs `hub:admin` on the hub.
 - **Hub user values** go only on a hub user whose access was granted, never on a contact recorded automatically when they wrote in, and never hold `*`.
 - **Team member values** go on the person's membership of one team; a person in several teams gets the union of those teams' values. An invite not yet accepted matches the person who signs in with its email address. Deleting a team removes its members' values.
+- **Organization team member values** are kept once, on the person's place in the organization team, and every hub team linked to it carries them as that member's team member values; they are never changed in the hub. A person who is also an organization member uses their organization member values instead, on every hub.
 - **An agent with its own values that can run code needs a sandbox of its own** ([Limits](#limits)).
 
 ### Every person's records (`$person`)
