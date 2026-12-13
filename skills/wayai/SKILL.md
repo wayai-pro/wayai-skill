@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.713
+version: 7.0.714
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -308,7 +308,7 @@ People are managed in the app (the hub's Users tab), never in files: **hub users
 
 A team's own settings, not its members, are also in `hub.yaml` `teams:`. `teams: []` deletes every team and its members; leaving the key out changes nothing; a list that leaves a team out keeps it and warns.
 
-Read [`references/hub-and-agent-yaml.md`](references/hub-and-agent-yaml.md#teams) before editing `teams:`.
+Read [`references/hub-and-agent-yaml.md`](references/hub-and-agent-yaml.md#teams) before editing `teams:` or linking a team.
 
 ## Hub Environments
 
