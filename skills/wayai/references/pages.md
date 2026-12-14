@@ -6,6 +6,8 @@ Pages are hub config: you write them in the hub folder, push them to a preview w
 
 Start a page with `wayai page new <slug>`, which writes one already styled like the app, and read [Designing a Page](#designing-a-page) before you change its look. After each push, `wayai page check <slug>` runs the page the way the app does and tells you whether it works ([Checking a Page](#checking-a-page)).
 
+An organization can also hold pages outside any hub, grouped in **apps**: [Apps](#apps).
+
 > **Where people open them.** A conversation's menu (**⋮**) lists only the hub's pages with `show_in_conversation: true`, in their `order`, on web and in the mobile app, for team members and users alike; it has no **All pages**, and a hub with none flagged shows no pages there. Every page a person may open, flagged or not, is in the web's **Pages** entry and the mobile app's **Pages** tab. On web, a Hub User given access on the Users tab opens a user page from the menu of their own conversation with the hub, the one `https://app.wayai.pro/chat/<hubId>` opens, before its first message too; in the mobile app, from the overflow menu (**⋮**) of that same conversation, opening it in the same full-screen sheet as a team page. On web, a team member opens a team page from the Support nav: from a conversation's header menu, and from the Support nav's **Pages** item, which opens the navigation bar's **Pages** entry filtered to the hub of the conversation in view, listing every page that hub offers them, with **Show all pages** to list every hub's. On web, the navigation bar's **Pages** entry, between Community and Cases, shows to anyone offered at least one page of either audience: it lists the team pages offered to them across the hubs whose Support conversations they see, and the user pages of the hubs where they were given access on the Users tab, in one list: each page's title with its hub's name under it, and a **User** tag on the user pages when they have both. A search finds a page by its title, description or hub name, and an environment toggle, shown when the listed hubs are in both preview and production, narrows the list to one. A page opens beside the list, outside any conversation; the list can be hidden to give the page the width, and on a narrow screen the page fills the window and its close leads back to the list. In the mobile app, a team member opens a page from a support conversation's overflow menu (**⋮**); the page opens in a full-screen sheet over the conversation, closed by its close button or by dragging its top bar down. The mobile app's **Pages** tab, between Community and Cases, lists the same pages as the web's **Pages** entry, to the same people, hub by hub, under **Team** and **User** when they have both, and opens one in the same full-screen sheet as a page of the audience it is listed under. In either app, a page also opens from a page card an agent sent in the conversation ([Page Cards](#page-cards)).
 
 ## Table of Contents
@@ -16,6 +18,7 @@ Start a page with `wayai page new <slug>`, which writes one already styled like 
 - [Page Cards](#page-cards)
 - [Push, Pull, Diff and Publish](#push-pull-diff-and-publish)
 - [Checking a Page](#checking-a-page)
+- [Apps](#apps)
 - [Writing a Page as an MCP Apps View](#writing-a-page-as-an-mcp-apps-view)
 - [Live Refresh](#live-refresh)
 - [Designing a Page](#designing-a-page)
@@ -258,6 +261,50 @@ It exits 1 unless the page initialized, raised no error, and every call it sent 
 - **Sign-in.** It needs your **browser sign-in** (`wayai login`). An API token (`wayai login --token`, or `WAYAI_TOKEN` in the shell) is refused, so it does not run from CI; when `WAYAI_TOKEN` is set it is sent instead of your sign-in: unset it first.
 - **Which pages.** Team pages you can open. A user page opens only for the hub's Hub Users, so it is reported as not offered to you unless you are one. It refuses a production mirror's folder and a hub folder never pushed.
 - **A browser.** It uses the headless browser Playwright installs (the error names the exact `npx playwright-core@<version> install chromium-headless-shell` command) or Google Chrome.
+- **An app's page.** `wayai page check <slug> --app <folder>` runs a page of one of the organization's [apps](#apps) instead, as its preview holds it, with everything above unchanged; `--app` takes the app's folder or the id its `app.yaml` holds, and is refused together with `--hub`. The note about a different `index.html` compares the app folder's, and names `wayai app push`.
+
+## Apps
+
+An **app** is a group of up to 20 pages that belongs to the organization rather than to a hub, opened together by the organization's teams. Each app has a **preview** side, where its pages are written and checked, and a **production** side, which a promotion updates.
+
+**Who does what, and where.**
+- **In the web app** (Settings › Apps), an owner or admin of the organization creates an app, chooses the hubs whose conversation and agent figures it reads, chooses which organization teams open each side, sets its access values, promotes the preview to production, and deletes it.
+- **With the CLI**, you write its pages: `wayai app pull`, edit, `wayai app push`, then `wayai page check <slug> --app <folder>`. A push reaches the preview only; production takes pages from a promotion.
+- **Who opens it:** the organization's owners and admins, and the members of the organization teams the side admits. The WayAI apps do not list an app's pages yet: run them with `wayai page check --app`.
+
+**The folder.** One folder per app under the organization's folder:
+
+```
+org/apps/<app-folder>/
+├── app.yaml               # which app: written by `wayai app pull`
+└── pages/
+    └── overview/
+        ├── page.yaml
+        └── index.html
+```
+
+- **`app.yaml`** holds `app_id` (the preview side's id), and, as the last pull read them, `name`, `production_app_id` and `declared_hub_ids` (the hubs it reads). A push sends only `pages/`: change the rest in Settings › Apps.
+- **The `pages/` folder is the app's whole list.** A push sends every page folder in it, so removing a page's folder deletes that page, and an app folder with no `pages/` (or an empty one) deletes every page. Each page folder follows a hub's rules ([Folder Layout](#folder-layout)): both files, the folder named by the slug, your other files left alone.
+- **A first pull names the folder after the app** (`Finance dashboards` → `finance-dashboards`), and refuses when a folder of that name holds anything else. Rename the folder freely afterwards: `app.yaml` names the app.
+
+**The commands.** Each reads the organization this repo is scoped to (`wayai init`).
+
+```bash
+wayai app list                         # the apps, both sides' ids, and the folder holding each
+wayai app pull "Finance dashboards"    # first pull: by name or either side's id
+wayai app diff finance-dashboards      # what a push would change
+wayai app push finance-dashboards      # asks first; -y skips the question
+wayai page check overview --app finance-dashboards
+```
+
+- **`diff` and `push`** take the folder or the app's id; with none, the folder you are in, or the only app folder. The platform decides what changes: pages created (`+`), changed (`~`, with the fields, `html` among them) and deleted (`-`), and each page it refuses (`!`), which a push writes none of, keeping the page the app holds. A push with refusals or failures exits 1.
+- **`pull`** writes the preview's pages, removing `page.yaml` and `index.html` of a page the app no longer holds. When the folder's pages differ from the preview's, it lists the differences and asks first; `-y` skips the question.
+- **Access.** `list`, `pull` and `diff` take read access to the organization; `push` its write access, and, from a sign-in, a two-step code (`wayai 2fa verify`) when you or the organization turned two-step verification on. Your browser sign-in or an API token with those grants works; `wayai page check --app` takes your browser sign-in only.
+
+**What an app's page may hold.** Everything a hub's team page may, with these differences; a push refuses a page that breaks one, naming why:
+
+- **Always a team page.** `audience` is `team`. Who opens it is the app's, never the page's: `teams` is refused, and so are `show_in_conversation`, `team_writes` and `allow_messages`, since an app's page opens in no conversation.
+- **No tools yet.** An app holds no connections yet, so its pages declare no `tools:`.
 
 ## Writing a Page as an MCP Apps View
 
