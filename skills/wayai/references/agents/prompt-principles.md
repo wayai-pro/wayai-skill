@@ -22,7 +22,7 @@ Before structuring instructions, decide *what even belongs in them*. Match each 
 **State vs tool-history.** Write `keep_in_history: true` on each new custom and MCP tool, so later turns still see what the agent asked the tool and what it answered. In a file, a new entry without the key creates the tool with it off. A custom or MCP tool added in the console starts with it on. A native or delegation tool starts with it off. Leave it off when the tool's results are:
 - **large**: a kept result is sent again, whole, on every later turn, which costs tokens and fills the context;
 - **out of date by the next turn** (an order's status, stock, availability, a balance): the agent should call again, not reuse the old answer;
-- **not for every agent**: history belongs to the conversation, so whichever agent answers later reads them. A copilot tool's internal data can reach the pilot, which talks to the customer, once the conversation returns to it.
+- **not for every agent**: history belongs to the conversation, so whichever agent answers later reads them. One exception: the history of a pilot, its specialist and its advisor leaves out the tool calls and results of a copilot or its specialist. The text the copilot wrote stays in it.
 
 On a native tool, turn it on only when a later turn needs the result. On a hosted agent (Claude Agent (Managed)) the setting has no effect. Kept calls are not permanent: in a long conversation the oldest drop out first. So a fact the agent must not lose, an id or a choice, still goes to `state`: extract it from the result and write it compact (see "State discipline" below). What the `message_evaluator` sees of a turn's tool calls is its own subject: [`../evals.md`](../evals.md).
 
