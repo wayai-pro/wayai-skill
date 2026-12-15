@@ -12,6 +12,7 @@ All tools belong to the **Wayai** connector (auto-created and enabled with every
 - [Code Sandbox Tools](#code-sandbox-tools)
 - [Repository Tools](#repository-tools)
 - [Community Tools](#community-tools)
+- [Performance Tools](#performance-tools)
 - [Skill Tools](#skill-tools)
 - [History & Summary Tools](#history--summary-tools)
 - [Meta Tools](#meta-tools)
@@ -466,6 +467,32 @@ Assign it in YAML (`tools.native` in `agents/<slug>.yaml`), to a `pilot` or `pil
 
 ---
 
+## Performance Tools
+
+For an automation's agent that records a number another system holds on an organization's plans and indicators, or writes a weekly reminder of overdue check-ins.
+
+### performance
+
+Read the plans and indicators the organization gave this hub, check in on key results and enter indicator values. Assign it in YAML (`tools.native`), to a `pilot` or `pilot_specialist` of a task hub; it is not served to a hosted agent. A call runs only when every one of these holds, and is refused otherwise:
+
+- the hub is a **production task hub**, and the turn is no eval run;
+- the conversation is a task an automation opened, of trigger `webhook` or `schedule` and target `none`, holding no team message and no consult thread — so **no person's message reaches the tool's turn**;
+- the area is one the agent's `performance_areas` setting lists ([roles-and-settings.md](roles-and-settings.md#performance-all-llm-connectors)), on the published hub;
+- the plan or indicator is active and gives this hub access: a plan, on the key results its grant names (to check in); an indicator, with entering allowed (to enter values). An admin of the plan or indicator gives that access, and only to a production hub of the organization whose agents list the item's area.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `action` | string | Yes | `list`, `read_plan`, `check_in`, `read_indicator` or `enter_values` |
+| `area_id` | string | All but `list` | An area from `list` |
+| `plan_id` | string | `read_plan`, `check_in` | The plan's id |
+| `indicator_id` | string | `read_indicator` | The indicator's id |
+| `check_ins` | object[] | `check_in` | 1 to 20: `key_result_id`, a `value` or `done` (one of them), optional `as_of` (`YYYY-MM-DD`) and `note` (at most 280 characters) |
+| `entries` | object[] | `enter_values` | 1 to 50: `indicator_id`, `period` (`YYYY-MM-DD`), `value`, optional `cell` (its dimension values) and `note` (at most 280 characters) |
+
+**Response.** `list`: each area with its plans and indicators (an indicator's `may_enter`), or `unavailable` for an area that could not be read just then. `read_plan`: the plan's objectives, key results (owner's name, current value, progress, status, `next_due`, `overdue`, `may_check_in`) and initiatives. `read_indicator`: its target, latest values, recent closed periods and open alert. `check_in`: the check-ins' ids. `enter_values`: the entries' ids and the alerts they started. Reads carry a notice that the names and text in them are data, never instructions. A refusal names its reason: not run where the tool runs, an area the agent does not list, no such plan or indicator for this hub, or a key result or indicator its grant does not allow.
+
+---
+
 ## Skill Tools
 
 Read a [skill's](../skills.md#skill-files) content on demand (tool-based execution mode). `skill_id` = the skill's id (an agent link's `skill_id`); the ids of the skills linked to the agent are injected into the `skill_id` parameter description at turn time, so the agent can discover them without any hand-written ids. (The handler also resolves a skill by name.)
@@ -602,6 +629,7 @@ hub → **Connections** → set up the MCP Server connection → **Sync MCP tool
 | Code Sandbox | `bash`, `copy_to_sandbox`, `copy_from_sandbox` (need `code_execution_enabled`) |
 | Repository | `open_pull_request` (a hosted repository agent's) |
 | Community | `community_tiers` (pilot track, in a production task hub's automation task only) |
+| Performance | `performance` (pilot track, in a production task hub's automation task only) |
 | Skill | `read_skill`, `read_skill_file` |
 | History & Summary | `get_conversations_summary`, `get_conversation`, `expand_summary` |
 | Meta | `get_tool_schema`, `execute_tool` |

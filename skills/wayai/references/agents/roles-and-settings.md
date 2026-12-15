@@ -311,6 +311,12 @@ Notes:
 - **Billing**: a command runs inside the agent's turn, so its time is the turn's time, billed like any tool's; a sandbox waiting between turns is not billed.
 - Each command runs for at most 9 minutes (2 by default) and never past the turn's own time limit; long output keeps only its first and last parts.
 
+### Performance (all LLM connectors)
+
+| Setting | Values | Default | Effect |
+|---|---|---|---|
+| `performance_areas` | list of area ids | — | The organization's Performance areas this agent reaches with the [`performance`](native-tools.md#performance) tool, at most 5. Read from the published hub. Only a production hub whose agents list an area can be given that area's plans and indicators. |
+
 ### Copilot suggestion trigger (all LLM + harness connectors)
 
 Controls *when* a Copilot-track agent drafts its suggestion. Consulted **only** for an agent running on the Copilot track (status `team` under `copilot` / `pilot+copilot`); ignored for Pilot and background agents.
