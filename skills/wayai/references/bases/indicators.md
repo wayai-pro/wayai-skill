@@ -52,6 +52,8 @@ Until the indicator is bound again:
   `format` so it no longer fits (a measured field no longer numeric, the time field no longer a date).
 - An access rule starts naming a dimension or filter field the binder never confirmed.
 - The base is destroyed, even if a new base later takes its id.
+- Someone revokes its binding at the base: `wayai bases bindings list` names each indicator the base
+  computes, by its id and its area's, and `revoke <record_id>` cuts one off.
 
 For as long as it lasts:
 
