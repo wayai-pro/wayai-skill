@@ -1,7 +1,8 @@
 # Indicators computed from a base
 
 An organization's indicator can take its values from a base instead of from people entering them: the
-base counts or measures one record type's records, period by period. Open this when an indicator's
+base counts or measures one record type's records, period by period. Connecting one, in the web app:
+[performance.md](../performance.md#an-indicator-computed-by-a-base). Open this when an indicator's
 values come from a base, when one reads "source unavailable", or before a base change that might stop
 one.
 
