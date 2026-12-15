@@ -45,6 +45,8 @@ tools:
 
 Other native fields (schema, instructions, operation) come from the platform catalog and are not round-trippable via YAML.
 
+A key that a tool entry does not take, under `tools.native`, `tools.mcp`, `tools.delegation` or `tools.custom`, is not applied: `wayai push` and `wayai diff` warn, naming the key, the tool and the agent.
+
 ---
 
 ## Conversation Tools
@@ -602,14 +604,16 @@ tools:
   mcp:
     - name: search_documents       # the discovered MCP tool's name
       connection: My MCP Server    # the MCP Server (or Base Toolset) connection's display name
+      keep_in_history: true        # optional, see below
 ```
 
+- **`keep_in_history`** is the history toggle on the tool's card, for an MCP Server or a Base Toolset tool. It is off on a new tool. `true` keeps the tool's calls and results in the agent's history for later turns, and `false` stops that. Leaving the key out leaves the tool as it is, so deleting the line does not turn it off. When to use it: [State vs tool-history](prompt-principles.md).
 - **`wayai push` discovers + assigns in one run.** If the named tool isn't in the hub's discovered catalog yet, push runs discovery against the server (equivalent to the UI's "Sync MCP tools" action), then assigns it — so a single push can create the connection (declared in `hub.yaml`) and assign its tools when the server needs no token. A server that needs one is reached only once its token is set on the connection: push the connection first, set its token, then add its tools, as [Keys entered on the connection](../connections.md#keys-entered-on-the-connection-rest-api-external-resources-mcp-server) describes. **The MCP server must be reachable**; if it isn't, push fails with a clear, retryable error.
 - **`wayai sync-mcp --connection <name>` re-syncs an existing connection's catalog.** `push` only discovers tools *new* to the catalog — it does **not** refresh the cached schema of tools already catalogued. When the server changes a tool's input schema (adds/renames params), run `wayai sync-mcp --connection "My MCP Server"` to re-discover and refresh the stored catalog (the `--connection` value is the display name or the connection UUID). Preview-only. This keeps the GitOps catalog (what `pull` exports and the diff compares) accurate — and the catalog doubles as the runtime fallback: at turn time the schema is resolved live from the server on a best-effort basis, but when the server is slower than the turn-time budget, unreachable, or the connection's credential fails, the turn falls back to the last synced snapshot. A fresh catalog is what makes that fallback accurate. A Base Toolset's tools are never resolved live: agents always get the synced catalog, so re-sync after the toolset changes.
 - **Drift is now surfaced, not silent (you no longer have to already know to run `sync-mcp`).** `wayai push` re-verifies every referenced MCP connection whose tools were all already catalogued and **warns** when the cached schema is behind the server (naming the connection and the changed/removed tools) — best-effort, so a slow/unreachable server never blocks the push. And **`wayai sync-mcp --connection <name> --check`** (alias `--dry-run`) reports that drift **without writing anything**, exiting non-zero when the catalog is behind — run it in CI to gate on a stale catalog. `--check` is read-only and works against production hubs too.
 - **One tool per name on an agent.** A call by a name runs only one of the agent's tools, so `wayai push` and `wayai diff` refuse an MCP tool added beside another tool the agent goes by that name (a native, custom or MCP tool, on another connection too), naming the tool and the agent, and write the rest of the push. Of two MCP tools of one name added in one push, the later entry is refused. A tool already assigned is never refused, so a pulled file pushes back unchanged.
 - **Omitted vs present:** when the `mcp` key is **omitted**, existing MCP tool rows are left untouched (tools assigned in the Platform UI survive). When **present** (even `[]`), the list is **authoritative** — unlisted MCP tools are removed. (This differs from `native`/`custom`, whose absence deletes them, because MCP tools are dual-origin: UI + GitOps. Same rule as `evaluation_variables`.)
-- **`wayai pull`** emits a `tools.mcp` block for the agent's MCP tools (`id` / `connection_id` included for stable round-trips, and `enabled: false` on a tool that is off: see [A disabled tool does not run](#usage-requirements)). The tool schema and description stay derived from the connection's discovered catalog — they are not round-tripped.
+- **`wayai pull`** emits a `tools.mcp` block for the agent's MCP tools (`id` / `connection_id` included for stable round-trips, `keep_in_history: true` on a tool that has it on, and `enabled: false` on a tool that is off: see [A disabled tool does not run](#usage-requirements)). The tool schema and description stay derived from the connection's discovered catalog — they are not round-tripped.
 
 ### Assigning MCP tools via the Platform UI
 
