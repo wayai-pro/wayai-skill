@@ -165,6 +165,22 @@ connections:
 
 > **`headers:`** are taken only on a REST API, External Resources or MCP Server connection, the only connectors whose requests send them. On any other connector a push, or a console or API save, that brings a header is refused (`This connection sends no connection headers on any request…`); an empty `headers: {}` clears them. A header such a connection already stores is kept and may be sent back unchanged.
 
+### Referencing an organization connection
+
+An organization can hold an MCP Server or Base Toolset connection once, for its hubs to reference. A hub that references one holds the organization's copy of it, which only the organization changes. In `hub.yaml` a reference is a `connections:` entry with the connection's `org_connection_id`, and with its `name` and `type`, nothing else. `wayai pull` writes one for each reference:
+
+```yaml
+connections:
+  - name: ERP                  # the organization connection's name: its tools name it
+    type: Tool
+    org_connection_id: 3f6c2a1e-0b7d-4c55-9e1a-2d8f4b6a9c10
+```
+
+- **A push adds and removes references to match the file.** An entry it adds makes the hub reference the connection. The copy arrives with the push, so the same push can give an agent its tools (`tools.mcp`, `connection: ERP`). A file that leaves an entry out removes the reference, as it deletes a connection it leaves out: only when nothing the file keeps uses the copy (an agent's tool, an automation, a page), or the copy has not arrived in the hub yet. The copy then leaves the hub. To replace a reference with a connection of the hub's own of the same name, push without the reference and without anything that uses the copy, then add the connection once the copy has left the hub. A file with no `connections:` key changes no reference.
+- **What is refused, before anything is written:** an entry with any other field (the connection's address, settings and credential are changed in the organization), a name that is not the connection's, an id that names no connection of the hub's organization, and a connection whose (or whose credential's) tags or environment do not admit the hub. A reference is judged by the tags the hub holds before the push: to add one that only new tags admit, push the tag change first, then the reference.
+- **`wayai diff`** lists each reference a push adds (`+ ERP (organization connection)`) or removes (`-`), and writes nothing.
+- **Publish and sync** give production the preview's references, and the copy reaches production from the organization, never from the preview.
+
 ### How Auto-Creation Works
 
 1. `wayai push` reads the `connections` section from `hub.yaml`
