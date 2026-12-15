@@ -304,7 +304,17 @@ wayai page check overview --app finance-dashboards
 **What an app's page may hold.** Everything a hub's team page may, with these differences; a push refuses a page that breaks one, naming why:
 
 - **Always a team page.** `audience` is `team`. Who opens it is the app's, never the page's: `teams` is refused, and so are `show_in_conversation`, `team_writes` and `allow_messages`, since an app's page opens in no conversation.
-- **No tools yet.** An app holds no connections yet, so its pages declare no `tools:`.
+- **Its tools come from the organization's Base Toolset connections.** A page's `tools:` may name a connection [the app references](#an-apps-connections) and a tool it holds. An [MCP Server tool](#mcp-server-tools) (an entry with `kind`) is not taken on an app's page yet: a push refuses the page.
+- **No live refresh.** An app's page never hears that a base changed, so its `wayai.refresh` does not rise ([Live Refresh](#live-refresh)): read again after the page's own writes, and when the viewer asks.
+
+### An App's Connections
+
+An app holds no connection of its own: it references connections the organization holds (Settings → Organization → Connections), and gets the organization's copy of each.
+
+- **Who adds one.** An owner or admin of the organization, in a web app session (a `wayai` CLI sign-in cannot reach it), with two-step verification where the organization asks for it: `PUT /api/setup/organizations/<org>/page-sets/<app>/org-connections/<id>` adds a reference to the app's preview and `DELETE` removes it; `GET …/page-sets/<app>/org-connections` lists what either side may reference and does. Settings › Apps and the CLI do not show an app's connections yet.
+- **What is refused.** A connection whose environment, or whose credential's, does not match the side's: a `production` one is refused on the preview. Tags are not checked: an app has none.
+- **Promotion carries the references.** Production takes the preview's, and each Base Toolset connection reaches the base bound for production there. A promotion is refused, changing no page, while a reference it would add is for preview only, its copy has not reached production (promote again) or does not fit beside those production holds, or a page names a connection the preview no longer references. A reference the preview no longer has leaves production once the pages are promoted.
+- **Before a page can call one.** An owner or admin binds the Base Toolset connection to a base for each environment and syncs its tools (Settings → Organization → Connections). Until its tools are synced, a push refuses a page that names one.
 
 ## Writing a Page as an MCP Apps View
 
@@ -759,7 +769,7 @@ function keep() {
 
 ## Live Refresh
 
-On web and in the mobile app, an open team page hears when the data its tools reach may have changed, and a user page hears when the person comes back to it. The host context carries a number, `wayai.refresh`, and `host-context-changed` carries a new one each time WayAI raises it. Keep the value from `ui/initialize`, and read again when a later one differs:
+On web and in the mobile app, a hub's open team page hears when the data its tools reach may have changed, and a user page hears when the person comes back to it. The host context carries a number, `wayai.refresh`, and `host-context-changed` carries a new one each time WayAI raises it. Keep the value from `ui/initialize`, and read again when a later one differs:
 
 ```js
 let refresh;   // hostContext.wayai.refresh from the ui/initialize answer
