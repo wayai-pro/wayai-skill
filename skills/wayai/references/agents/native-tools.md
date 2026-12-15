@@ -480,6 +480,8 @@ Read the plans and indicators the organization gave this hub, check in on key re
 - the area is one the agent's `performance_areas` setting lists ([roles-and-settings.md](roles-and-settings.md#performance-all-llm-connectors)), on the published hub;
 - the plan or indicator is active and gives this hub access: a plan, on the key results its grant names (to check in); an indicator, with entering allowed (to enter values). An admin of the plan or indicator gives that access, and only to a production hub of the organization whose agents list the item's area.
 
+Setting it up, and a weekly check-in nudge: [performance.md](../performance.md).
+
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `action` | string | Yes | `list`, `read_plan`, `check_in`, `read_indicator` or `enter_values` |

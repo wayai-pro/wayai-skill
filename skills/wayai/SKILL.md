@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.724
+version: 7.0.725
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -358,14 +358,14 @@ Read [`references/first-time-setup.md`](references/first-time-setup.md) before s
 1. **Credentials** — when the organization holds no key for the AI provider, hand over the credential page as [first-time setup row 6](references/first-time-setup.md#state-machine) does (one-time per org per credential); the push links it
 2. **Init** — `wayai init` (interactive) or `wayai init --org <uuid>`
 3. **Create files** — `wayai-ws/hubs/<hub>/hub.yaml` + `agents/*.yaml` + `agents/*.md`
-4. **Create** — `wayai create -y --json` creates the hub, non-OAuth connections, and applies all config (auto-binds the worktree). `create <folder>` when the workspace has more than one hub folder. (`wayai push -y` also auto-creates when it resolves to a single new folder; in a multi-hub workspace it requires `--hub`, so `create` is the explicit, unambiguous verb.)
+4. **Create** — `wayai create -y --json` creates the hub, non-OAuth connections, and applies all config (auto-binds the worktree). `create <folder>` when the workspace has more than one hub folder. (`wayai push -y` also auto-creates when it resolves to a single new folder; in a multi-hub workspace it requires `--hub`, so `create` is the unambiguous verb.)
 5. **Test** — `wayai send-message --json "Hello"`
 
 After the hub exists, follow the existing-hub workflow.
 
 ### Hub-Folder Memory
 
-`wayai-ws/hubs/<hub>/AGENTS.md` is the **hub-specific memory** for this hub — the contextual information the config files (`hub.yaml`, `agents/`) can't capture: purpose, key decisions and *why*, ongoing work, business rules that only apply here, terminology, integration quirks. Read it at the start of every hub-related task. `wayai pull`/`push` seed a placeholder `AGENTS.md` if the folder has none, absence-guarded. AGENTS.md-aware harnesses (Claude Code, Codex, Cursor, OpenCode, Aider) auto-load it natively when the agent's cwd is inside the hub folder — but whether Claude Code does depends on its version, its settings, and any `CLAUDE.md`-family file in that folder or above it ([Claude Code docs](https://code.claude.com/docs/en/memory#agents-md)). So don't rely on the auto-load: if the hub's `AGENTS.md` is not already among your loaded instructions, read it yourself. Older CLIs also seeded a one-line `CLAUDE.md` holding `@AGENTS.md` beside it; it is harmless, so leave it.
+`wayai-ws/hubs/<hub>/AGENTS.md` is the **hub-specific memory** for this hub — the contextual information the config files (`hub.yaml`, `agents/`) can't capture: purpose, key decisions and *why*, ongoing work, business rules that only apply here, terminology, integration quirks. Read it at the start of every hub-related task. `wayai pull`/`push` seed a placeholder `AGENTS.md` if the folder has none. AGENTS.md-aware harnesses (Claude Code, Codex, Cursor, OpenCode, Aider) auto-load it when the agent's cwd is inside the hub folder — but whether Claude Code does depends on its version, its settings, and any `CLAUDE.md`-family file in that folder or above it ([Claude Code docs](https://code.claude.com/docs/en/memory#agents-md)). So don't rely on the auto-load: if the hub's `AGENTS.md` is not already among your loaded instructions, read it yourself. Older CLIs also seeded a one-line `CLAUDE.md` holding `@AGENTS.md` beside it; it is harmless, so leave it.
 
 **Maintain it actively:**
 - After significant changes (new agent, new tool, business rule update), update `AGENTS.md` so future sessions inherit the context
@@ -375,10 +375,10 @@ After the hub exists, follow the existing-hub workflow.
 - **Bases get the same treatment.** If you're also working with a base, record the context its settings can't capture in the base folder's `AGENTS.md` under `wayai-ws/bases/<base-id>/` (create it if missing)
 
 **Overflow content goes into `wayai-ws/hubs/<hub>/references/`:**
-- When `AGENTS.md` grows past ~200 lines or starts mixing topics, extract the deeper material into focused files under `wayai-ws/hubs/<hub>/references/`
+- When `AGENTS.md` grows past ~200 lines or starts mixing topics, extract the deeper material into focused files there
 - Examples: `references/business-rules.md`, `references/integrations.md`, `references/glossary.md`, `references/<api-name>-spec.md`, `references/<persona>-tone.md`
 - Keep `AGENTS.md` as the always-on entry point with a short pointer to each reference file: e.g., "Detailed pricing rules: `references/pricing-rules.md`"
-- Hub-folder `references/` are **not synced** to the platform — they're for agent context only, just like `AGENTS.md`
+- Hub-folder `references/` are **not synced** to the platform — agent context only, like `AGENTS.md`
 
 ### Retiring the old root `AGENTS.md`
 
@@ -413,8 +413,8 @@ AGENTS.md / CLAUDE.md                    # STALE if present — an older CLI's r
 .claude/skills/wayai/                    # Claude Code skill install (provisioned by `npx skills add wayai-pro/wayai-skill --skill wayai -y`)
 ├── SKILL.md
 └── references/                          # On-demand deep-dive references (see index below)
-.opencode/skills/wayai/                  # OpenCode skill install (same provisioner; same SKILL.md + references/ layout)
-.agents/skills/wayai/                    # Neutral skill install (same provisioner; same SKILL.md + references/ layout)
+.opencode/skills/wayai/                  # OpenCode skill install (same provisioner and layout)
+.agents/skills/wayai/                    # Neutral skill install (same provisioner and layout)
 wayai-ws/                                # All WayAI config-as-code (init creates wayai-ws/hubs/)
 ├── wayai.yaml                           # Workspace manifest — the repo's ONE committed config file
 │                                        #   `organization_id:` / `organization_name:` — which org this
@@ -511,7 +511,7 @@ Examples: `Mario's Pizza` → `marios-pizza`; `Suporte Nível 2` → `suporte-ni
 
 ## Reference Documentation
 
-One reference per domain, following the hub navigation order. Concepts live in this file; open the domain's reference when you're about to author its YAML, need field-level schemas or per-provider specifics, or are debugging behavior in that domain.
+One reference per domain, in hub navigation order; when to open one: [How to use this skill](#wayai-skill).
 
 | Domain | Reference | When to read |
 |--------|-----------|--------------|
@@ -532,6 +532,7 @@ One reference per domain, following the hub navigation order. Concepts live in t
 | **Communities** | [`references/communities.md`](references/communities.md) | `wayai communities`: listing an organization's communities, reading, rotating or turning off a join link, source tags, stats, the access list and its entries' tiers (`access add --tier`, `access set-tiers`); reading rooms and posting messages, forum posts, replies and announcements with an image (`rooms`, `read`, `send`); a member reading a community's courses and lessons (`courses`); who may run it (owners and admins, members for `courses`; browser sign-in only) and its errors. Tiers: what a tier gates, entry and direct tiers, linking an entry to a member, giving tiers from a webhook with the `community_tiers` tool. Communities as code: `community.yaml` (its `admission`, `tier_managers`, `tiers` and the tiers each room names), `rules.md` and courses (`course.yaml` with its `tiers`, lesson files), room keys, names and revs, list order, how pull and push decide, conflicts, limits, `--dry-run` / `--theirs`. The web console's sections; moderation (ranks, appointing moderators, remove vs ban, reports, the log); what members see (joining and its refusals, rooms, send limits, courses, notifications and muting) |
 | **Cases** | [`references/cases.md`](references/cases.md) | A space administrator's case type folders (`type create` / `pull` / `diff` / `push`, or `cases/<space>/<type>` in the workspace), a type the CLI creates starting inactive until a person turns it on in the web app, the organization skills a type links (`type skills`) and the web app's draft review, where a draft publishes as a version or a package revision reaching new or open cases; what only a person does in the web app and the package's confidentiality. Working one case is the operator skill, `wayai-cases` ([full text](https://github.com/wayai-pro/wayai-skill/blob/main/skills/wayai-cases/SKILL.md)), installed in the case's clone |
 | **Cases** | [`references/case-type-definition.md`](references/case-type-definition.md) | Writing a case type's `type.json`: every field of the definition (phases, outputs, items, inputs, tasks, agenda groups, party roles, outcomes, case attributes) with its default and rules; how a case runs it (phase dependencies and activation, joint deliveries, input origins and what blocks submit, sign-off, approval and return, skeleton placeholders); the package's files, `tools/` and checks; the definition's, package's and space's limits and `review_too_large` |
+| **Performance** | [`references/performance.md`](references/performance.md) | A production task hub's agent on an organization's plans and indicators: the `performance` tool, the `performance_areas` setting, giving the hub a plan or an indicator, a weekly check-in nudge |
 | **Analytics** | [`references/analytics.md`](references/analytics.md) | Variable categories/types, filter operators, time analysis, query workflows |
 | **Bases** | [`references/bases/README.md`](references/bases/README.md) | **Read first for any base work** — the Data object model, the preview/promote rule, and the routing map to the files below |
 | **Bases** | [`references/bases/records.md`](references/bases/records.md) | Record-type schemas, records, the Filter DSL and `search`, datetimes, partial updates, cancellation/archival, `x-fk`, reviewed records (`x-review`) and the agent notes recipe, relationship types, relationships, batch, bulk import |
