@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.727
+version: 7.0.728
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -79,7 +79,7 @@ End with a three-line report, with no file location and no word about commits, a
 | Eval journeys (hub-as-code) — `journeys/<slug>.yaml`, flat folder | CLI (`wayai push` / `wayai pull`; pull after first create to sync step ids) |
 | Pages (a hub's small working tools over its bases, for its team or its users) — `pages/<slug>/page.yaml` + `index.html` | CLI (`wayai page new`, `wayai push` / `wayai pull`, `wayai page check`, `wayai publish`) — see [Pages](#pages) |
 | Connections — non-OAuth catalog services (Agent providers, STT/TTS, Realtime, Telegram, Resend) | CLI (auto-created from org credentials) |
-| Connections — REST API, External Resources, MCP Server | CLI (`wayai push` creates it without its key, then `wayai set-connection-credential --field <field> --stdin`) or UI — its key is entered on the connection, never an org credential |
+| Connections — REST API, External Resources, MCP Server | CLI (`wayai push` creates it without its key, then `wayai set-connection-credential --field <field> --stdin`) or UI — its key is typed on the connection, not in an org credential |
 | Connections — OAuth (WhatsApp, Instagram, MCP OAuth) | Platform UI |
 | Set/rotate a connection's credential directly (incl. production) | CLI (`wayai set-connection-credential`) or UI |
 | Org credentials — create / rotate / edit | CLI (`wayai create-credential` / `wayai update-credential`) or UI |
