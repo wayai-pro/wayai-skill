@@ -169,16 +169,47 @@ its schema's `x-archival.mode`:
 
 | Mode | Behavior |
 |---|---|
-| `immutable` | Write-once — any update is rejected |
-| `on_attribute` | Updatable until a configured terminal value |
+| `immutable` | Write-once — any update is rejected, and each record is archived soon after it is written |
+| `on_attribute` | Updatable until a configured terminal value (`archive_when: {field, values}`); a record that reaches it refuses every update and is archived |
 
 A record can also be **cancelled** — a first-class state distinct from delete — via the MCP record
 tool's `cancel` operation or REST `POST .../records/<record_type>/<id>/cancel`. There is no CLI
 `cancel` subcommand. A cancelled record can no longer be updated.
 
-Records may be **archived** automatically (on reaching a terminal/immutable state, or after long
-inactivity). An archived record stays readable and can still be cancelled, but cannot be deleted, and
+An **archived** record stays readable and can still be cancelled, but cannot be deleted, and
 re-upserting the same `external_id` creates a **new** record rather than updating the archived one.
+Nothing brings an archived record back. Archiving is automatic: at most about once an hour, while the
+base is in use, so one left idle for months archives when it is next written to. What it takes depends
+on the base's size:
+
+| What is archived | Base with up to 10,000 active records | Larger base |
+|---|---|---|
+| Records whose type's `x-archival` asks for it: `immutable`, `archive_when` (or the older `terminal_field`) | Yes | Yes |
+| Records in an end state (one with no next state) of an `x-workflow` field, when it is the type's only field with end states and `x-archival` does not ask for it | No | Yes |
+| Records nobody has written for 90 days, of any type | No | Yes, up to 1,000 each time |
+
+- **The limit counts the whole base**, every record type together: records neither deleted nor
+  archived, cancelled ones included.
+- **The 90 days count from the record's last write.** Reading, listing or referencing a record does not
+  count as activity. Writing it does, even with the same values; so does re-importing the same rows
+  regularly ([bulk import](#bulk-import)).
+- **`mode: mutable` does not prevent it** in a larger base: it turns off archiving by end state, not by
+  age.
+- **Never archived while active, at any size:** records of a type another type's `x-fk` points at, of
+  a type a trigger's `internal_write` writes to, and of a [reviewed type](#reviewed-records-x-review).
+  Cancelled records of any type stay too.
+- **A base that grows past the limit** starts archiving the next time: first every finished record it
+  had kept, and, up to 1,000 each time, the records already untouched for 90 days, until it is back
+  within the limit. Nothing warns you. If rules or reference data that rarely change must stay active,
+  keep the base within the limit, point an `x-fk` at their type, or re-import them regularly.
+- A deleted record leaves after `x-archival.retention_days` (30 by default), at any size.
+
+**A finished record stays, and stays closed.** In a base within the limit, a record in such an end state
+remains in default lists: filter on the field to leave it out. Every update to it is refused (`Record
+has reached terminal state and cannot be updated`), even one with the same values, and so is an upsert
+by its `external_id`. A [bulk import](#bulk-import) refuses the whole chunk that holds such a row, so
+leave finished records out of a file you import again. To reuse the `external_id`, delete the finished
+record first; to let finished records take updates that keep their state, set `mode: mutable`.
 
 **List queries return active records by default.** To reach archived rows through a query, add a
 condition on `archived` (`{"field":"archived","op":"eq","value":true}`) — your condition then decides
@@ -598,8 +629,9 @@ failure in place; a run that dies is resumed by hand.
   later resume.
 - **Idempotent by `external_id`.** A row whose content already matches is skipped without a write, so
   re-running a full refresh only rewrites actual changes. One exception: a matching row not written to
-  in ~45 days is rewritten anyway (version bump) to keep periodically re-imported records counted as
-  active rather than drifting into archival — so refreshes sparser than that rewrite every row.
+  in ~45 days is rewritten anyway (version bump), in a base of any size, so that periodically
+  re-imported records never reach the 90 days without a write after which a larger base
+  [archives them](#cancellation--archival) — so refreshes sparser than that rewrite every row.
 - **Every validation and archival gate applies** exactly as on normal writes: import into an
   `immutable` record type is create-only. Native record types only — a source-backed type cannot be
   bulk-written.
@@ -622,8 +654,8 @@ confirm, or asks nothing when that is none. **Off a TTY — a script, CI, or an 
 `--yes` is REFUSED, never assumed**: the prompt would have no one to answer it, so the command errors
 out rather than sweeping unattended. Pass `--yes` deliberately when you mean it. Like the import
 itself it **fires no triggers**, so a trigger that syncs deletions elsewhere will not see them. Rows
-already moved to archival storage are out of reach, so the practical undo window is roughly the
-archival cadence. **Re-importing with corrected data is usually the better fix** — rows upsert by
+already [archived](#cancellation--archival) are out of reach, and archiving can run within the
+hour, so undo promptly. **Re-importing with corrected data is usually the better fix** — rows upsert by
 `external_id`, so a corrected re-run overwrites in place.
 
 **Export.** `wayai records export <record_type> --base <base>` writes a record type's records as the
