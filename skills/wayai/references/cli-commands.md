@@ -5,6 +5,7 @@ An index of the `wayai` commands: what each is for and when to reach for it. The
 ## Table of Contents
 - [Common CLI Commands](#common-cli-commands)
 - [Reading a result](#reading-a-result)
+- [Testing past an escalation](#testing-past-an-escalation)
 - [Worktree scope](#worktree-scope)
 - [Preview and production](#preview-and-production)
 
@@ -46,7 +47,7 @@ An index of the `wayai` commands: what each is for and when to reach for it. The
 **Testing and diagnosis**
 - `wayai send-message` — the test message that verifies a change (a preview or a production hub); a file attached to it tests what the agent does with an image or a document. Whether the model sees an image depends on its provider: on a Google AI Studio connection it gets only a text reference to it.
 - `wayai alerts` — the first stop when a hub misbehaves (a reply, audio or a tool not arriving): a provider key it rejects shows here, before you read code or file a report.
-- `wayai conversations` — list or inspect conversations; `observability` shows what the agent actually received on a turn, `annotate` records a business outcome on an ended one.
+- `wayai conversations` — list or inspect conversations; `observability` shows what the agent actually received on a turn, `annotate` records a business outcome on an ended one. `claim`, `handback` and `close` handle one the AI escalated while you test a preview hub ([Testing past an escalation](#testing-past-an-escalation)).
 - `wayai delete-history` — reset test conversations, for a cold start; it cannot be undone.
 
 **Evals** ([evals.md](evals.md)) — `wayai evals` (list scenarios, or SQL over results), `wayai run-eval` (spends LLM usage: a full run asks first, per [Decide vs ask](../SKILL.md#decide-vs-ask)), `wayai eval-results`, and `wayai eval` (capture a conversation as a scenario or a journey, stop or delete sessions, place scored voice calls; `eval call` asks first too). Journeys are hub-as-code: edit `journeys/<slug>.yaml` and push; pull after a first create to sync step ids.
@@ -78,6 +79,19 @@ Where you read a command's outcome to decide your next step, add `--json`. Eight
 - **Minimum CLI: 0.3.450,** the first version in which all eight carry it. An older CLI lacks it on some of them: the every-session update ([SKILL.md → State machine](../SKILL.md#state-machine) row 1) brings it current.
 
 Other commands also take `--json` (`status`, `list`, `alerts`, `conversations`, `analytics`, the data namespaces, …) and print their data as JSON, outside this contract.
+
+## Testing past an escalation
+
+When the AI hands your test conversation to the team, `wayai send-message` stores the message and answers `skipped`, unless the hub has a Copilot: the AI no longer answers that conversation, and on a chat hub every further message goes to it. Act on it yourself, on the preview hub:
+
+| To | Run |
+|----|-----|
+| Go on testing the AI in the same conversation | `wayai conversations <id> handback` |
+| End it, so a chat hub's next message starts a new conversation | `wayai conversations <id> close` |
+| Take it as a team member would, to check the claim itself | `wayai conversations <id> claim` |
+| Erase it | `wayai delete-history --conversation-id <id>` |
+
+Replying as the team has no command: do it in the [Support inbox](support-inbox.md), where a production hub's conversations are handled too.
 
 ## Worktree scope
 
