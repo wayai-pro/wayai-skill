@@ -84,7 +84,7 @@ What the statuses, transitions, outcomes and lanes are, and how a builder sets t
 
 ## Claiming a Conversation
 
-**`https://app.wayai.pro/support/<conversationId>`** opens one conversation. Its header names the contact and the hub, and shows badges for its status (Agent, Team or Ended), its kanban status, and who holds it.
+**`https://app.wayai.pro/support/<conversationId>`** opens one conversation. Its header names the contact and the hub, and shows badges for its status (Agent, Team or Ended), its kanban status, the outcome it was closed with, and who holds it.
 
 **A team member replies only to a conversation they hold**, and claiming needs a seat on one of the hub's teams ([Who Has Support](#who-has-support)).
 - **Claim** makes the person responsible for the conversation, and is offered on any open conversation they don't hold, including one the AI is handling. The conversation moves to the team, so the AI stops answering the customer, and the message box opens.
