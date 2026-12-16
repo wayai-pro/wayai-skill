@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.747
+version: 7.0.748
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -44,7 +44,7 @@ Ask first, or hand the step to the person, only for these kinds of things (categ
 
 - a secret (a key, token or password) — never ask for one the organization already holds;
 - a sign-in, or a one-time step only a person can do in the app (an OAuth connection);
-- a write to production or to anything live (publish, a community push, a base promote);
+- a write to production or to anything live (a hub or app publish, a community push, a base promote);
 - an irreversible delete;
 - spending beyond the task (`wayai eval call`, a full `run-eval`);
 - a scope refusal ([Worktree scope](#worktree-scope));
@@ -201,7 +201,7 @@ Each agent lists its own tools in `agents/<slug>.yaml` under `tools:`:
 - `mcp`: an MCP server's tools, assigned one by one.
 - `delegation`: hand the conversation to an agent or a team, consult an advisor, or ask a consultant or another hub (`start_consult_thread`, `delegate_to_hub`, set in files only).
 
-Decide before building:
+Decide first:
 
 - **The fewest tools that do the job.**
 - **What a consult to another hub carries** (`context_boundary`): the request only, a summary, or the whole customer transcript. Hubs differ in who may see it: choose it each time.
@@ -214,7 +214,7 @@ Read [`references/agents/native-tools.md`](references/agents/native-tools.md) be
 
 **Kanban statuses** are a hub's workflow stages for its conversations, shown on the board. **States** are structured data agents read and write, per conversation or per user.
 
-Decide before building:
+Decide first:
 
 - **The stages and their slugs.** A slug is permanent and is what instructions and tools name; the display name can change.
 - **Which stage ends the conversation.** Entering the terminal status (at most one) closes it, from the board too.
@@ -234,7 +234,7 @@ Read [`references/skills.md`](references/skills.md) before writing or linking a 
 
 A **base** is the organization's system of record: the structured records its hubs act on (customers, orders, bookings), the links between them, and files, the organization's documents included. Reach for one when an assistant or a page must keep or look up business data; a hub's own settings and skills stay in the hub.
 
-Decide before building:
+Decide first:
 
 - **The record types and their ids.** An id is permanent: no rename, only a new one and a migration. Pick stable lowercase slugs.
 - **Who reaches which records.** A customer-facing assistant or a user page reaches only the records tied to its person, and those marked shared. A rule by class, region or person is declared on the record type.
@@ -252,7 +252,7 @@ On every base task:
 
 An **eval** runs the real agent, with its real tools, on a scenario and scores the reply. Use evals to test a change before it ships; to see how a live hub does, use [Analytics](#analytics).
 
-Decide before building:
+Decide first:
 
 - **Scenarios** (`evals/`) for single cases, **journeys** (`journeys/`, captured from a real conversation) for whole flows.
 - **An eval that writes data** starts from a base fixture (`fixture:`), so each run starts clean.
@@ -264,7 +264,7 @@ Read [`references/evals.md`](references/evals.md) before writing or running eval
 
 An **automation** starts work on its own: a **trigger** (a schedule; on a task hub also a hub event or a webhook) fires for a **target** (a contact list; on a task hub also none), and an **action** runs for each contact: send a message (chat hubs) or run an agent on written instructions.
 
-Decide before building:
+Decide first:
 
 - **The combination:** what a hub can save depends on its type ([What a Hub Can Save](references/automations.md#what-a-hub-can-save)).
 - **Who it reaches:** contacts and org lists are the organization's contact book, never `hub.yaml`; a hub list (`contact_lists:`) filters it.
@@ -280,9 +280,9 @@ Read [`references/automations.md`](references/automations.md) before writing an 
 
 ## Pages
 
-A **page** is a small working tool a hub offers its team or its users: a back-office review queue, a customer checking their own orders. It is one self-contained HTML file plus a manifest in `pages/<slug>/`, and it reads and writes the hub's bases only through the Base Toolset tools its manifest names. Reach for a page when people need to see or change records themselves; for a conversation, use an agent.
+A **page** is a small working tool a hub offers its team or its users: a back-office review queue, a customer checking their own orders. It is one self-contained HTML file plus a manifest in `pages/<slug>/`, reading and writing the hub's bases only through the Base Toolset tools its manifest names. Use a page when people need to see or change records themselves; for a conversation, an agent.
 
-Decide before building:
+Decide first:
 
 - **The audience.** `team`: the people who see the hub's conversations. `users`: the hub's signed-in users, each reaching only their own and shared records, read-only unless the manifest allows writes.
 - **The tools it calls.** They must already be synced on a Base Toolset or, for a team page, MCP Server connection; a user page's toolsets must meet the customer-facing rules.
@@ -293,9 +293,9 @@ On every page task:
 - `pages/` is the hub's whole set of pages: deleting a page's folder deletes the page on push.
 - A page has no network but listed cdnjs libraries, and must work without web-only host features.
 - Start with `wayai page new <slug>`; after each push, run `wayai page check <slug>`.
-- An org's **apps** hold pages outside hubs: `wayai app` ([Apps](references/pages.md#apps)).
+- An org's **apps** hold pages outside hubs: `wayai app` ([Apps](references/pages.md#apps)). Show the person `wayai app publish`'s list and have their OK before it publishes.
 
-**Read [`references/pages.md`](references/pages.md) before writing or changing a page**: the manifest, who sees a page and where, page cards, the messages a page may send, the design guide, the sandbox and the limits.
+**Read [`references/pages.md`](references/pages.md) before writing or changing a page**: the manifest, who sees a page and where, page cards, messages, the design guide, the sandbox and the limits.
 
 ## Analytics
 
@@ -387,8 +387,8 @@ Read [`references/retiring-root-agents-md.md`](references/retiring-root-agents-m
 
 ## Common CLI Commands
 
-Each command prints its own flags and examples: `wayai <command> --help`, which runs nothing. [`references/cli-commands.md`](references/cli-commands.md) indexes every command (what it is for, when to reach for it). `pull`/`push` are one verb each, routed by workspace subtree; `wayai publish` promotes a hub while `wayai bases promote` promotes a base, and the two are never substituted for each other.
-Before running a command you have not used in this session, read its index entry and its `--help`.
+Each command prints its own flags and examples: `wayai <command> --help`, which runs nothing. [`references/cli-commands.md`](references/cli-commands.md) indexes every command and when to use it. `pull`/`push` are one verb each, routed by workspace subtree; `wayai publish` promotes a hub, `wayai app publish` an app, `wayai bases promote` a base: never one for another.
+Before a command you have not used in this session, read its index entry and its `--help`.
 
 ### Worktree scope
 

@@ -18,7 +18,7 @@ An organization can also hold pages outside any hub, grouped in **apps**: [Apps]
 - [Page Cards](#page-cards)
 - [Push, Pull, Diff and Publish](#push-pull-diff-and-publish)
 - [Checking a Page](#checking-a-page)
-- [Apps](#apps): [An App's Connections](#an-apps-connections), [Moving a Hub's Page to an App](#moving-a-hubs-page-to-an-app)
+- [Apps](#apps): [Publishing an App](#publishing-an-app), [An App's Connections](#an-apps-connections), [Moving a Hub's Page to an App](#moving-a-hubs-page-to-an-app)
 - [Writing a Page as an MCP Apps View](#writing-a-page-as-an-mcp-apps-view)
 - [Live Refresh](#live-refresh)
 - [Designing a Page](#designing-a-page)
@@ -268,8 +268,8 @@ It exits 1 unless the page initialized, raised no error, and every call it sent 
 An **app** is a group of up to 20 pages that belongs to the organization rather than to a hub, opened together by the organization's teams. Each app has a **preview** side, where its pages are written and checked, and a **production** side, which a promotion updates.
 
 **Who does what, and where.**
-- **In the web app** (Settings › Apps), an owner or admin of the organization creates an app, chooses the hubs whose conversation and agent figures it reads, adds the [organization connections](#an-apps-connections) its pages call, chooses which organization teams open each side, sets its access values, promotes the preview to production, and deletes it.
-- **With the CLI**, you write its pages: `wayai app pull`, edit, `wayai app push`, then `wayai page check <slug> --app <folder>`. A push reaches the preview only; production takes pages from a promotion.
+- **In the web app** (Settings › Apps), an owner or admin of the organization chooses the hubs whose conversation and agent figures an app reads, adds the [organization connections](#an-apps-connections) its pages call, chooses which organization teams open each side, sets its access values, and deletes it. The CLI writes none of these. They can also create, rename and promote an app there.
+- **With the CLI**, you create it (`wayai app create`), write its pages (`wayai app pull`, edit, `wayai app push`, then `wayai page check <slug> --app <folder>`), and publish it (`wayai app publish`), which promotes the preview to production. A push reaches the preview only. [Publish only with the person's OK](#publishing-an-app).
 - **Who opens it:** the organization's owners and admins, and the members of the organization teams the side admits. On web they open it from the navigation bar's **Apps** entry: its switcher lists the apps each person may open, grouped by organization, with **Manage apps in Settings** for the organization's owners and admins, and lists the chosen app's pages, each opening beside the list at `/pages/org/<org_id>/<app_id>/<slug>`. An app's page there takes no params, opens no other page, and is not refreshed while open when the app changes. In the mobile app the **Apps** tab's switcher lists the same apps, each group under its organization's name, and opens an app's page in a full-screen sheet over the tab, as on web; it has no **Manage apps in Settings**, and a link to `/pages/org/...` opens on web, never in the app. `wayai page check --app` runs them from the CLI.
 
 **The folder.** One folder per app under the organization's folder:
@@ -283,7 +283,7 @@ org/apps/<app-folder>/
         └── index.html
 ```
 
-- **`app.yaml`** holds `app_id` (the preview side's id), and, as the last pull read them, `name`, `production_app_id` and `declared_hub_ids` (the hubs it reads). A push sends only `pages/`: change the rest in Settings › Apps.
+- **`app.yaml`** holds `app_id` (the preview side's id), and, as the last pull read them, `name`, `production_app_id` and `declared_hub_ids` (the hubs it reads). A push sends only `pages/`: `wayai app rename` changes the name, Settings › Apps the hubs.
 - **The `pages/` folder is the app's whole list.** A push sends every page folder in it, so removing a page's folder deletes that page, and an app folder with no `pages/` (or an empty one) deletes every page. Each page folder follows a hub's rules ([Folder Layout](#folder-layout)): both files, the folder named by the slug, your other files left alone.
 - **A first pull names the folder after the app** (`Finance dashboards` → `finance-dashboards`), and refuses when a folder of that name holds anything else. Rename the folder freely afterwards: `app.yaml` names the app.
 
@@ -291,15 +291,21 @@ org/apps/<app-folder>/
 
 ```bash
 wayai app list                         # the apps, both sides' ids, and the folder holding each
+wayai app create "Finance dashboards"  # both sides, empty; prints what a person still sets, with the link
 wayai app pull "Finance dashboards"    # first pull: by name or either side's id
 wayai app diff finance-dashboards      # what a push would change
 wayai app push finance-dashboards      # asks first; -y skips the question
 wayai page check overview --app finance-dashboards
+wayai app status finance-dashboards    # both sides, and what a publish would change or be refused for
+wayai app publish finance-dashboards   # shows the list, then asks
 ```
+
+- **`create`** run again with the same name answers the app you already made, never a second one. `wayai app rename <app> "<new name>"` renames both sides; the folder keeps its name.
+- **`status`** changes nothing. It shows each side's pages, the teams that open it, its organization connections by name and the hubs it reads; never an address, a credential or a person's email.
 
 - **`diff` and `push`** take the folder or the app's id; with none, the folder you are in, or the only app folder. The platform decides what changes: pages created (`+`), changed (`~`, with the fields, `html` among them) and deleted (`-`), and each page it refuses (`!`), which a push writes none of, keeping the page the app holds. A push with refusals or failures exits 1.
 - **`pull`** writes the preview's pages, removing `page.yaml` and `index.html` of a page the app no longer holds. When the folder's pages differ from the preview's, it lists the differences and asks first; `-y` skips the question.
-- **Access.** `list`, `pull` and `diff` take read access to the organization; `push` its write access, and, from a sign-in, a two-step code (`wayai 2fa verify`) when you or the organization turned two-step verification on. Your browser sign-in or an API token with those grants works; `wayai page check --app` takes your browser sign-in only.
+- **Access.** `list`, `pull` and `diff` take read access to the organization, the others its write access. `create`, `push` and `publish` ask a sign-in for a two-step code (`wayai 2fa verify`) when you or the organization turned two-step verification on. Your browser sign-in or an API token with those grants works, but `create`, `rename` and `wayai page check --app` take your browser sign-in only, and a token's `status` and `publish` name teams and hubs by id and show no organization connections.
 
 **What an app's page may hold.** Everything a hub's team page may, with these differences; a push refuses a page that breaks one, naming why:
 
@@ -310,15 +316,25 @@ wayai page check overview --app finance-dashboards
   - **The page's tools that change data.** The base still refuses a write to a record outside the `write` values that the app and the person both hold, where an access dimension scopes the record type; on any other record type there is no such limit. It records each write as made by the person.
   - **Its [MCP Server tools](#mcp-server-tools)**, the ones declared `read` too. They act with the organization's credential, and access values never reach the other system: every member can do there whatever the tool does.
 
-  It reaches production only by a promotion, never by a push. `wayai app diff` lists it among a page's changed fields. In Settings › Apps such a page is marked **Teams can change data**, and before a promotion is confirmed, **Promote** lists the pages it opens to the teams' changes, those it closes, and the teams that open production. A team added to production later can change data through the pages already marked there too.
+  It reaches production only by a promotion, never by a push. `wayai app diff` lists it among a page's changed fields. In Settings › Apps such a page is marked **Teams can change data**, and before a promotion is confirmed, **Promote** lists the pages it opens to the teams' changes, those it closes, and the teams that open production, as `wayai app publish` does. A team added to production later can change data through the pages already marked there too.
 - **Which records a viewer reaches:** those that the app's own access values and the viewer's both admit ([who sets each layer](bases/access.md#who-sets-each-layer)): a member of the organization's own values, anyone else's on the organization teams that admit them. On record types an access dimension scopes, an app with no values reaches nothing.
 - **No live refresh.** An app's page never hears that a base changed, so its `wayai.refresh` does not rise ([Live Refresh](#live-refresh)): read again after the page's own writes, and when the viewer asks.
+
+### Publishing an App
+
+`wayai app publish` first prints what production would change, and which pages let the production teams' members edit records or use an external system's tools: those this publish opens to them (`NEW`), those whose tools it changes, and those open already. It can open the organization's data to a whole team, so **the person decides, never you**:
+
+1. Run `wayai app publish <folder>`. With no terminal it publishes nothing: it prints the list and the exact command to run once a person agrees.
+2. Tell the person, in their words, what changes, which pages the teams will be able to edit or use an external system through, which teams those are, and which of it is new. Ask for their OK.
+3. Once they give it, run the printed command. The digest stands for that list: if the app changed meanwhile, nothing is published and the new list is printed. Go back to step 2 with it; never publish a list they have not seen.
+
+A line starting with `!` is something a publish would be refused for now: fix it, or hand it over when it is a connection, a team or a hub.
 
 ### An App's Connections
 
 An app holds no connection of its own: it references connections the organization holds (Settings → Organization → Connections), and gets the organization's copy of each.
 
-- **Who adds one, and where.** An owner or admin of the organization, in the web app, with two-step verification where the organization asks for it: `https://app.wayai.pro/settings/organizations/<org_id>/apps/<app_id>`, **Connections**. It shows what the preview and production each use, adds and removes on the preview only, and says what a connection still needs before a page can call it. Removing one names the preview's pages that call it, whose calls then stop. The CLI neither shows nor changes an app's connections.
+- **Who adds one, and where.** An owner or admin of the organization, in the web app, with two-step verification where the organization asks for it: `https://app.wayai.pro/settings/organizations/<org_id>/apps/<app_id>`, **Connections**. It shows what the preview and production each use, adds and removes on the preview only, and says what a connection still needs before a page can call it. Removing one names the preview's pages that call it, whose calls then stop. `wayai app status` names an app's connections; the CLI changes none.
 - **What is refused.** A connection whose environment, or whose credential's, does not match the side's: a `production` one is refused on the preview. Tags are not checked: an app has none.
 - **Promotion carries the references.** Production takes the preview's, and each Base Toolset connection reaches the base bound for production there. A promotion is refused, changing no page, while a reference it would add is for preview only, its copy has not reached production (promote again) or does not fit beside those production holds, or a page names a connection the preview no longer references. A reference the preview no longer has leaves production once the pages are promoted.
 - **Before a page can call one.** An owner or admin binds the Base Toolset connection to a base for each environment and syncs its tools (Settings → Organization → Connections). An MCP Server connection has its credential set, or its sign-in made, and its tools synced there. Until a connection's tools are synced, a push refuses a page that names one.
@@ -326,7 +342,7 @@ An app holds no connection of its own: it references connections the organizatio
 
 ### Moving a Hub's Page to an App
 
-Nothing moves a page by itself: you copy its files into an app's folder, change what an app does differently, and delete the hub's page last. Go in this order, and check each step before the next: an app is created, given teams and connections, and promoted by a person in the web app. Replace `<org_id>` with the organization's id, and `<app_id>` with the preview id `wayai app list` prints.
+Nothing moves a page by itself: you copy its files into an app's folder, change what an app does differently, and delete the hub's page last. Go in this order, and check each step before the next: a person gives the app its teams and connections in the web app, and decides when it is published. Replace `<org_id>` with the organization's id, and `<app_id>` with the preview id `wayai app list` prints.
 
 1. **Decide whether the page fits an app** (you). Read its `page.yaml` and `index.html`. Keep it in the hub when it:
    - is a user page (`audience: users`);
@@ -336,7 +352,7 @@ Nothing moves a page by itself: you copy its files into an app's folder, change 
    A page that only *uses* `wayai.refresh` fits, once it also reads again by itself (step 6). *Check:* tell the person who loses what: the hub's own admins and team users open the app only through an organization team, and then change data, or use an MCP Server tool, only when the page sets `team_writes: true`.
 2. **Have the organization hold the connection** (an owner or admin; you hand over the link). For each `connection:` in `page.yaml`: if its entry in `hub.yaml` has an `org_connection_id`, the organization already holds it. Otherwise they create it at `https://app.wayai.pro/settings/organizations/<org_id>/connections`: a Base Toolset bound to the base's toolset for preview and for production, or an MCP Server with its credential or sign-in; then **Sync tools**. Its environment, and its credential's, must be both, or the app cannot use it on both sides. *Check:* its page shows both bindings (or the sign-in) and lists every tool `page.yaml` names, turned on.
 3. **Find or create the organization team** (an owner or admin). The CLI cannot read organization teams: ask them to open `https://app.wayai.pro/settings/organizations/<org_id>/teams` and say whether one holds the right people. If none does, they create it there and add each person by email. When the base has access dimensions, they also set each person's **Access values** on the team: without them, someone who is not a member of the organization sees none of the records those dimensions scope, and with **read** values alone changes none, and values on a hub's own team do not carry over. An organization member's own values apply instead. A team is for production hubs only unless they choose **Production and preview hubs**, and only such a team can open an app's preview. *Check:* they read you the team's name and members. One marked **Invited** has not accepted the invitation WayAI emailed them: no app or hub admits them until they sign up or sign in with that address, which lets them in wherever the team already is. An invitation lasts 30 days: past that, remove the address from the team and add it again.
-4. **Create the app and fill it in** (an owner or admin). At `https://app.wayai.pro/settings/organizations/<org_id>/apps` they create it, then on its page: under **Connections**, add each connection of step 2 to the preview; under **Who opens it**, add the team to the preview and to production, each on its own; under **Hubs it reads**, choose the hubs if the page shows conversation or agent figures; and set **Access values** when the base has access dimensions. An app may already exist: one holds up to 20 pages. *Check:* `wayai app list` shows it, and its **Connections** says nothing is missing beside any of them.
+4. **Create the app** (you): `wayai app create "<name>"`, which prints its page's link. An app may already exist: one holds up to 20 pages. **Then have it filled in** (an owner or admin), on that page: under **Connections**, add each connection of step 2 to the preview; under **Who opens it**, add the team to the preview and to production, each on its own; under **Hubs it reads**, choose the hubs if the page shows conversation or agent figures; and set **Access values** when the base has access dimensions. *Check:* `wayai app status "<name>"` names the connections, the teams on both sides and the hubs, and they say **Connections** shows nothing missing beside any of them.
 5. **Pull it** (you): `wayai app pull "<app name>"`. *Check:* `org/apps/<app-folder>/app.yaml` exists.
 6. **Copy the page and adjust it** (you). Copy `hubs/<hub-folder>/pages/<slug>/` to `org/apps/<app-folder>/pages/<slug>/`, leaving the hub's in place.
    - In `page.yaml`: delete `teams`, `show_in_conversation` and `allow_messages`; keep `team_writes: true` only if everyone on the teams that open the app is to change data through the page, or use its MCP Server tools ([what it opens](#apps)); and set each `connection:` to the organization connection's name.
@@ -344,7 +360,7 @@ Nothing moves a page by itself: you copy its files into an app's folder, change 
 
    *Check:* `wayai app diff <app-folder>` lists `+ page <slug>` and no `!` line. A `!` line about a connection or a tool sends you back to step 2 or 4.
 7. **Push and run it** (you): `wayai app push <app-folder>`, then `wayai page check <slug> --app <app-folder>` (add `--images` to look at it). *Check:* the report passes. It runs as you, so also have someone from the team open the preview: they see the records they should, **View only** unless the page sets `team_writes: true`; when it does, have them save a change and try one outside their values. Records missing for them and not for you are their access values (step 3); missing for everyone, the app's (step 4). Preview reads the base bound for preview.
-8. **Promote** (an owner or admin): **Promote** at `https://app.wayai.pro/settings/organizations/<org_id>/apps/<app_id>`. It carries the pages, the hubs it reads and the connections, never the teams. They read the list it shows before they confirm ([what it opens](#apps)). *Check:* someone from the team opens `https://app.wayai.pro/pages/org/<org_id>/<production_app_id>/<slug>` and confirms the production records (`wayai app list` prints the production id). Until then, go no further.
+8. **Publish** (you, with an owner's or admin's OK on the list): `wayai app publish <app-folder>`, as [Publishing an App](#publishing-an-app) says. It carries the pages, the hubs it reads and the connections, never the teams. *Check:* someone from the team opens `https://app.wayai.pro/pages/org/<org_id>/<production_app_id>/<slug>` and confirms the production records (`wayai app list` prints the production id). Until then, go no further.
 9. **Retire the hub's page** (you), once that person has confirmed. Look first for what still points at it: an agent's `open_page`, another page's `wayai/open-page`, saved links, which do not follow the page. Delete `hubs/<hub-folder>/pages/<slug>/`, keeping the `pages/` folder even when it is now empty (a hub folder without one deletes no page), then `wayai diff`, `wayai push` and `wayai publish`. *Check:* `wayai diff` lists `- <slug>` under **Pages:** and nothing else you did not mean, and the publish summary lists the page as removed. Remove the hub's own connection only when nothing else in the hub uses it.
 
 ## Writing a Page as an MCP Apps View
