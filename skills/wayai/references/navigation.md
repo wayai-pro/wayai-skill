@@ -108,6 +108,9 @@ Drill-down. Each level has a sibling-switcher dropdown and a "+ New" affordance.
 | `/settings/organizations/[orgId]/contacts` | The organization's contact book: contacts, org lists, CSV import and account links (see [automations.md](automations.md#the-contact-book)) |
 | `/settings/organizations/[orgId]/communities` | The organization's communities (the tab shows once it owns one) |
 | `/settings/organizations/[orgId]/communities/[communityId]/[section]` | A community's settings: `rooms` (the default), `rules` (General), `link`, `access`, `tiers`, `members`, `moderators`, `reports`, `bans`, `log`, `stats`, `courses` (see [communities.md → The web console](communities.md#the-web-console)) |
+| `/settings/organizations/[orgId]/apps` | The organization's apps, for its owners and admins: create one, or open one at `/apps/[appId]` (the id `wayai app list` prints as its preview) to set its hubs, connections, teams and access values, promote it or delete it (see [pages.md → Apps](pages.md#apps)) |
+| `/settings/organizations/[orgId]/teams` | The organization's teams, for its owners and admins: create one, or open one at `/teams/[teamId]` to add people by email, set their access values and see the hub teams linked to it (see [hub-and-agent-yaml.md → Organization teams](hub-and-agent-yaml.md#organization-teams)) |
+| `/settings/organizations/[orgId]/connections` | The MCP Server and Base Toolset connections the organization holds for its hubs and apps, for its owners and admins, each at `/connections/[connectionId]` (see [connections.md](connections.md#referencing-an-organization-connection)) |
 | `/settings/organizations/[orgId]/administrators` | Org admin members |
 | `/settings/organizations/[orgId]/access` | The organization's access dimensions and values, and the values of its members and production hubs (see [bases/access.md](bases/access.md)) |
 

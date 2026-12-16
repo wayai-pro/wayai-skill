@@ -572,11 +572,12 @@ class:
 | Hub public values | The same | Settings → Organization → Access → Hubs → **Public values** | Reaches nothing |
 | Hub admin values | An organization admin, signed in as a person (a hub admin never sets their own) | Hub → Users → the admin → **Access values** | Reaches nothing |
 | Hub team member values | A hub admin, signed in as a person: one assignment per person per team | Hub → Users → the team member → **Access values** | Reaches nothing |
-| Organization team member values | An organization admin, signed in as a person: one assignment per person per organization team, carried to every hub team linked to it | Not in the app yet | Reaches nothing |
+| Organization team member values | An organization admin, signed in as a person: one assignment per person per organization team, carried to every hub team linked to it, and used in every [app](../pages.md#apps) the team opens | Settings → Organization → Teams → the team → the member → **Access values** | Reaches nothing |
+| App values | An organization admin, signed in as a person: one assignment per app, for both its sides. They narrow what its pages reach for each viewer | Settings → Organization → Apps → the app → **Access values** | Reaches nothing |
 | Hub user values | A hub admin, signed in as a person | Hub → Users → the hub user → **Access values** | Reaches nothing |
 | Agent values | A hub admin, on a **preview** hub, or an API token holding `hub:admin` | The agent's page in the app, or `access_values` in `agents/<slug>.yaml` with `wayai push` | **Narrows nothing**: the agent reaches what its hub and the person it serves reach |
 
-- **People's values are a person's to assign.** An API token is refused every assignment but an agent's, whatever its permissions. The CLI assigns agent values only (`access_values`); every other layer is set in the app, except organization team member values, which cannot be set there yet.
+- **People's values are a person's to assign.** An API token is refused every assignment but an agent's, whatever its permissions. The CLI assigns agent values only (`access_values`); every other layer is set in the app.
 - **A preview hub uses its production hub's hub values and public values**, so they are set on the production hub. A preview never published has none, and reaches nothing.
 - **Agent values are config**: set on the preview hub, carried to production by `wayai publish`, and shown read-only on production. In `agents/<slug>.yaml`, leaving `access_values` out keeps what is stored, `null` clears it (the agent narrows nothing again), and an assignment replaces it whole. A push that changes them needs `hub:admin` on the hub.
 - **Hub user values** go only on a hub user whose access was granted, never on a contact recorded automatically when they wrote in, and never hold `*`.
