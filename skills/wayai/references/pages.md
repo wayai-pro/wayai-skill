@@ -1,6 +1,6 @@
 # Pages
 
-A **page** is a small working tool a hub offers its people: a coach entering swim-meet results at the pool, a back-office review queue, an athlete checking their own results. It is one self-contained HTML file plus a manifest. The page reads and writes the hub's [bases](bases/README.md) through the hub's **Base Toolset** connections ([connections.md](connections.md#base-toolset)), calling only the toolset tools its manifest names. A team page may also call tools of the hub's **MCP Server** connections, on the hub's own credential ([MCP Server Tools](#mcp-server-tools)). A page is an [MCP Apps](https://blog.modelcontextprotocol.io/posts/2026-01-26-mcp-apps/) view, and WayAI is its host. A coding agent that knows MCP Apps already knows the page API.
+A **page** is a small working tool a hub offers its people: a coach entering swim-meet results at the pool, a back-office review queue, an athlete checking their own results. It is one self-contained HTML file plus a manifest. The page reads and writes the hub's [bases](bases/README.md) through the hub's **Base Toolset** connections ([connections.md](connections.md#base-toolset)), calling only the toolset tools its manifest names. A team page may also call tools of the hub's **MCP Server** connections, on the hub's own credential or with each person's own account ([MCP Server Tools](#mcp-server-tools)). A page is an [MCP Apps](https://blog.modelcontextprotocol.io/posts/2026-01-26-mcp-apps/) view, and WayAI is its host. A coding agent that knows MCP Apps already knows the page API.
 
 Pages are hub config: you write them in the hub folder, push them to a preview with `wayai push`, and publish them with the rest of the hub. Each page serves one audience: the hub's **team**, or its **users**, each of whom reaches only their own records and shared ones ([User Pages](#user-pages)).
 
@@ -106,18 +106,20 @@ The platform decides whether a Base Toolset tool reads or writes from the toolse
 
 ### MCP Server Tools
 
-A team page may call a tool of one of the hub's MCP Server connections ([connections.md](connections.md#mcp-server)), beside its Base Toolset tools: one page can combine a base with other systems. An app's page calls those of the organization connections the app references ([An App's Connections](#an-apps-connections)), the same way. Its entry states `credential: hub`, and may state `kind` and an `alias`:
+A team page may call a tool of one of the hub's MCP Server connections ([connections.md](connections.md#mcp-server)), beside its Base Toolset tools: one page can combine a base with other systems. An app's page calls those of the organization connections the app references ([An App's Connections](#an-apps-connections)), the same way. Its entry states `credential: hub` or `credential: viewer`, and may state `kind` and an `alias`:
 
 ```yaml
 tools:
   - { connection: swim-base, tool: search }
   - { connection: crm, tool: search, alias: crm_search, credential: hub, kind: read }
+  - { connection: erp, tool: my_orders, credential: viewer, kind: read }
 ```
 
-- **`credential: hub`:** every call carries the connection's own credential, so it acts with the hub's account on that system, and the system cannot tell the people using the page apart. A connection each person signs in to themselves ([connections.md](connections.md#referencing-an-organization-connection)) refuses such a call. Only a person who may write on the page may call it, whatever its `kind`; a person who may only read is refused, with nothing sent. On an app's page the credential is the organization's, and the members of the teams that open the app may call it only when the page sets `team_writes: true`. `credential: viewer`, each person's own account, is not available yet: push refuses it.
+- **`credential: hub`:** every call carries the connection's own credential, so it acts with the hub's account on that system, and the system cannot tell the people using the page apart. A connection each person signs in to themselves ([connections.md](connections.md#referencing-an-organization-connection)) refuses such a call. Only a person who may write on the page may call it, whatever its `kind`; a person who may only read is refused, with nothing sent. On an app's page the credential is the organization's, and the members of the teams that open the app may call it only when the page sets `team_writes: true`.
+- **`credential: viewer`:** every call carries the account of the person using the page, which they connected themselves, so the system decides what that person may read and change. Only on a connection each person signs in to ([Each Person's Own Account](#each-persons-own-account)). A person who may only read on the page calls only the tools declared `kind: read`; one who may write on the page (`wayai.viewerLevel: "write"`) calls every one, and the system still decides for them.
 - **`kind`:** `read`, `write` (the default) or `delete`. The builder declares it, since the platform cannot know what another system's tool does. On web and in the mobile app the host asks the person to confirm a `delete` before it is sent; a wrong `kind` is not caught.
 - **`alias`:** the name the page calls the tool by, `tools/list` names it by, and the host confirms it by. Give one when two connections share a tool name.
-- **Push and publish refuse** such an entry on a user page, `kind` or `credential` on a Base Toolset tool, `notify: summary` on it, an MCP Server tool that states no `credential`, a tool the connection's synced tool list lacks or has turned off, and a connection whose URL is one of WayAI's own data hosts (reach a base through a Base Toolset connection). Publish judges the entry against production's own connections, and a page it refuses fails the publish.
+- **Push and publish refuse** such an entry on a user page, `kind` or `credential` on a Base Toolset tool, `notify: summary` on it, an MCP Server tool that states no `credential`, `credential: viewer` on a connection people do not each sign in to, a tool the connection's synced tool list lacks or has turned off, and a connection whose URL is one of WayAI's own data hosts (reach a base through a Base Toolset connection). Publish judges the entry against production's own connections, and a page it refuses fails the publish.
 - **Never noted:** the agent hears nothing of a call to an MCP Server tool, so its `notify` stays `none`.
 
 **What a call answers.** The tool's text blocks, its `structuredContent` when that is an object, and its own `isError`. Images, files and any other kind of block are dropped. An answer over **1 MiB** is not read: the call answers `isError` saying so, and the tool may already have run, so keep such a tool's answers small (page through results). Arguments are checked against the tool's schema from the connection's last sync, which is no bound on what the system accepts. A connection that is down, refuses or has lost its credential answers only its own calls with `isError`; the page and its other tools keep working, so show the error beside that system's part of the page.
@@ -126,14 +128,37 @@ tools:
 
 **No live refresh.** WayAI never hears of a change in another system, so `wayai.refresh` never rises for one. Read again after the page's own writes, and when the person asks.
 
-**Which connections the page has.** The host context's `wayai.connections` lists each MCP Server connection the page declares, in `page.yaml`'s order, as `{ connection, credential }` (`credential: "hub"` today). Whether the person may call a `hub` one is `wayai.viewerLevel`: only at `write`. An older app version sends no `wayai.connections`, so read it when present and otherwise call the tools and show what they answer:
+**Which connections the page has.** The host context's `wayai.connections` lists each MCP Server connection the page declares, in `page.yaml`'s order, as `{ connection, credential }`, and on a `viewer` one `connected` too ([Each Person's Own Account](#each-persons-own-account)). Whether the person may call a `hub` one is `wayai.viewerLevel`: only at `write`. An older app version sends no `wayai.connections`, or no `connected`, so read them when present and otherwise call the tools and show what they answer:
 
 ```js
 const crm = (hostContext.wayai.connections || []).find((c) => c.connection === 'crm');
 const canCallCrm = hostContext.wayai.viewerLevel === 'write';   // true for a `hub` connection
+const erp = (hostContext.wayai.connections || []).find((c) => c.connection === 'erp');
+const erpReady = erp?.connected !== false;                       // a `viewer` connection: false until they connect
 ```
 
-**From the CLI.** [`wayai page check --external`](#checking-a-page) calls them as you; without it, nothing is sent to that system. Any other `wayai login` session is refused such a call, and a `delete` is never sent from one.
+**From the CLI.** [`wayai page check --external`](#checking-a-page) calls the `hub` ones as you; without it, nothing is sent to that system. Any other `wayai login` session is refused such a call, and a `delete` is never sent from one. A `viewer` one is never called from the CLI, with `--external` too: only the person, in the WayAI web or mobile app, uses their own account.
+
+#### Each Person's Own Account
+
+A `credential: viewer` tool calls the other system as the person using the page, with the account they connected to it themselves ([connections.md](connections.md#referencing-an-organization-connection)). An organization admin first marks the connection as one each person signs in to; each person then connects under Settings › Account › Your connections, where they can also stop letting pages use the account, or disconnect. Nobody connects for them.
+
+- **Never anyone else's account.** A call is made with the account of the person signed in to the WayAI app, never one the page names, never the hub's or the organization's credential, and never another person's: when they have not connected, have not let pages use it, or their sign-in there has ended, the call is refused with nothing sent.
+- **Only in their own app session.** A `wayai login` sign-in, an API token, an MCP client and a session WayAI's staff open as the person are refused such a call.
+- **Production and a preview apart.** A production hub's or app's pages use the account connected for production; a preview's use the one connected for that preview alone, which the person connects separately, so a page that is not published never acts as them unasked.
+- **A read is a read.** A tool declared `kind: read` is refused, nothing sent, when its server says at the connection's last **Sync tools** that it can change things, and until a sync has read what the server says: an organization admin syncs the connection's tools once after marking it, or after converting it from a hub's own.
+- **What the page hears.** The tool's own answer, or a refusal with `isError: true`, a text for the person and one of these `structuredContent.code`s, never the other system's error, an address or whose account it is:
+
+| `structuredContent.code` | Why | What to show |
+|---|---|---|
+| `ACCOUNT_NOT_CONNECTED` | They have not connected their account for this place | That this part needs their account; WayAI shows the way to connect |
+| `ACCOUNT_NOT_ALLOWED` | They connected it, but do not let pages use it | The same |
+| `ACCOUNT_SIGN_IN_AGAIN` | Their sign-in there has ended | The same |
+| `ACCOUNT_CALL_REFUSED` | Not called, for any other reason: not a member, too many calls, the label above | The text |
+| `ACCOUNT_CALL_UNKNOWN` | It began and did not finish: whether it ran is not known | The text. Never repeat it on your own: let the person check and try again |
+
+- **WayAI shows the way to connect, never the page.** On web, when the page opens with a `viewer` connection they are not connected to, or a call answers one of the first three codes, WayAI checks the person's own state and, when they can act, shows a bar under the page's top bar, outside the page, naming the system, with a button that opens Your connections at that connection in a new tab. Once they come back to the page's tab, the bar goes, and the page hears `connected: true` in a `host-context-changed` notification: call again then, or when the person asks. The mobile app shows a line saying to connect on the web, and starts no sign-in. A page cannot open a sign-in, and must not send people a link of its own.
+- **`connected` is a yes or no**, as the page opened (and on web as WayAI checks it since): never why not, or which account. It grants nothing: every call is decided again.
 
 ## Who Sees a Team Page
 
@@ -311,10 +336,10 @@ wayai app publish finance-dashboards   # shows the list, then asks
 
 - **Always a team page.** `audience` is `team`. Who opens it is the app's, never the page's: `teams` is refused, and so are `show_in_conversation` and `allow_messages`, since an app's page opens in no conversation.
 - **Its tools come from the organization's connections.** A page's `tools:` may name a Base Toolset or [MCP Server](#mcp-server-tools) connection [the app references](#an-apps-connections) and a tool it holds.
-- **Who may change data from it:** the organization's owners and admins always; the members of the organization teams that open the app, on a page that sets `team_writes: true`. On any other page a team's member reads only: it opens **View only** (`wayai.viewerLevel: "read"`), its Base Toolset reads run, and every write, and every MCP Server tool, is refused ([Who Sees a Team Page](#who-sees-a-team-page)).
+- **Who may change data from it:** the organization's owners and admins always; the members of the organization teams that open the app, on a page that sets `team_writes: true`. On any other page a team's member reads only: it opens **View only** (`wayai.viewerLevel: "read"`), its Base Toolset reads run and its `credential: viewer` tools declared `read`, and every other write, and every other MCP Server tool, is refused ([Who Sees a Team Page](#who-sees-a-team-page)).
 - **What `team_writes: true` opens** to every member of those teams, on that page alone:
   - **The page's tools that change data.** The base still refuses a write to a record outside the `write` values that the app and the person both hold, where an access dimension scopes the record type; on any other record type there is no such limit. It records each write as made by the person.
-  - **Its [MCP Server tools](#mcp-server-tools)**, the ones declared `read` too. They act with the organization's credential, and access values never reach the other system: every member can do there whatever the tool does.
+  - **Its [MCP Server tools](#mcp-server-tools)** on `credential: hub`, the ones declared `read` too. They act with the organization's credential, and access values never reach the other system: every member can do there whatever the tool does. A `credential: viewer` tool acts with each member's own account instead, so the system decides what they may do there; its tools not declared `read` are opened to them the same way.
 
   It reaches production only by a promotion, never by a push. `wayai app diff` lists it among a page's changed fields. In Settings › Apps such a page is marked **Teams can change data**, and before a promotion is confirmed, **Promote** lists the pages it opens to the teams' changes, those it closes, and the teams that open production, as `wayai app publish` does. A team added to production later can change data through the pages already marked there too.
 - **Which records a viewer reaches:** those that the app's own access values and the viewer's both admit ([who sets each layer](bases/access.md#who-sets-each-layer)): a member of the organization's own values, anyone else's on the organization teams that admit them. On record types an access dimension scopes, an app with no values reaches nothing.
