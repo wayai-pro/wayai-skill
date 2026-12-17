@@ -257,6 +257,8 @@ Treat that as *how to write a query that works*, not as a boundary to probe. Two
 
 Run `wayai analytics sql --schema` for both tables' columns and variable paths.
 
+**One at a time, mostly.** One person runs only a few `wayai analytics sql` and `wayai evals sql` queries at once, the two counted together. A query past that number is not run: it answers 429 with `Retry-After` (`details.limit` `sql_concurrency`), and the CLI prints that it was not run and to try again in a few seconds. Run queries one after another rather than in parallel batches.
+
 ### What lives at which grain
 
 Message rows carry the **additive** variables — anything you can sum across a conversation's messages: `tokens_total`, `tokens_input`, `tokens_output`, the cache-token variants, `cost_usd_*` (input, output, cache_read, cache_write, stt, tts, container, total), `stt_*` / `tts_*`, `code_execution_requests_total`, `container_sessions_total`, `billable_operations_total`, and `extra_latency_ops` (operations charged for residency beyond the base, not a latency measurement).

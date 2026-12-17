@@ -547,7 +547,7 @@ wayai evals sql "SELECT eval_id, count() FROM conversation GROUP BY 1" --json
 wayai evals sql --schema             # column + eval-score-path catalog (incl. discovered data.eval_scores.* dimensions)
 ```
 
-`wayai evals sql` is for aggregate questions `eval-results` can't answer (pass rates across sessions, score trends, per-dimension breakdowns). Server-enforced guardrails: scoped to the current hub + `is_eval = true`, single-SELECT only, 10k row cap (`--limit` to lower).
+`wayai evals sql` is for aggregate questions `eval-results` can't answer (pass rates across sessions, score trends, per-dimension breakdowns). Server-enforced guardrails: scoped to the current hub + `is_eval = true`, single-SELECT only, 10k row cap (`--limit` to lower). It shares `wayai analytics sql`'s limit on queries one person runs at once ([analytics.md](analytics.md#raw-sql--cost-analysis)): past it a query is not run and the CLI says to try again in a few seconds.
 
 ---
 
