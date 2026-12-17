@@ -45,6 +45,19 @@ file per entity, so changes review cleanly in a pull request.
 >
 > `customer_scope: true` is refused: [customer scope](toolsets.md#customer-scope) is removed. Delete the
 > key from a toolset file that still states it.
+>
+> **Actions** are `actions/<id>.yaml`. A [query Action](toolsets.md#query-actions)'s file holds
+> `params`, `limit`, `timezone`, `accepts_missing_archived` and `samples`, then `privileged` and
+> `output` when it is privileged, and its `query` last; a SQL Action's holds `record_types` and its
+> `sql` as a block scalar (`sql: |`). **Shared query rules** are `query-rules/<id>.yaml`: `id`,
+> `description`, `params` and `steps` ([Shared query rules](toolsets.md#shared-query-rules)). A push
+> checks every query Action and rule against the record types it leaves and is refused whole, naming
+> every fault, when one would not fit; once applied, it prints each query Action it adds or changes
+> (every one, when it changes a rule or a record type) tried with its `samples` on the preview's
+> records ([the push report](toolsets.md#samples-the-push-report-and-the-promote-trial)).
+> `push --prune` deletes toolsets first, then Actions, then shared rules (a rule after the rules that
+> use it), then record types and the other kinds, so a rule or a record type goes only after the
+> query Actions that read it.
 
 ```
 wayai-ws/
@@ -62,7 +75,7 @@ wayai-ws/
         ├── triggers/<id>.yaml
         ├── toolsets/<id>.yaml
         ├── actions/<id>.yaml
-        ├── query-rules/<id>.yaml     # steps several query Actions share; no Action reads one yet
+        ├── query-rules/<id>.yaml     # steps several query Actions share (a `use:` step names one)
         └── seeds/<id>.yaml
 ```
 
@@ -189,7 +202,9 @@ toolset, remove a file type production still holds files of, change the `cascade
 relationship type production still has links of, switch an inbound webhook production holds a
 secret for between signing and a static header ([integrations.md](integrations.md#inbound-webhooks)),
 or move a webhook trigger production holds a signing secret for to another host or path
-([integrations.md](integrations.md#triggers)) — a dry run lists the conflicts. It names each promoted inbound webhook production holds no secret for. A promotion
+([integrations.md](integrations.md#triggers)), or if a query Action it writes would not fit production, or a call
+of one, tried with its `samples` on production's records, passes a limit there or could not be run by the engine
+([toolsets.md](toolsets.md#samples-the-push-report-and-the-promote-trial)) — a dry run lists the conflicts. It names each promoted inbound webhook production holds no secret for. A promotion
 carries no credential, inline or `credential:<name>` ([`toolsets.md`](toolsets.md#credentials-behind-a-bases-integrations)),
 and (including `--dry-run`) names every source, on a record type it adds or changes, that has no usable credential on production, and each use production's stored rule does not cover.
 

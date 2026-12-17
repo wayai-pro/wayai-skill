@@ -23,8 +23,9 @@ records whose value is in its set.
 >   of a type whose [person entries](#person-entries) are in `enforce` only the records of the people the
 >   call is for ([SQL under an access set](#sql-under-an-access-set)), save a
 >   [privileged SQL Action](toolsets.md#privileged-sql-actions), which reads every row and answers only the scalars
->   it declares; such a type serves file reads only as
->   its person entries allow, and a type enforcing an entry on a [list field](#list-fields) refuses the SQL Actions that read it. If that base's toolsets need `batch` or file writes, keep the
+>   it declares. A [query Action](toolsets.md#query-actions) reads each type as a `list` tool does
+>   ([Query Actions under an access set](#query-actions-under-an-access-set)). Such a type serves file reads only as
+>   its person entries allow, and a type enforcing an entry on a [list field](#list-fields) refuses the SQL Actions (not the query Actions) that read it. If that base's toolsets need `batch` or file writes, keep the
 >   types you enforce in a separate base.
 > - **Enforce holds only calls bound to a toolset.** Organization members in the console or the
 >   `wayai records` and `wayai bases` commands, and base API tokens not bound to a toolset, reach the base
@@ -46,6 +47,7 @@ records whose value is in its set.
 - [Assigning values](#assigning-values)
 - [How a turn's set is formed](#how-a-turns-set-is-formed)
 - [What an enforcing base refuses](#what-an-enforcing-base-refuses)
+  - [Query Actions under an access set](#query-actions-under-an-access-set)
 - [Report mode](#report-mode)
 - [`wayai access explain`](#wayai-access-explain)
 - [Limits](#limits)
@@ -107,9 +109,10 @@ x-access:
   list is written only by a set holding `*`.
 - **SQL**: once such an entry is in `enforce`, every call bound to a toolset is refused each SQL Action
   that reads the type, with `ACCESS_REFUSED`: SQL is not held to the values of a list field. A [privileged SQL Action](toolsets.md#privileged-sql-actions) is not refused: it reads every record of the type and answers
-  only the scalars it declares. Records reached through `list`, `get`, search and relationships are not
+  only the scalars it declares, and a [query Action](toolsets.md#query-actions) is not refused either: it reads the type as a `list`
+  does. Records reached through `list`, `get`, search and relationships are not
   affected. Keep the entry in `report` (where SQL stays served) until the base's toolsets can do
-  without those SQL Actions, or hold the values in a text field instead.
+  without those SQL Actions (convert them to query Actions), or hold the values in a text field instead.
 
 **Checked at config write and at promotion.** The list must be non-empty and each entry well formed
 (no other keys) — a dimension entry, a [person entry](#person-entries) or `{ shared: true }`; the
@@ -125,7 +128,8 @@ entry, its file read tools too (file reads then served only as
 [person entries](#person-entries) allow, the file types it names as marked
 [shared](#shared-file-types) still read by calls for team members). SQL Actions are not named:
 they stay served, held to each call's set and to the people it is for — a [privileged SQL Action](toolsets.md#privileged-sql-actions) to neither — save one reading a
-type whose [list field](#list-fields) or [inherit entries](#inherit-entries) are in `enforce`, which is refused. See
+type whose [list field](#list-fields) or [inherit entries](#inherit-entries) are in `enforce`, which is refused. Query Actions are
+not named either: they read as a `list` does. See
 [What an enforcing base refuses](#what-an-enforcing-base-refuses).
 
 **Before a type enforces,** give every record a value: a record without one stays hidden from every
@@ -303,7 +307,8 @@ neither an eval run declaring persons nor a task delegated from any other call �
   person the call is for, as a `get` reads it ([SQL under an access set](#sql-under-an-access-set)). A
   customer-facing call is refused a SQL Action over any type not marked `{ shared: true }`
   ([Customer-facing calls](#customer-facing-calls)) unless it is
-  [privileged](toolsets.md#privileged-sql-actions), which no person narrows.
+  [privileged](toolsets.md#privileged-sql-actions), which no person narrows. A [query Action](toolsets.md#query-actions) reads
+  only the records a `list` of the type would ([Query Actions under an access set](#query-actions-under-an-access-set)).
 - **Its base** counts the type as enforcing for [every base-wide refusal](#what-an-enforcing-base-refuses).
   Files carry no person: a call reads every file of a [shared file type](#shared-file-types) (`list`, `get` and `get_url`).
   Of any other file type, a call holding every person's records (above) is served every file read but
@@ -432,6 +437,10 @@ own active records, so a type with inherit entries in `enforce` is read only fro
   (is this time free?) without marking the type `{ shared: true }`, which would open every record of it to a
   customer-facing call.
 
+A [query Action](toolsets.md#query-actions) that reads such a type is served: it reads the base's active records as a `list` does,
+looking up each record a record references once per call
+([Query Actions under an access set](#query-actions-under-an-access-set)).
+
 **Writes.** An inherit entry's field is the record's link to its people, so a call writes it as it writes a
 person field ([Person writes](#person-writes)), judged on the record it references as it is when the write runs:
 
@@ -490,7 +499,8 @@ its record types enforce, such a call:
   record that does not exist. No refusal says such a type or record is there.
 - **Is refused** `batch`, file writes (`put`, `delete`, `put_url`), writes of a
   [reviewed](toolsets.md#reviewed-record-types) record type, a SQL Action unless every record type it
-  declares holds `{ shared: true }` or it is [privileged](toolsets.md#privileged-sql-actions), and a write that sets off an `internal_write` trigger into a record type
+  declares holds `{ shared: true }` or it is [privileged](toolsets.md#privileged-sql-actions), a [query Action](toolsets.md#query-actions) on the same terms over
+  the types its query reads, and a write that sets off an `internal_write` trigger into a record type
   whose every record it may not write — any but one holding `{ shared: true }` whose `enforce` dimension entries its
   set reaches unrestricted, or a person-ruled one under [the person trigger rule](#person-writes) — each with
   `ACCESS_REFUSED`.
@@ -704,10 +714,10 @@ entries' fields.
 - `batch`, which reaches any record of the base by id;
 - file writes (`put`, `delete`, `put_url`): files carry no value, so they stay readable (`list`, `get`, `get_url`) and are written by none of these calls. Deleting a record that holds an owning link to a file is refused too. On a base with a type whose [person entries](#person-entries) are in `enforce`, file reads are refused as well, save as its person entries allow and of a [shared file type](#shared-file-types);
 - a record write that sets off an `internal_write` trigger writing an enforcing type, since the trigger's write is not held to the call's set (but for a trigger into a type whose only rule is its person or [inherit](#inherit-entries) entries, held as [Person writes](#person-writes) states);
-- a call that carries no set (a toolset-bound `rec_` token bound to no person, for one) to a record, relationship or composite tool, or a SQL Action, that reaches an enforcing type;
+- a call that carries no set (a toolset-bound `rec_` token bound to no person, for one) to a record, relationship or composite tool, a SQL Action or a query Action, that reaches an enforcing type;
 - on a base with a type enforcing a [list field](#list-fields), or [inherit entries](#inherit-entries): each SQL Action that reads such a type.
 
-None of these refuses a [privileged SQL Action](toolsets.md#privileged-sql-actions), which no set narrows.
+None of these refuses a [privileged SQL Action](toolsets.md#privileged-sql-actions) or [privileged query Action](toolsets.md#privileged-query-actions), which no set narrows.
 
 Reading config (`describe_graph`, the toolset's tool list) is always served.
 
@@ -751,6 +761,27 @@ corrected.
 `wayai records` and `wayai bases` commands, and base API tokens not bound to a toolset. Those
 answer as they do today, save a download URL on a base with a person-ruled type, but of a
 [shared file type](#shared-file-types) ([Person entries](#person-entries)).
+
+### Query Actions under an access set
+
+A [query Action](toolsets.md#query-actions) runs on the base's own active records and reads each record
+type as a `list` tool of that type reads it for the same call: only the records the call's set reaches,
+and of a type whose person entries are in `enforce`, only those every person the call is for passes,
+[list fields](#list-fields) and [inherit entries](#inherit-entries) included. None of the SQL refusals
+above applies to it: not a list field's, not an inherit entry's, and not the moment after a change.
+Records the call may not read are left out before any step of the query sees them.
+
+- A call that reaches no record of a type its query reads (a call carrying no set, for one) is refused
+  with `ACCESS_REFUSED`, rather than answered as if the type were empty: "no clash, so the time is
+  free" would be false.
+- A [customer-facing call](#customer-facing-calls) is served one only when every type its query reads
+  holds `{ shared: true }`.
+- A [privileged query Action](toolsets.md#privileged-query-actions) reads every record of its types, as
+  a privileged SQL Action does.
+- Reading a type with inherit entries looks up each record its records reference, once per call, which
+  counts toward the call's [limits](toolsets.md#limits-and-what-a-refusal-says).
+- In report mode a call is counted as a `list`'s is: refused when a reported entry would reach no record
+  of a type it reads, or holding records a reported entry would hide.
 
 ## Report mode
 

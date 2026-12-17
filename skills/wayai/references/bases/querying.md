@@ -22,7 +22,7 @@ Read-only SELECT over one base's own data — filtering, aggregation, JOINs, CTE
 - `--param key=value` binds a named placeholder (`{status:String}`). It is repeatable and also accepts several pairs after one flag. The split is on the **first** `=` only, so a value may itself contain `=`.
 - The base comes from `--base` or `WAYAI_BASE`. `--json` is declared on the `bases` namespace and is accepted on either side of the subcommand.
 
-**Not for an agent.** An agent never writes SQL: it reads records through its toolset's Actions. Do not write a new [SQL Action](toolsets.md#sql-actions) for it either: query Actions are replacing them. To fix an existing one, develop its query here, with `--param` for each parameter, then paste it into the Action unchanged.
+**Not for an agent.** An agent never writes SQL: it reads records through its toolset's Actions. For a fixed query an agent calls, write a [query Action](toolsets.md#query-actions), which the base runs on its own records; not a new [SQL Action](toolsets.md#sql-actions). To fix an existing SQL Action, develop its query here, with `--param` for each parameter, then paste it into the Action unchanged; better, [convert it](toolsets.md#converting-a-sql-action).
 
 Distinct from `wayai analytics sql`, which reads conversation analytics (`conversation`, `message`) — see [`../analytics.md`](../analytics.md). Different store, different tables, different questions; nothing you learn about one transfers to the other.
 

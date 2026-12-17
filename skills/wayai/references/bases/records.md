@@ -198,10 +198,26 @@ on the base's size:
 - **Never archived while active, at any size:** records of a type another type's `x-fk` points at, of
   a type a trigger's `internal_write` writes to, and of a [reviewed type](#reviewed-records-x-review).
   Cancelled records of any type stay too.
+- **A type a [query Action](toolsets.md#query-actions) reads** is not taken by the end-state or 90-day
+  rows either, unless every query Action reading it names it in `accepts_missing_archived`
+  ([toolsets.md](toolsets.md#archived-records-and-accepts_missing_archived)): a query reads only active
+  records. Its own `x-archival` (first row) still applies, and a query Action reading such a type must
+  name it there.
+- **`x-archival.age_field`** names the record's own date, a top-level
+  `{ "type": "string", "format": "date-time" }` property such as an appointment's `starts_at`. The
+  90-day row then takes a record only once that date, as well as its last write, is more than 90 days
+  past, so an appointment booked months ahead stays active. A record without the date is judged by its
+  last write alone. It is refused beside `mode: immutable`.
+
+  ```yaml
+  x-archival:
+    age_field: starts_at
+  ```
 - **A base that grows past the limit** starts archiving the next time: first every finished record it
   had kept, and, up to 1,000 each time, the records already untouched for 90 days, until it is back
   within the limit. Nothing warns you. If rules or reference data that rarely change must stay active,
-  keep the base within the limit, point an `x-fk` at their type, or re-import them regularly.
+  keep the base within the limit, point an `x-fk` at their type, read them from a query Action, or
+  re-import them regularly.
 - A deleted record leaves after `x-archival.retention_days` (30 by default), at any size.
 
 **A finished record stays, and stays closed.** In a base within the limit, a record in such an end state
@@ -319,7 +335,7 @@ They are ordinary fields: `records get` and `records query` return them, and a f
 
 **Not held to the rule:** deleting the record type itself, which is a config change, and the external key a trigger's `external_write` links back onto a record.
 
-**Checked at config write and at promotion**, across the base ([toolsets.md](toolsets.md#reviewed-record-types)): the declaration's shape; a toolset its `writers` do not name holding a create, update or delete on the type (an Action, a composite step or a `batch`), or a [SQL Action](toolsets.md#sql-actions) that declares the type; a writer's `writable_fields` naming the status or a stamp; and an `internal_write` [trigger](integrations.md#triggers) targeting the type. `x-review` promotes like any other schema key. Records do not promote: production's are approved in production, and a preview gets approved records from seed fixtures. A reviewed type's records stay in the base's active records whatever their age, so an approved record never drops out of a list.
+**Checked at config write and at promotion**, across the base ([toolsets.md](toolsets.md#reviewed-record-types)): the declaration's shape; a toolset its `writers` do not name holding a create, update or delete on the type (an Action, a composite step or a `batch`), a [SQL Action](toolsets.md#sql-actions) that declares the type, or a [query Action](toolsets.md#query-actions) that reads it; a writer's `writable_fields` naming the status or a stamp; and an `internal_write` [trigger](integrations.md#triggers) targeting the type. `x-review` promotes like any other schema key. Records do not promote: production's are approved in production, and a preview gets approved records from seed fixtures. A reviewed type's records stay in the base's active records whatever their age, so an approved record never drops out of a list.
 
 #### Recipe: notes for agent kinds
 
