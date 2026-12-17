@@ -101,6 +101,8 @@ Reference it from a toolset like any Action (`--action place_order`). The genera
 
 ## SQL Actions
 
+**Do not write a new SQL Action.** Query Actions are replacing them. A SQL Action a base already has keeps working until then; you may still fix or adjust one.
+
 A **SQL Action** is a read-only query you write once, with typed parameters the agent fills. It is one tool that can do what a `list` Action's filters over a single record type cannot: join record types, check a date against two fields of each row, negate a membership, aggregate, or add a column of notices the agent relays. The agent never sees or writes the query.
 
 ```json
@@ -162,14 +164,14 @@ A **privileged** SQL Action answers a question about everyone's records without 
 - **`privileged: true`** beside **`output`**: the columns of its answer, each `{ name, type }` — the column's name in the query, and `boolean`, `number` or `string`. At most 16 columns; no list, object or id type. It takes no `limit`, and `output` is refused on any other Action.
 - **Its answer is exactly that row.** The generated tool answers `{ "data": { "free": true } }`. A call is refused (400) when the query answers no row or more than one, a column `output` does not declare (it is never dropped: fix the query), or misses a declared one, or a value its column does not take: a `boolean` is true or false (or `0`/`1`), a `number` a finite number, a `string` text of at most 200 characters. Any column may be `null`. A refusal never names a value; it names a declared column that is missing or holds a value its type does not take.
 - **No ids, no records.** The answer is a fact about the base — a flag, a count, a time, a label — never what identifies a record or a person: no record, file or contact id, no person id, no `external_id`, and no field read from a record (a name, a phone, an email). The column types cannot tell those apart from other values, so this is your rule to hold. What the platform checks: the one row of declared scalar columns above, and that no `string` value contains a UUID (record, file and contact ids) or a person id (`prs_…`), which is refused. Anything you derive from an id (a hash, a substring, a number) is yours to keep out.
-- **Only on a toolset holding neither `sql_query` nor `batch`** (an enabled one). Refused with 400 at config write — a toolset write, an Action write that would make one privileged, a push — and at promotion, and with `ACCESS_REFUSED` at the call.
+- **Only on a toolset holding no `batch`** (an enabled one). Refused with 400 at config write — a toolset write, an Action write that would make one privileged, a push — and at promotion, and with `ACCESS_REFUSED` at the call.
 - **Who is served it:** every call of a toolset that exposes it — a [customer-facing call](access.md#customer-facing-calls) over any record type, a call for team members, a token bound to no person — and on every base: the SQL refusals of a type with [inherit entries](access.md#inherit-entries) or a [list field](access.md#list-fields) in `enforce`, and of one whose access values are still being updated, do not apply to it. It is the way to let a customer-facing call ask about records it may not read without marking their type `{ shared: true }`, which opens every record of the type to such calls. A [reviewed record type](#reviewed-record-types)'s reader is still refused one that declares the type, and a base on the `local` tier still refuses every call.
 
 `wayai toolsets get --resolved` lists it with `privileged: true`, its `output` and `limit: 1`. Turning it back into an ordinary SQL Action (dropping `privileged` and `output`) holds it to each call's access again.
 
 ## Toolsets
 
-A **toolset** composes Actions **by reference** and adds the surfaces that are not Actions: relationship tools, [file tools](#file-tools), batch, and SQL.
+A **toolset** composes Actions **by reference** and adds the surfaces that are not Actions: relationship tools, [file tools](#file-tools) and batch.
 
 ```bash
 wayai toolsets upsert invoicing-agent --base my-base \
@@ -177,8 +179,7 @@ wayai toolsets upsert invoicing-agent --base my-base \
   --action get_invoice --action list_invoices \
   --action create_payment --action list_payments \
   --relationship "invoice_payment:list" \
-  --batch "invoices:create,update" --batch "payments:create" --batch "invoice_payment:create" \
-  --sql-query
+  --batch "invoices:create,update" --batch "payments:create" --batch "invoice_payment:create"
 
 wayai toolsets list   --base my-base
 wayai toolsets get    invoicing-agent --base my-base [--resolved]   # --resolved inlines record-type schemas
@@ -191,7 +192,6 @@ wayai toolsets url    invoicing-agent
 | `--action` | `<action_id>`, or `<action_id>=<surface_name>` to rename it in this toolset (repeatable) |
 | `--relationship` | `rel_type:op1,op2` — operations `create`, `list`, `delete` (repeatable) |
 | `--batch` | `record_type_or_rel:op1,op2` (repeatable); the key names a relationship type when the toolset has a relationship tool for it, and a record type otherwise |
-| `--sql-query` | Enables the `sql_query` tool |
 
 For advanced control use `--config` with full JSON (or `--config @toolset.json`):
 
@@ -212,8 +212,7 @@ wayai toolsets upsert invoicing-agent --base my-base --config '{
       "names": { "create": "assign_payment" },
       "description_override": "Link a payment to an invoice"
     }
-  ],
-  "sql_query": true
+  ]
 }'
 ```
 
@@ -318,14 +317,13 @@ A [reviewed record type](records.md#reviewed-records-x-review) holds drafts and 
 
 - `list`, `get` and a relationship `list` answer only approved records whose `audience` holds the toolset's own id or `*` (every approved record, when the type declares no audience). Any other record is answered as not found, and a link to one is left out; a relationship `list` starting from one is answered as not found. The rule is not a tool parameter: an agent cannot see it or turn it off, and it applies to every filter the agent sends. A list of archived records of the type answers none; a `get` still reads an archived record that meets the rule;
 - holds no write on the type: a create, update or delete Action, a composite step that writes it, or a `batch` that allows any operation on it under a key naming the record type ([What a `batch` key names](#toolsets): a key the toolset has a relationship tool for names that relationship type instead);
-- holds no `sql_query`, which reads every row of the base, unless the toolset is a writer of every reviewed type in the base;
 - holds no [SQL Action](#sql-actions) that declares the type: its query reads every row of the type, drafts included.
 
 A toolset that breaks either list is refused when it, an Action it references, or the record type is written, and at [promotion](#promotion-blocking). A config restored without these checks — a rollback, or a preview clone of a source that already had the problem — still refuses each such call with `REVIEW_READER_REFUSED` (403). The same code refuses every reader of a type whose `x-review` is malformed, whose status or audience field is not one plain top-level name, or, when an audience is declared, a reader whose own toolset id reads as a date-time (`2026-01-01`).
 
 A reader whose record type also declares [person entries](access.md#person-entries), or `{ shared: true }`, is held to both rules at once.
 
-**What the resolve reports.** `wayai toolsets get --resolved` carries, under `record_types`, the schema (its `x-review` included) of each record type the toolset's Actions, composite record steps and SQL Actions reach, and of every reviewed record type it reaches any other way: at either end of a relationship tool's or a composite relationship step's relationship type (every reviewed type, when that type names none on an end), in a `batch` entry that names a record type, and every reviewed type for `sql_query`. So whoever holds the toolset can tell from `x-review.writers` which reviewed types it writes.
+**What the resolve reports.** `wayai toolsets get --resolved` carries, under `record_types`, the schema (its `x-review` included) of each record type the toolset's Actions, composite record steps and SQL Actions reach, and of every reviewed record type it reaches any other way: at either end of a relationship tool's or a composite relationship step's relationship type (every reviewed type, when that type names none on an end), and in a `batch` entry that names a record type. So whoever holds the toolset can tell from `x-review.writers` which reviewed types it writes.
 
 On a WayAI hub, neither a customer-facing agent nor a user page holds the tools of a writer of a type they reach ([Base Toolset](../connections.md#base-toolset)).
 
@@ -358,9 +356,9 @@ If the slug cannot be resolved for your token's base — unknown toolset, or one
 - removing a field its `filterable_fields`, `writable_fields`, `base_filter`, or `precondition` depend on,
 - removing a named write binding an Action's `binding` selects,
 - a toolset naming a tool `describe_graph`, the [reserved](#navigating-the-graph) name,
-- a toolset exposing a [privileged SQL Action](#privileged-sql-actions) while it holds `sql_query` or an enabled `batch`,
+- a toolset exposing a [privileged SQL Action](#privileged-sql-actions) while it holds an enabled `batch`,
 - a record type declaring `x-customer-scope`, which [customer scope](#customer-scope)'s removal refuses.
-- breaking a [reviewed record type](#reviewed-record-types): a malformed `x-review`, a toolset its `writers` do not name holding a write on the type or a SQL Action that declares it, `sql_query` on a toolset that is not a writer of every reviewed type, a writer's `writable_fields` naming the status or a stamp, or an `internal_write` trigger targeting the type.
+- breaking a [reviewed record type](#reviewed-record-types): a malformed `x-review`, a toolset its `writers` do not name holding a write on the type or a SQL Action that declares it, a writer's `writable_fields` naming the status or a stamp, or an `internal_write` trigger targeting the type.
 
 So promote the Actions and the toolset **together with** the schema change. `--dry-run` lists any such conflicts first.
 
@@ -548,7 +546,7 @@ wayai actions upsert list_free_slots --base my-base --record-type slots --operat
 - **One instant per call.** Every occurrence in one predicate resolves to the same value, so two conditions cannot straddle a tick and produce an empty window.
 - **Only a `base_filter` resolves it.** A precondition is checked against a live record at the write chokepoint and a trigger filter runs at dispatch — neither is a query the tool translator ever sees. An unresolved `"$now"` would stay a literal string, and a range comparison against it degrades to text ordering, which **matches every row**. So it is **rejected** in a precondition (both in an Action's config and in the raw `precondition` a REST or batch write may carry), in a trigger filter, and in a typed datetime param (`starts_at_after`). It stays an inert literal only in an agent's raw `filter` argument. Within a `base_filter` it must be the condition's own value — not an array member, which the substitution never reaches — and on a date/date-time field a near-miss spelling like `"$Now"` is refused rather than silently compared as text.
 
-**It binds this one tool, not the record type.** Every call of this `list` tool applies it — and nothing else does. A toolset-bound token can call only its toolset's tools, so what an agent can read is exactly what *any* of those tools returns: a tool that returns or reaches a record of the same type by key or by link (`get`, `update`, `delete`, a relationship `list`, a composite or `batch` write) returns rows the filter excludes, a [SQL Action](#sql-actions) that declares the type reads every row of it, `sql_query` reads every row of the base, and a base token on the plain API reads everything. To keep rows from an agent, `base_filter` alone is not enough: no tool in its toolset may be able to return them.
+**It binds this one tool, not the record type.** Every call of this `list` tool applies it — and nothing else does. A toolset-bound token can call only its toolset's tools, so what an agent can read is exactly what *any* of those tools returns: a tool that returns or reaches a record of the same type by key or by link (`get`, `update`, `delete`, a relationship `list`, a composite or `batch` write) returns rows the filter excludes, a [SQL Action](#sql-actions) that declares the type reads every row of it, and a base token on the plain API reads everything. To keep rows from an agent, `base_filter` alone is not enough: no tool in its toolset may be able to return them.
 
 ### Conditional writes (`precondition`)
 
@@ -612,7 +610,7 @@ Generated tool schemas are otherwise **closed**: an argument not declared by the
 | `many-optional-filters` | More than two optional filter **params** on one tool — each is a parameter a weaker model may fill with an invented value. A `range` field's two bounds do not count: they are optional by construction, so an anchor plus a date window stays clean. |
 | `unconstrained-string-filter` | A value-picking string param with no `enum` and no `pattern`, so a made-up value compiles to a real condition that matches nothing. A supported **root-property** `x-fk` on a native referencing record type is exempt: its valid values are whatever rows exist in the target record type, and the foreign-key probe rejects a bad one. A nested path such as `insurance.plan_id` stays flagged; nested/composed `x-fk` is rejected at config write, while grandfathered production config remains unenforced until corrected. |
 | `filter-escape-hatch` | `expose_filter` enabled alongside declared filter fields — the agent can bypass them with a raw expression, which is the untyped surface the typed params exist to replace. Fires on any truthy value, since `expose_filter: yes` is a *string* in YAML and still opens the hatch. |
-| `access-enforcement` | A record type in your config declares `x-access`, and this toolset (named where the other rules name an Action) has `batch` or a file write tool. Once a declaration is in `enforce`, those tools are no longer served to calls bound to a toolset, since no access set confines them. Nothing changes while every declaration is in `report` mode. If the toolset needs those tools, keep the types you enforce in a separate base ([access.md](access.md#what-an-enforcing-base-refuses)). Once a record type declares a [person entry](access.md#person-entries), it also names the toolset's file read tools, which a base refuses once a person entry is in `enforce` (but for a call holding every person's records, a `get` of a file an owning link holds from a record the call reads, and a call for team members reading a file type marked [`shared`](access.md#shared-file-types), which the warning names); and once a record type declares a dimension entry on a [list field](access.md#list-fields), or an [inherit entry](access.md#inherit-entries), it names `sql_query`, which a base refuses once that entry is in `enforce`. Otherwise `sql_query` and SQL Actions are not named: they stay served, held to each call's set and, on a type whose person entries are in `enforce`, to the people it is for ([access.md](access.md#sql-under-an-access-set)) — a [privileged SQL Action](#privileged-sql-actions) to neither. |
+| `access-enforcement` | A record type in your config declares `x-access`, and this toolset (named where the other rules name an Action) has `batch` or a file write tool. Once a declaration is in `enforce`, those tools are no longer served to calls bound to a toolset, since no access set confines them. Nothing changes while every declaration is in `report` mode. If the toolset needs those tools, keep the types you enforce in a separate base ([access.md](access.md#what-an-enforcing-base-refuses)). Once a record type declares a [person entry](access.md#person-entries), it also names the toolset's file read tools, which a base refuses once a person entry is in `enforce` (but for a call holding every person's records, a `get` of a file an owning link holds from a record the call reads, and a call for team members reading a file type marked [`shared`](access.md#shared-file-types), which the warning names). SQL Actions are not named: they stay served, held to each call's set and, on a type whose person entries are in `enforce`, to the people it is for ([access.md](access.md#sql-under-an-access-set)) — a [privileged SQL Action](#privileged-sql-actions) to neither — except one that reads a type whose dimension entry on a [list field](access.md#list-fields), or [inherit entry](access.md#inherit-entries), is in `enforce`, which is refused. |
 
 Warnings appear on `wayai push bases/<base>`, on `--dry-run`, and on a push with no changes — that last case matters, because a config written before these rules existed is exactly the one that never diffs again.
 
