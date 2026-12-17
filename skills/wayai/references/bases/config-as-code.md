@@ -10,8 +10,8 @@ setting up hermetic data for agent evals. Concepts are in [README.md](README.md)
 
 ## The workspace subtree
 
-Eight config entity kinds — record types, relationship types, file types, inbound webhooks, triggers,
-toolsets, Actions, seed fixtures — live as version-controlled YAML under `wayai-ws/bases/<base>/`, one
+Nine config entity kinds — record types, relationship types, file types, inbound webhooks, triggers,
+toolsets, Actions, shared query rules, seed fixtures — live as version-controlled YAML under `wayai-ws/bases/<base>/`, one
 file per entity, so changes review cleanly in a pull request.
 
 > **File types** are `file-types/<id>.yaml`: a file type's name, description, icon, color, `max_size`,
@@ -62,6 +62,7 @@ wayai-ws/
         ├── triggers/<id>.yaml
         ├── toolsets/<id>.yaml
         ├── actions/<id>.yaml
+        ├── query-rules/<id>.yaml     # steps several query Actions share; no Action reads one yet
         └── seeds/<id>.yaml
 ```
 

@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.756
+version: 7.0.757
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -438,7 +438,7 @@ wayai-ws/                                # All WayAI config-as-code (init create
 │       ├── rules.md                     # The rules members see (Markdown); empty = none
 │       └── courses/<course>/            # course.yaml (the course, its modules, each module's lessons in order)
 │           └── lessons/<lesson>.md      #   and one file per lesson: its fields, then its text
-├── bases/                               # One folder per preview base (Data surface) — `wayai pull bases/<base>`
+├── bases/                               # One folder per preview base — `wayai pull bases/<base>`
 │   └── <base-id>/
 │       ├── base.yaml                    # Base identity; `wayai use bases/<folder>` reads it
 │       ├── record-types/<id>.yaml       # One file per entity, per kind. Secrets are never written
@@ -448,6 +448,7 @@ wayai-ws/                                # All WayAI config-as-code (init create
 │       ├── triggers/<id>.yaml
 │       ├── toolsets/<id>.yaml
 │       ├── actions/<id>.yaml
+│       ├── query-rules/<id>.yaml
 │       └── seeds/<id>.yaml
 └── hubs/
     └── <hub-slug>--<label>/             # One folder per preview hub (disambiguated)
