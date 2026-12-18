@@ -281,7 +281,10 @@ them on every such call: a **call for team members** — one whose agent is not 
 `pilot_specialist`, `pilot_advisor`, or the host turn's agent of a background agent's call), whose every person
 is an organization member, a hub admin or a hub team member ([A person's kind](#a-persons-kind)), and which is
 neither an eval run declaring persons nor a task delegated from any other call — and a
-[customer-facing call](#customer-facing-calls) alike. In `enforce`:
+[customer-facing call](#customer-facing-calls) alike. A page's call is for one person, the person using
+it, and has no agent: a team page's call, a hub's or an [app](../pages.md#apps)'s, is a call for team
+members when that person is one of those kinds, and a [user page](../pages.md#user-pages)'s call is
+customer-facing. In `enforce`:
 
 - **A call reads a record when every person it is for is named in one of the type's person fields** (one id
   of a list field is enough), or holds [`$person`](#every-persons-records-person). With two people on a turn
@@ -291,7 +294,8 @@ neither an eval run declaring persons nor a task delegated from any other call �
 - **Every person's records:** when every person the call is for holds `$person` (or, on a turn for no
   one, such as a hub automation's, when the agent does), the call reads every record of the type. A turn
   for no one whose agent does not hold it reaches none of them. A conversation's customer never holds
-  `$person`, so a call in a customer's conversation never reads every person's records.
+  `$person`, nor does the person using a user page, so a call in a customer's conversation, or from a user
+  page, never reads every person's records.
 - **A person WayAI cannot prove reaches nothing:** a customer who wrote by email or the API, or whose
   conversation has no message of theirs on a verified channel, is a person with no id, and a call for them
   reaches none of the type's records.
@@ -589,7 +593,7 @@ class:
 - **Agent values are config**: set on the preview hub, carried to production by `wayai publish`, and shown read-only on production. In `agents/<slug>.yaml`, leaving `access_values` out keeps what is stored, `null` clears it (the agent narrows nothing again), and an assignment replaces it whole. A push that changes them needs `hub:admin` on the hub.
 - **Hub user values** go only on a hub user whose access was granted, never on a contact recorded automatically when they wrote in, and never hold `*`.
 - **Team member values** go on the person's membership of one team; a person in several teams gets the union of those teams' values. An invite not yet accepted matches the person who signs in with its email address. Deleting a team removes its members' values.
-- **Organization team member values** are kept once, on the person's place in the organization team, and every hub team linked to it carries them as that member's team member values; they are never changed in the hub. A person who is also an organization member uses their organization member values instead, on every hub.
+- **Organization team member values** are kept once, on the person's place in the organization team, and every hub team linked to it carries them as that member's team member values; they are never changed in the hub. A person who is also an organization member uses their organization member values instead, on every hub and in every app.
 - **An agent with its own values that can run code needs a sandbox of its own** ([Limits](#limits)).
 
 ### Every person's records (`$person`)
@@ -607,15 +611,17 @@ class:
 - It is for record types whose rows belong to people (a patient's records), named by
   [person entries](#person-entries). **What it reaches today:** a call for team members whose every
   person holds it reads every record of those types, and their files; so does a turn for no one whose
-  agent holds it. Where only some of the people hold it, each other person must be named in a record for
-  the call to reach it. Such a call writes those records too: with every person holding it, any record;
-  otherwise as [Person writes](#person-writes) allows.
+  agent holds it, and a team page's call, a hub's or an app's, whose person holds it. Where only some
+  of the people hold it, each other person must be named in a record for the call to reach it. Such a
+  call writes those records too: with every person holding it, any record; otherwise as
+  [Person writes](#person-writes) allows.
 - It is always explicit, never automatic, not even for admins, and it is not a dimension: it counts
   against no dimension limit, and leaves every dimension as the assignment states it. An agent whose
   values hold only `$person` has values, with no dimension, so it reaches nothing on the record types
   that enforce a dimension.
-- **Who may hold it:** org members, hub admins, team members (per team) and agents. Never hub users,
-  a hub's values or its public values: those writes are refused.
+- **Who may hold it:** org members, hub admins, team members and organization team members (per team),
+  and agents. Never hub users, a hub's values, its public values or an app's values: those writes are
+  refused. A person holds it as they hold values ([their kind](#a-persons-kind)).
 - **A customer-facing agent never holds it** (roles `pilot`, `pilot_specialist`, `pilot_advisor`). A
   write that gives it one is refused, and so is a role change, a `wayai push` or a `wayai publish`
   that would leave a customer-facing agent holding it. To move an agent holding it to such a role,
@@ -669,11 +675,14 @@ and they write on a verified channel again. `wayai send-message` writes on the a
 | An eval run | Hub ∩ the set of the person who started it ∩ agent. A run started with an API token takes the set of the person who created the token; a run with no recorded starter reaches nothing |
 | A background agent's call inside another turn (a monitor, an evaluator) | The host turn's set ∩ the host turn's agent's values ∩ its own |
 | A task started with `delegate_to_hub`, or a consult with another hub | The delegating turn's set, stored when the task starts ∩ the current set of each person who started a delegating turn, on their hub ∩ the task hub's ∩ the task agent's. Revoking such a person's values reaches the running task. One who is no longer the kind they were, or is gone, reaches nothing. A delegation from an everyone-else turn keeps the hub's public values, and its task's calls are customer-facing |
+| A call from a hub's team page | Hub ∩ the set of the person using it |
+| A call from a [user page](../pages.md#user-pages) | Hub ∩ the set of the person using it. Customer-facing, so never `$person` |
+| A call from an [app](../pages.md#apps)'s page | The app's values ∩ the set of the person using it: an organization member's org member values, anyone else's the union across the organization teams that open the app to them |
 
 - A person, team row, agent or thread that cannot be found reaches nothing, and so does a set that
   could not be worked out: a call never reaches more because a lookup failed.
 - A turn reuses its set for up to a minute, so a change of values reaches a long turn within a
-  minute and the next turn at once.
+  minute and the next turn at once. A page's call reads every layer on each call.
 - An organization admin gets no `*` in chat: assign yourself values like anyone else.
 
 ## What an enforcing base refuses

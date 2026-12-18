@@ -121,7 +121,7 @@ a merge, and comes before any network call and before any file write.
   analytics tier, so that branch is the *only* place you can choose it — and it is a one-shot choice:
   the tier is fixed at creation, and a base minted on the wrong one can only be replaced, never
   corrected. Declare `analytics: standard` before the first push if the origin is a preview (whose
-  clones default to `local`) and you will want SQL Actions or change history on it; `wayai bases sql`
+  clones default to `local`) and you will want SQL Actions on it; `wayai bases sql`
   on a preview answers on either tier ([querying.md](querying.md)).
 - **The worktree scope is a routing guard.** Each git checkout carries one untracked scope file
   (`<git-dir>/wayai-scope`) holding a set of hubs, a set of bases, a set of communities and a set of case spaces; the base axis is what applies

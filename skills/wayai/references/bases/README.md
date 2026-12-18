@@ -116,7 +116,7 @@ large or binary content belongs in Files.
 | Manage config in git / review in PRs | `wayai pull bases/<base>` / `wayai push bases/<base>` | [config-as-code.md](config-as-code.md) |
 | Deterministic agent evals against known data | a preview with integrations disabled + seed fixtures | [config-as-code.md](config-as-code.md), and [`../evals.md`](../evals.md) for the hub side |
 | Import/export provider tool definitions | provider adapters | [integrations.md](integrations.md) |
-| See who changed what, and when | `history` subcommands (admin-gated) | [records.md](records.md) |
+| See who changed what, and when | `wayai bases history` for the whole base, `history` subcommands for one record (admin-gated) | [records.md](records.md#a-bases-whole-history-wayai-bases-history) |
 | Shape schemas/tools so agents succeed | modeling + tool-design principles | [toolsets.md](toolsets.md) |
 | Decide native vs proxy vs mirror backing | the pattern catalog | [integrations.md](integrations.md) |
 

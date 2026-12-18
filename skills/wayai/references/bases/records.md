@@ -66,8 +66,28 @@ and `system` for a trigger. `created_by` names the writer that created it and ne
 (`history` names them). Both are empty on a record an external source serves live, and a record or
 relationship written before the server wrote them keeps what that write sent.
 
-`history` returns every version as a snapshot with the actor, operation and timestamp. **Admin-only**
-— available to platform admins or a token granted `read:audit`; ordinary agent tokens are rejected.
+`history` returns every change, newest version first, with the actor, operation, source and timestamp
+(ISO-8601 UTC) and the fields it changed (`changes`, each `{ from, to }`). A deletion or archive also
+carries the whole record as it was (`snapshot`), and so does every change of a record type, a
+relationship type or a file. A record's or relationship's entry also carries its system columns as that
+version left them (`system`: external key, writers, deleted and cancelled marks, import and seed markers,
+a relationship's endpoints), and each entry its place in the base's log (`seq`, strictly increasing).
+`--diff` is accepted and changes nothing: `changes` is always there, except on a record type's,
+relationship type's or file's oldest version the log still holds when it is not a create (its predecessor
+has left the log, so what it changed is unknown).
+**Admin-only** — available to an admin of the base's organization signed in with `wayai login` (or in the web
+app), to platform admins, and to a data token granted `read:audit`. An organization's API token and ordinary
+agent tokens are rejected, as is any toolset-bound token.
+
+**The history is kept in the base for 30 days**, on every analytics tier, eval clones included. Past 30
+days a change leaves; a base that changes very often (more than 200,000 changes in 30 days, e.g. a preview
+fed by repeated imports or evals) keeps only its last 200,000, so its oldest leave sooner. An import
+logs one change per record. The answer's `meta.complete_since` says from when the history is complete: once
+a change has left, or for a base that held data before it kept its own log (null: since the base began). A
+field replaced by a very large value keeps its previous value and marks the new one `to_elided` (the record
+holds it). A page ends early once its entries pass 16 MiB: read on from `offset` plus the entries it holds. Deleting a base deletes its history with it. Only
+records, relationships, files, record types, relationship types and file types are logged: toolsets,
+triggers, inbound webhooks, seeds, credentials and the base's own settings are not.
 The same subcommand exists on `relationships`, `record-types` and `relationship-types`.
 A record is named by its record type and id together, so two records of different types may share
 an id: `--record-type` (the `record_type` query parameter) reads one of them, and a history spanning
@@ -75,10 +95,56 @@ several record types is refused until it is given.
 
 Each version also carries `toolset_id`: the toolset whose tool made the change, and empty for every
 other writer (a person, an API token, an import, a trigger), and for changes recorded before toolsets
-were tracked. That is how you read one agent kind's changes apart from everyone else's. The base-wide change feed, `GET /v1/<base>/audit`, takes the same
-grant and narrows by `entity_type`, `record_type`, `actor_id`, `operation`, `from`/`to`, `toolset_id`
-(the changes made through one toolset's tools) and `source` (how the change came in: `api`, `cli`,
-`mcp`, `import`, `seed`, `inbound_webhook`, `cascade`, `promote`, `archival` or `snapshot`).
+were tracked. That is how you read one agent kind's changes apart from everyone else's. The base-wide change feed, `GET /v1/<base>/audit`
+(`wayai bases history`, below), takes the same grant and narrows by `entity_type`, `record_type`, `actor_id`,
+`operation`, `from`/`to`, `toolset_id` (the changes made through one toolset's tools), `batch_id`, `import_id`
+and `source` (how the change came in: `api`, `cli`, `mcp`, `import`, `seed`, `inbound_webhook`, `cascade`,
+`promote`, `archival` or `snapshot`). Each change made by an import names it (`import_id`), its rollback's
+deletions included; changes written before the history kept imports have none. Read the feed on with `cursor`:
+each page's `meta.cursor`, present while `meta.has_more`, names where the next page starts, so a page never
+repeats or skips a change, whatever is written in between. `meta.total` counts the matching changes on the first
+page only.
+
+### A base's whole history: `wayai bases history`
+
+```bash
+wayai bases history <base> [--since <time>] [--until <time>] [--actor <id>] [--toolset <id>] \
+  [--batch <id>] [--import <id>] [--record-type <type>] [--kind <kind>] [--limit <n>] [--cursor <cursor>] [--diff]
+```
+
+Every change of the base, newest first, from the same history `records history` reads one record of, so
+the two always agree. Each line: the time (UTC), the kind (`create`, `update`, `delete`, `cancel` or
+`archive`), the record (`type/id`; a relationship's type and its two ends; a record type's or file's id), the
+actor (`user`, `token`, `inbound_webhook` or `system`, with its label and id), how it came in (`via`: the
+toolset when an agent's tool made it, else the source), its batch, its import and the names of the fields it
+changed (`(whole record)` for a deletion or archive, which keeps the whole record). `--diff` also prints each
+field's previous and new value. `--json` prints `{ data, meta }` for agents: each change with `fields` (the
+names), or whole with `--diff`.
+
+- **Filters**, each exact: `--since`/`--until` (UTC, `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM:SS.mmmZ`, both
+  inclusive), `--actor` (the actor id each change shows), `--toolset` (an agent's changes), `--batch` (one
+  batch call, one import chunk or rollback step, or one seed), `--import` (one import's every change: its
+  creates, its updates of records that existed and its rollback's deletions), `--record-type` (records of that
+  type, or relationships of that type) and `--kind`.
+- **Paging.** `--limit` prints up to that many (50 by default, at most 10,000); when more remain it prints a
+  cursor, and `--cursor <cursor>` reads on from there.
+- **No run of an agent is recorded**, only which agent (`--toolset`) and on whose behalf (`--actor`): narrow
+  one run by the two and a time window. `--batch` is one batch call, not one conversation.
+- **Who may read it**: as for `records history`, above.
+
+**Recipe — what changed in this base?**
+
+```bash
+wayai bases history <base> --since 2026-12-18                       # everything today
+wayai bases history <base> --kind delete --since 2026-12-11         # what was deleted this week
+wayai bases history <base> --toolset <toolset> --since 2026-12-18T09:00:00Z --until 2026-12-18T10:00:00Z --diff
+                                                                    # what one agent changed in an hour, value by value
+wayai bases history <base> --import <import_id> --json              # everything one import did
+wayai records history <id> --base <base> --record-type <type>       # then one record's every version
+```
+
+The history reaches back 30 days at most; the last line says when it is complete from if older changes have
+left it.
 
 There is no `records list`: listing IS `records query` with no `--filter`.
 
@@ -88,6 +154,14 @@ There is no `records list`: listing IS `records query` with no `--filter`.
 them. Operators: `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `in`, `not_in`, `like`, `ilike`, `is_null`,
 `is_not_null`, `has`, and **`search`**. This DSL is the only accepted form — Mongo-style shorthand
 (`{"data.field":"value"}`, `{"field":{"$in":[...]}}`) is **not** supported.
+
+**A field a record lacks, or holds as `null`,** matches `neq`, `not_in` and `is_null`, and no other
+operator: `{"field":"data.status","op":"neq","value":"done"}` keeps a record with no `status`, while
+`eq`, `in`, the ranges (`gt`, `gte`, `lt`, `lte`), `like`, `ilike`, `has` and `is_not_null` drop it.
+Every read the base answers keeps this one rule — a list, a query Action's comparisons, an
+indicator's filter — and so do a trigger's `filter`, judged on the whole record (its built-in
+columns such as `cancelled` and `created_at` included), and a write's `precondition`, judged on the
+record as stored: a `neq` precondition on a record that does not exist yet passes.
 
 `search` matches a field by **approximate** value — use it when you have a near-correct string but
 not the exact stored one (a model name, a place, a SKU with a possible typo). Results come back
@@ -589,7 +663,11 @@ idempotent (a retried upsert with the same key updates the first row instead of 
 `get`/`delete` accept that key in place of the id when `--rel-type` scopes it.
 
 `--data` is validated against the relationship type's schema. `query-relationships` traverses from one
-record; it takes no filter — narrow with `--type` and `--direction`.
+record; it takes no filter — narrow with `--type` and `--direction`. It reads the base itself, so a link
+written a moment ago is already there. One call reads at most 100,000 of the record's links in the scope
+asked (deleted ones count), and one page answers at most 16 MiB of the links' `--data`; past either it is
+refused (409, `RELATED_LINK_CAP` or `RELATED_PAGE_BYTES`): narrow with `--type` and `--direction
+outgoing|incoming`, or lower `--limit`.
 
 ## Batch (atomic)
 
