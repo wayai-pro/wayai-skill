@@ -64,9 +64,9 @@ you create a new entity and migrate its data. Choose clear, stable, lowercase-sl
 (`patients`, `treated_by`). Display names and descriptions stay editable. Always set `external_id` on
 records that have a natural key — retries and re-imports then upsert instead of duplicating.
 
-**Consistency & limits.** Single-record `get`s and eligible active-record list queries reflect writes
-immediately; `sql`, `search`, and filters on the built-in `created_at`/`updated_at` timestamps written
-without a timezone offset may lag a write by a moment. Record/relationship JSON is capped at ~1 MiB —
+**Consistency & limits.** Single-record `get`s, eligible active-record list queries and `search` reflect writes
+immediately, as do `wayai bases query` and `wayai bases sql`; filters on the built-in `created_at`/`updated_at`
+timestamps written without a timezone offset may lag a write by a moment. Record/relationship JSON is capped at ~1 MiB —
 large or binary content belongs in Files.
 
 ## Agent guidelines for base work
@@ -98,7 +98,7 @@ large or binary content belongs in Files.
 | Link entities; traverse a graph | relationship type + relationships | [records.md](records.md) |
 | Make a reference resolve to a real record | `x-fk` on the schema field | [records.md](records.md) |
 | Find by approximate name/text | Filter DSL `search` operator | [records.md](records.md), tuning in [querying.md](querying.md) |
-| Reports, aggregations, joins | `wayai bases sql` | [querying.md](querying.md) |
+| Reports, aggregations, joins | `wayai bases query` (any base); `wayai bases sql` (a preview) | [querying.md](querying.md) |
 | Several writes, all-or-nothing | `wayai bases batch` | [records.md](records.md) |
 | Load historical data in bulk (backfill) | `wayai bases import run` (NDJSON; streams, resumes) | [records.md](records.md) |
 | Store PDFs / images / versioned documents | file type + files; mount over S3 | [files.md](files.md) |

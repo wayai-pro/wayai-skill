@@ -297,8 +297,7 @@ neither an eval run declaring persons nor a task delegated from any other call â
   reaches none of the type's records.
 - **Every read follows them:** `get`, `list`, a relationship `list` and a reference (`x-fk`) to a record;
   a reference to a record the call does not read answers as one to a record that does not exist. So does
-  a `list` the search store serves (a `search` filter, a filter on `archived`, or more records than the
-  base lists itself) and a `get` of an archived record, which answers as not found when the call does not
+  a `list` the search store serves (a filter on `archived`, or more records than the base lists itself) and a `get` of an archived record, which answers as not found when the call does not
   read it.
 - **A call writes its records for the people it is for** ([Person writes](#person-writes)). A call its
   people reach none of writes none of them: each write is refused with `ACCESS_REFUSED`, or answers as not
@@ -427,9 +426,9 @@ reaches it, and its base's file rule and refusals apply.
 **What it is not served.** The records an inherit entry reads are matched one hop at a time on the base's
 own active records, so a type with inherit entries in `enforce` is read only from them:
 
-- a search, a list of archived records, and a `list` of a type holding more than 10,000 active records
-  are refused with `ACCESS_REFUSED` (a list that runs past the time a list may take is refused as
-  retryable, 503); a `get` of a record the base no longer holds active answers as not found, never read from
+- a list of archived records and a `list` of a type holding more than 10,000 active records are refused
+  with `ACCESS_REFUSED` (a list that runs past the time a list may take is refused as retryable, 503); a
+  search is served, each record held to the rule, within the [search limits](querying.md#search-tuning); a `get` of a record the base no longer holds active answers as not found, never read from
   its archived records, as a `get` of a record the call does not reach does;
 - each SQL Action that reads such a type is refused
   ([SQL under an access set](#sql-under-an-access-set)) but a [privileged SQL Action](toolsets.md#privileged-sql-actions), which reads every
@@ -469,7 +468,7 @@ type runs under [the person trigger rule](#person-writes); its `patch` sets no i
 person the call is for holds `$person`.
 
 In `report`, inherit entries filter and refuse nothing; report mode counts what enforcing them would hide
-from a call for team members, and the lists, searches and SQL above it would refuse ([Report mode](#report-mode)).
+from a call for team members, and the lists and SQL above it would refuse ([Report mode](#report-mode)).
 
 ### Shared file types
 
@@ -793,7 +792,7 @@ an archived record a `get` reads and a `list` the search store serves included. 
 Action call carrying a set is not counted, since nothing it would leave out is seen, except where a
 type's entry on a [list field](#list-fields), or its [inherit entries](#inherit-entries), would refuse it,
 which is counted as refused; one carrying no set is counted as refused. [Inherit entries](#inherit-entries)
-in `report` are judged like person entries, through the records they reference; a search, a list of archived
+in `report` are judged like person entries, through the records they reference; a list of archived
 records or a large `list` of such a type is counted as refused, since enforcing them would refuse it, and a `get` of a
 record the base no longer holds active is counted as hidden when its archived records hold it (nothing when no record
 does), since enforcing them answers it as not found. Each count records the base, the record type,

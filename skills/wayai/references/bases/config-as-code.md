@@ -121,8 +121,8 @@ a merge, and comes before any network call and before any file write.
   analytics tier, so that branch is the *only* place you can choose it — and it is a one-shot choice:
   the tier is fixed at creation, and a base minted on the wrong one can only be replaced, never
   corrected. Declare `analytics: standard` before the first push if the origin is a preview (whose
-  clones default to `local`) and you will want SQL or change history on it
-  ([querying.md](querying.md)).
+  clones default to `local`) and you will want SQL Actions or change history on it; `wayai bases sql`
+  on a preview answers on either tier ([querying.md](querying.md)).
 - **The worktree scope is a routing guard.** Each git checkout carries one untracked scope file
   (`<git-dir>/wayai-scope`) holding a set of hubs, a set of bases, a set of communities and a set of case spaces; the base axis is what applies
   here. `pull`/`push` refuse to run against a base outside a non-empty set, and the axis is seeded
@@ -310,7 +310,8 @@ wayai seed get <name> --base <preview>
   guaranteed-clean start.
 - **`exclusive_record_types` makes `reset` authoritative for whole record types.** Records an agent
   *creates* during a run carry no ownership marker, so a plain reset leaves them behind and they
-  accumulate. List the record types your evals write to and reset also removes every record of those
+  accumulate. A `clear`, and so a lease's release at the end of an eval session, leaves them too, in an
+  exclusive type as in any other: only the next reset removes them. List the record types your evals write to and reset also removes every record of those
   types the fixture did not declare — regardless of who created it, including other fixtures' rows —
   plus relationships pointing at removed records and the files those relationships owned (a
   [`cascade`](files.md) link) that no other owning link still holds. A record referenced by one of the fixture's declared

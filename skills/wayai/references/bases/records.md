@@ -114,11 +114,12 @@ To **tune** how a field is matched — `x-search` modes (`name`/`text`/`fuzzy`),
 toolset, declare `match: search` on a `list` Action's `filterable_fields`; that is the only match that
 reaches this operator ([toolsets.md](toolsets.md)).
 
-**Consistency.** Listing and filtering active records is read-after-write consistent — a record you
-just wrote appears in the very next query. Two shapes instead read from recently-synced data, so a
-just-written record may take a moment to appear: `search` queries, and filters comparing the built-in
-`created_at`/`updated_at` timestamps to a value written **without a timezone offset**. Requesting a
-projected subset of fields never moves a query onto that path. Give any `created_at`/`updated_at`
+**Consistency.** Listing, filtering and searching active records is read-after-write consistent — a
+record you just wrote appears in the very next query, `search` included. One shape instead reads from
+recently-synced data, so a just-written record may take a moment to appear: a filter comparing the
+built-in `created_at`/`updated_at` timestamps to a value written **without a timezone offset** (a
+`search` beside one is refused, a 400). Requesting a projected subset of fields never moves a query onto
+that path. Give any `created_at`/`updated_at`
 bound an explicit offset (`2026-08-01T00:00:00Z`) to stay on the consistent path.
 
 ### Sorting
@@ -229,9 +230,9 @@ record first; to let finished records take updates that keep their state, set `m
 
 **List queries return active records by default.** To reach archived rows through a query, add a
 condition on `archived` (`{"field":"archived","op":"eq","value":true}`) — your condition then decides
-which tier you see. Relationship traversal has no filter override; archived links are reachable only
-via raw SQL, which applies no default at all (add `archived = false` yourself; cancelled rows carry
-`cancelled = true`).
+which tier you see. Relationship traversal has no filter override, so it never reaches an archived
+link. A preview base's SQL and a one-off query read the active records only
+([querying.md](querying.md#reading-a-base-ad-hoc)).
 
 ### Referential integrity (`x-fk`)
 
@@ -704,7 +705,9 @@ free; each rollback page is metered.
   table, and `bases promote` a summary of the changes and failing checks (`--json` for the whole answer).
 - Any `--data`, `--schema`, `--sources`, `--operations` or `--filter` flag accepts inline JSON
   (`'{"key":"value"}'`) or a file reference (`@path/to/file.json`).
-- **Confirmation is not one convention — check the command before scripting it.** Three shapes:
+- **Confirmation is not one convention — check the command before scripting it.** Three shapes, and
+  commands that never ask take no `-y`: `bases import run` refuses it (`error: unknown option '-y'`), so
+  run it as it is from a script, CI or an agent:
   - `bases credentials delete`, `bases tokens prune` and `bases import rollback` **refuse** without
     `-y`/`--yes` when stdin/stdout are not TTYs, exiting non-zero. Pass it from a script, CI, or an
     agent.

@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.760
+version: 7.0.764
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -537,7 +537,7 @@ One reference per domain, in hub navigation order; when to open one: [How to use
 | **Analytics** | [`references/analytics.md`](references/analytics.md) | Variable categories/types, filter operators, time analysis, query workflows |
 | **Bases** | [`references/bases/README.md`](references/bases/README.md) | **Read first for any base work** — the Data object model, the preview/promote rule, and the routing map to the files below |
 | **Bases** | [`references/bases/records.md`](references/bases/records.md) | Record-type schemas, records, the Filter DSL and `search`, datetimes, partial updates, cancellation/archival, `x-fk`, reviewed records (`x-review`) and the agent notes recipe, relationship types, relationships, batch, bulk import |
-| **Bases** | [`references/bases/querying.md`](references/bases/querying.md) | `wayai bases sql` — tables, mandatory scoping predicates, JSON subcolumns, the example gallery; `x-search` tuning and timezone configuration |
+| **Bases** | [`references/bases/querying.md`](references/bases/querying.md) | `wayai bases query` (one-off queries, any base), `wayai bases sql` (SQLite, a preview), examples; `x-search` tuning and timezone configuration |
 | **Bases** | [`references/bases/files.md`](references/bases/files.md) | File types, versioned path-addressed files, history/diff, S3 mounts, record attachments |
 | **Bases** | [`references/bases/config-as-code.md`](references/bases/config-as-code.md) | `wayai-ws/bases/<base>/`, subtree routing and mixed-invocation refusal, `base.yaml`, promote/rollback, eval mode, seed fixtures and leases |
 | **Bases** | [`references/bases/integrations.md`](references/bases/integrations.md) | Canonical-first modeling and the pattern catalog; external sources, inbound webhooks, triggers, provider adapters |

@@ -160,7 +160,7 @@ A rows step runs its keys in this order:
 | `from: <step>` | Takes the rows of another step instead (`from: plan.same` for a shared rule's step). A step takes `records` or `from`, never both |
 | `where` | Keeps a row when the expression is true |
 | `join` | `{ <name>: { with: <step>, on: { <its column>: <expression here> }, optional: true } }`: pairs each row with every row of that step whose columns match; the match is then `<name>.<column>`. A row with no match is dropped, or kept with `<name>` null when `optional: true`. At most 8 |
-| `each` | `{ <name>: <list> }`: one row per item of a list, such as a list field of objects (`each: { rule: data.insurer_rules }`). At most 4 |
+| `each` | `{ <name>: <list> }`: one row per item of a list, such as a list field of objects (`each: { rule: data.insurer_rules }`), the items in the list's order and with no index. It runs after `where`, which cannot name the item: test it in `having` ([Items of a list](#items-of-a-list)). At most 4 |
 | `group` | `{ <key>: <expression> }`: one row per distinct key. After it, a name of the rows read is the list of the group's values (`data.amount` is every member's amount) and `count()` is the group's size. At most 8 keys |
 | `columns` | `{ <name>: <expression> }`: values added to each row; a column may use another column of the step. At most 100 |
 | `having` | Keeps a row when the expression is true, after `columns` |
@@ -180,11 +180,33 @@ A step's rows are named by the step: `count(free)` and `exists(free)` read them,
 | Kind | Functions |
 |---|---|
 | Choice | `if(condition, value, …, otherwise)` (pairs, then a last value), `coalesce(a, b, …)` |
-| Text | `fold` (lower case, accents dropped, every run of other characters one space), `words` (the words of `fold`), `lower`, `length`, `contains`, `starts_with`, `concat`, `digits`, `text`, `number`, `round(n, places)` |
+| Text | `fold` (lower case, accents dropped, every run of other characters one space, none at either end: `fold('  Rede  800 ')` is `'rede 800'`; `null` when no letter or digit is left), `words` (the words of `fold`), `lower`, `length`, `contains`, `starts_with`, `concat`, `digits`, `text`, `number`, `round(n, places)` |
 | Time | `now()`, `today()`, `datetime(text)`, `date(t)` (`YYYY-MM-DD`), `time(t)` (`HH:MM`), `weekday(t)` (0 is Sunday), `add_minutes(t, n)`, `minutes_between(a, b)` |
 | Lists and steps | `count`, `exists`, `first`, `sum`, `avg`, `min`, `max`, `any`, `all`, `contains_all`, `contains_any`, `except`, `append`, `sort`, `distinct`, `take(list, n)`, `flatten`, `equal_words` |
 
+`append(a, b)` joins two lists of one type, `a`'s items then `b`'s. One value is no list (`append(): value 2 must be list, not text`): write it as one, `append(data.tags, [$tag])`. A list field a record does not hold is empty, so `append` of it is the other list.
+
 A query holds at most 60 steps and 32,000 characters, and one expression at most 2,000.
+
+#### Items of a list
+
+A step's `where` runs before its `each`, so it cannot name the item (`there is no 'rule' here`): keep the items you want with `having`, which runs after `each` and `columns`. To answer each record's first matching item, keep the matches in one step and group them by record in the next; a group keeps its members in the order they came, so `first()` reads the first match:
+
+```yaml
+query:
+  matches:
+    records: professionals
+    each: { rule: data.plan_group_limits }
+    having: rule.insurer_id = $insurer_id
+  answer:
+    from: matches
+    group: { pid: external_id }
+    columns:
+      professional_id: pid
+      mode: first(rule.mode)
+```
+
+A record with no matching item has no group. To keep it, with `null` for its match, join the grouped step back to the records with `optional: true`.
 
 ### Parameters, `timezone` and `limit`
 
@@ -260,7 +282,7 @@ steps:
     where: "is_ruled and (contains_all(plan_words, asked_words) or (exists(plan_words) and contains_all(asked_words, plan_words)))"
 ```
 
-A query uses it with `plan: { use: match_plan, with: { insurer_id: $insurer_id, plan_name: $plan_name } }` and reads `plan.same`, `plan.alike`, `plan.insurer`. `with` binds each parameter to an expression of the query; a required one left out is refused, and an optional one left out is `null`. A rule may use another, at most three deep. A base holds at most 100 rules. Each call reads the rule as stored now, so a change to it applies to every query that uses it on their next call. A rule is not deleted while a query Action or another rule uses it (`Query rule 'match_plan' is used by query Action 'check_insurer_plan': remove those uses first`); `wayai push --prune` deletes toolsets, Actions and shared rules before record types, a rule after the rules that use it.
+A query uses it with `plan: { use: match_plan, with: { insurer_id: $insurer_id, plan_name: $plan_name } }` and reads `plan.same`, `plan.alike`, `plan.insurer`. `with` binds each parameter to an expression of the query; a required one left out is refused, and an optional one left out is `null`. A query runs only the rule's steps it reads, directly or through other steps of the rule: the rest are neither run nor charged, and a record type only they read is not among the types the query reads ([Who is served one](#who-is-served-a-query-action)). The rule's own write still compiles every step of it. A step of the query itself that its answer never uses is refused (`<step>: is never used by the answer`). A rule may use another, at most three deep. A base holds at most 100 rules. Each call reads the rule as stored now, so a change to it applies to every query that uses it on their next call. A rule is not deleted while a query Action or another rule uses it (`Query rule 'match_plan' is used by query Action 'check_insurer_plan': remove those uses first`); `wayai push --prune` deletes toolsets, Actions and shared rules before record types, a rule after the rules that use it.
 
 ### What a write checks
 
@@ -301,7 +323,9 @@ Keep each query well inside these on production's records, and narrow the step t
 `samples` lists the calls a query Action is tried with: at most 20, each an object of parameter values. With none, it is tried once with no arguments, where a required parameter fails that call. Give one sample per kind of call the agent makes, with values that find records.
 
 - **Push** applies, then tries each query Action it adds or changes (every one, when it changes a shared rule or a record type) with each sample on the preview's records, read-only, as a call no access rule holds would read them: the most a call can read. It prints, to stderr, each call's rows and the two limits it came closest to, as shares, and warns when the call, at ten times the records, would pass a limit: `At ten times the records, this call would pass its kept_rows limit: narrow the step that reads the most before the base grows.` The estimate grows each step's reads and kept rows ten times, and what a `join` or `each` keeps by the product of its sides. It is advice: a push is never refused on it. A sample that fails (a value its parameter refuses, a required one left out) is reported as not run.
-- **Promote** (`wayai bases promote`, `--dry-run` too) tries the query Actions it writes the same way on **production's** records, before it writes anything, and prints the same report. It is refused when any call passes a limit there (`Query Actions that cannot serve on production's records: '<id>' (samples[0] reached its work limit). Narrow the step that reads the most …`), when the engine could not run a call (`could not be run`, a fault the platform is alerted to), or when production cannot run the trial. A failed sample does not refuse it.
+- **Promote** (`wayai bases promote`, `--dry-run` too) tries the query Actions it writes the same way on **production's** records, before it writes anything, and prints the same report (`--json`: the answer's `query_report`). It is refused when any call passes a limit there (`Query Actions that cannot serve on production's records: '<id>' (samples[0] reached its work limit). Narrow the step that reads the most …`), when the engine could not run a call (`could not be run`, a fault the platform is alerted to), or when production cannot run the trial. A failed sample does not refuse it.
+
+The report starts `Query Actions tried on preview "<base>"'s records` (or `production "<base>"`), one block per Action. CLI 0.3.544 and older print none of it, though the answer carries it: `wayai update`. `wayai actions upsert` writes one Action without trying it: push, or `wayai bases promote --dry-run`, to see it tried.
 
 Both also print, per query Action, how many records of each type it reads are already archived out of the base, which it does not see (below), up to 1,000 of each type, and fewer when the query reads more than 50 types, which share 50,000 (`1000+`, or the smaller count with `+`, past it); a base of the `local` analytics tier keeps every record, and says so.
 
@@ -338,7 +362,7 @@ A SQL Action could read archived records; when you convert one that did (`archiv
 
 ### Who is served a query Action
 
-A query reads each record type as a `list` tool of that type reads it for the same call: only the records the call's [access set](access.md) reaches, and of a type whose person entries are in `enforce`, only those of the people the call is for, [list fields](access.md#list-fields) and [inherit entries](access.md#inherit-entries) included. None of the refusals a SQL Action meets over such types, or while a type's access values are being updated, applies to it. Records the call may not read are left out before any step sees them, and the answer's `meta.limited_to_readable_records` names each type the call's access held. A call that reaches **no** record of a type its query reads is refused (`ACCESS_REFUSED`) rather than answered as if the type were empty, since "no clash, so the time is free" would then be false.
+A query reads each record type as a `list` tool of that type reads it for the same call: only the records the call's [access set](access.md) reaches, and of a type whose person entries are in `enforce`, only those of the people the call is for, [list fields](access.md#list-fields) and [inherit entries](access.md#inherit-entries) included. None of the refusals a SQL Action meets over such types, or while a type's access values are being updated, applies to it. Records the call may not read are left out before any step sees them, and the answer's `meta.limited_to_readable_records` names each type the call's access held. A call that reaches **no** record of a type its query reads is refused (`ACCESS_REFUSED`) rather than answered as if the type were empty, since "no clash, so the time is free" would then be false. That is decided by the type's `x-access` and the call's access set, never by the records: a type that holds no record, or none a step keeps, answers as empty (`count()` is 0, `exists()` false).
 
 - **A [customer-facing call](access.md#customer-facing-calls)** is served one only when every record type its query reads holds `x-access: [{ shared: true }]`, and refused it otherwise with `ACCESS_REFUSED`, unless it is [privileged](#privileged-query-actions). A step added later that reads another type can stop it being served to such calls.
 - **A [reviewed record type](#reviewed-record-types)'s reader** may not hold one whose query reads the type.
@@ -409,7 +433,7 @@ Each `countIf` became a step and a `count()`; the scoping, `deleted` and `archiv
 3. Write `query`: one step per record type the SQL reads, its `WHERE` as the step's `where`; a `JOIN` as a `join` on a step of the other type; `ARRAY JOIN` as `each`; `GROUP BY` as `group`; the `SELECT` list as the answer's `columns`; `ORDER BY` as `order`. Drop the `org_id`, `base_id`, `deleted` and `archived` conditions: a query reads only the base's live records.
 4. Write each `{name:Type}` placeholder as `$name`, and each `Nullable` comparison as `$name = null or …`.
 5. Add `samples`, and `timezone` if it reads local days or times; name in `accepts_missing_archived` each type it reads whose own `x-archival` archives records.
-6. Push to a preview, read the report, and call the tool with the same arguments as the SQL Action to compare the answers.
+6. Push to a preview, read the report, and compare the answers: call the tool with the same arguments before the push, while the SQL Action answers, and after it, with `wayai call-toolset-tool --hub <preview hub> --connection <its Base Toolset connection> --tool <tool name> --args '<json object>'` ([cli-commands.md](../cli-commands.md)). A yes/no column answers `true` or `false`, where the SQL answered `1` or `0`.
 
 For example, the clinic's `list_insurers` read four record types in one SQL statement, folding each into arrays and joining them back:
 
@@ -520,7 +544,7 @@ wayai actions upsert free_slots --base my-base --config @free_slots.json
 
 In config-as-code it is `actions/free_slots.yaml`, the query as a block scalar (`sql: |`); see [`config-as-code.md`](config-as-code.md).
 
-- **The query.** One `SELECT` (or `WITH … SELECT`) in the dialect of `wayai bases sql` ([querying.md](querying.md)), over the `records` table. Write it there first, with `--param` for each parameter, then paste it. Like any query there, it must scope by `{org_id:String}` and `{base_id:String}`, which the server binds on every call; add `deleted = false`, and `archived = false` when archived records should not count.
+- **The query.** One `SELECT` (or `WITH … SELECT`) in ClickHouse's SQL over the `records` table. No command runs this dialect on its own (a production base takes no SQL, and a preview's is SQLite's): the push check plans the query, and a call answers the engine's error, which is why a new read is a [query Action](#query-actions), tried first with `wayai bases query` ([querying.md](querying.md#one-off-queries)). It must scope by `{org_id:String}` and `{base_id:String}`, which the server binds on every call; add `deleted = false`, and `archived = false` when archived records should not count.
 - **Parameters.** Every value the agent supplies is a typed parameter, `{name:Type}`, declared in `params` with one of these types: `String`, `Int64`, `Float64`, `Bool`, `Date`, `DateTime64(3, 'UTC')`, `Array(String)`, `Array(Int64)`. A parameter is required unless it sets `optional: true`; write an optional one as `Nullable(<type>)` in the query, where it is `NULL` when the agent omits it (an array parameter cannot be optional). `description`, `enum` and `pattern` mean what they mean on [`filterable_fields`](#typed-filter-params-filterable_fields), and `org_id` and `base_id` are reserved. A value is always bound as a value of its type, never pasted into the query text.
 - **`record_types`.** The record types the query reads, and the only ones it can read: a row of any other type, of another base or of another organization is invisible to it, whatever the query says. Each must be a native record type of the base (not [source-backed](integrations.md)). The query reads no other table: not relationships, change history or usage. A call bound to a toolset reads only the rows its access set reaches, and of a type whose [person entries](access.md#person-entries) are in `enforce`, only those of the people it is for ([access.md](access.md#sql-under-an-access-set)) — unless the Action is [privileged](#privileged-sql-actions).
 - **`limit`.** The most rows a call answers, 1 to 200 (default 50). A call runs for at most 5 seconds.
@@ -536,7 +560,7 @@ Reference it from a toolset like any Action (`--action free_slots`, or `free_slo
 
 `wayai toolsets get --resolved` lists each under `sql_actions`: its tool name, description, parameters, record types and limit — never its query.
 
-A SQL Action bills one operation per call. A token not bound to the toolset calls it with `read:records`, and [minting](#permissions-and-scope) a bound token covers the Action's record types. On a base of the `local` analytics tier, the tier eval clones default to, every call is refused with 409 `ANALYTICS_LOCAL`, and cloning such a base warns `ANALYTICS_LOCAL_SQL_ACTION`: evaluate an agent that holds one on a base created on the `standard` tier ([`querying.md`](querying.md#the-sql-surface)).
+A SQL Action bills one operation per call. A token not bound to the toolset calls it with `read:records`, and [minting](#permissions-and-scope) a bound token covers the Action's record types. On a base of the `local` analytics tier, the tier eval clones default to, every call is refused with 409 `ANALYTICS_LOCAL`, and cloning such a base warns `ANALYTICS_LOCAL_SQL_ACTION`: evaluate an agent that holds one on a base created on the `standard` tier ([`querying.md`](querying.md#reading-a-base-ad-hoc)).
 
 A [reviewed record type](#reviewed-record-types)'s reader may not hold one that declares that type: the query reads every row of each type it declares. A [customer-facing call](access.md#customer-facing-calls) is served one only when every record type it declares holds `x-access: [{ shared: true }]`, and refused it otherwise with `ACCESS_REFUSED`.
 
@@ -921,7 +945,7 @@ The agent sees one parameter (`specialty`) and cannot see, set, or widen the sta
   **It also changes what each call fetches.** The predicate can only be applied to rows held locally, so an Action with a `base_filter` puts every call into local mode: the upstream fetch becomes the whole bounded collection (`max_rows + 1`, 501 by default) from offset 0, rather than the agent's own page — and paginating re-fetches that collection per page. Set `cache_ttl` on the source's list endpoint to amortize it; the local-mode cache key excludes the filter, so one fetch per TTL serves every filter value (including every distinct `$now`).
 
   **A multi-source record type must name its source.** The predicate is evaluated against one source, and auto-binding happens only when the record type has exactly one. With two or more, set `external_source` on the Action to say which — otherwise config write rejects it as unresolvable.
-- **No `search`.** It would route every call off the read-after-write path; an invisible predicate must not silently change where the tool reads from.
+- **No `search`.** A predicate the agent cannot see may only narrow by exact comparison.
 - **Paths** address record data (`data.status`, or a bare `status`) and must resolve against the record-type schema — checked at config write and again at promote, since a dangling predicate would surface to the agent as "no results" with no way to recover. Bare paths are stored canonicalized, so `wayai pull bases/<base>` always writes `data.status`.
 - **The field must be comparable by the operator.** A value comparison needs a field the schema shows to be scalar — a declared `string`/`number`/`integer`/`boolean`, or (with no declared type) an `enum`/`const` of scalar values, which is how a workflow status field is spelled. **Array** fields take `has` and nothing else (any other operator compares the whole array and matches inconsistently); conversely `has` requires an array. Everything else — objects, maps, `$ref`/`oneOf`-composed fields, a bare `{}` — is rejected with a message naming the fix: address a nested path, declare the field's type, or use `is_null`/`is_not_null`, which are presence checks and stay valid against any shape. The rule is stated as what is *allowed* rather than what is blocked, deliberately: JSON Schema has open-ended ways to express structure, so an unrecognized shape is refused at config write with an actionable error rather than becoming a predicate that silently matches nothing.
 - **A filterless Action with a `base_filter` no longer forwards the raw `filter` verbatim** — merging requires parsing it first. Practically, a malformed `filter` is rejected by the translator rather than the engine; the error is the same class either way.
