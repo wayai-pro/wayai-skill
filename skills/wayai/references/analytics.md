@@ -23,6 +23,13 @@ WayAI Analytics provides insights into hub conversations and agent performance. 
 3. **Filters** - Conditions to narrow down data
 4. **Time Intervals** - Date ranges for analysis
 
+### What the figures cover
+
+`wayai analytics` and `wayai analytics query` count the conversations a hub has closed since its analytics began
+recording, and only those within the detail window (the last 13 months by default). A hub's figures start empty: conversations
+closed before its analytics began recording are not in them. `wayai analytics sql` still reaches that earlier history,
+until it moves the same way.
+
 ### Quick Start
 
 ```
@@ -215,7 +222,7 @@ With trend: [
 Every variable a hub tracks is discoverable from the CLI: `wayai analytics --list-metrics`
 names them, and `wayai analytics --metric <name>[,<name>]` aggregates them. A variable
 carries an id, name, description, type and origin, and belongs to one of the categories
-above. (`wayai analytics query` is a different surface — it takes raw ClickHouse column
+above. (`wayai analytics query` is a different surface — it takes raw column
 paths, as `--metric "col=data.system.tokens_total,agg=avg,alias=avg_tokens"`, never variable
 names; see [Quick Reference](#quick-reference).)
 
@@ -373,7 +380,8 @@ User: "Which conversations had slow response times last week?"
 User: "Show me how escalation rates changed over the last 3 months"
 
 wayai analytics --metric escalation_rate --from 2024-01-01 --to 2024-03-31
-  → the aggregate over the window
+  → the aggregate over the window: the conversations closed in it since the hub's analytics began recording
+    (see What the figures cover); a window before that answers empty, and `analytics sql` below reaches it
 
 # Correlate it against another column — `query` takes raw column paths, not metric
 # names, and `agg=corr` requires `corr_with`:
@@ -419,9 +427,9 @@ For cost and per-message spend, and for anything these fixed shapes cannot expre
 
 | Command | Purpose |
 |---------|---------|
-| `wayai analytics` | Summary block; add `--metric` (names from `--list-metrics`) for per-metric aggregates. Also `--filter`, `--period`/`--from`/`--to` |
-| `wayai analytics query` | Structured query over raw column paths: `--metric "col=…,agg=…"`, `--group-by`, `--order-by`, correlations. `--metric`, `--group-by`, `--order-by` and `--filter` take `data.*` paths bare — this surface casts those for you, unlike `analytics sql`. On `--filter` the cast follows the operator: `gt`/`gte`/`lt`/`lte` read the path as a number, so a value stored as the JSON string `"7"` compares equal to `7`; `eq`/`neq`/`in`/`not_in`/`like` compare it as text, so a path is matched by its digits whichever way it was stored (`eq 1` matches both `1` and `"1"`). Both work whatever mixture of types the scanned rows store on the path. Give `in`/`not_in` a comma-separated list (`in gold,silver`). A row that never carried the variable matches no filter on it — including a negated one, so `neq gold` returns rows that have a non-gold tier, not rows that merely lack one. A grouped column comes back under the underscored form of its path (`data_meta_kanban_status`) |
-| `wayai analytics sql` | Raw single-SELECT over `conversation` and `message` — the cost surface |
+| `wayai analytics` | Summary block; add `--metric` (names from `--list-metrics`) for per-metric aggregates. Also `--filter`, `--period`/`--from`/`--to`. Counts conversations closed since the hub's analytics began recording, within the detail window (the last 13 months by default) |
+| `wayai analytics query` | Structured query over the same conversations as `wayai analytics` (closed since the hub's analytics began recording, within the detail window (the last 13 months by default)), by raw column paths: `--metric "col=…,agg=…"`, `--group-by`, `--order-by`, correlations. `--metric`, `--group-by`, `--order-by` and `--filter` take `data.*` paths bare — this surface casts those for you, unlike `analytics sql`. On `--filter` the cast follows the operator: `gt`/`gte`/`lt`/`lte` read the path as a number, so a value stored as the JSON string `"7"` compares equal to `7`; `eq`/`neq`/`in`/`not_in`/`like` compare it as text, so a path is matched by its digits whichever way it was stored (`eq 1` matches both `1` and `"1"`). Both work whatever mixture of types the scanned rows store on the path. Give `in`/`not_in` a comma-separated list (`in gold,silver`). A row that never carried the variable matches no filter on it — including a negated one, so `neq gold` returns rows that have a non-gold tier, not rows that merely lack one. A grouped column comes back under the underscored form of its path (`data_meta_kanban_status`). Without `--limit` it answers at most 10,000 rows; `--order-by` takes a metric's alias or a `--group-by` column; `like` ignores case for ASCII letters only |
+| `wayai analytics sql` | Raw single-SELECT over `conversation` and `message` — the cost surface. Reaches history from before the hub's analytics began recording, until it moves too |
 | `wayai analytics sql --schema` | Both table catalogs + the message-grain casting rules |
 | `wayai conversations` | List/inspect conversations (`--json` to get ids) |
 | `wayai conversations <id> observability` | Per-turn record: prompt, completion, tool calls, tokens |

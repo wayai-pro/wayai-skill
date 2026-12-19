@@ -20,7 +20,9 @@ records a trigger or an inbound webhook writes.
 A batch, a composite Action or a seed past it is refused whole; an import refuses the chunk that would
 pass it and keeps the chunks before it. The number lines up with what one record type can be read at:
 a query scans at most 120,000 rows, an indicator reads at most about 120,000 records of its type, and a
-record's links are read up to 100,000. Plan a type that will pass about 50,000 records of a few hundred
+record's links are read up to 100,000. Two reads stop sooner: a `search`, and a toolset list of a type
+with inherit entries, answer only while the type holds at most 10,000 active records
+([search limits](querying.md#search-tuning)). Plan a type that will pass about 50,000 records of a few hundred
 bytes each with care: a query reading it whole reaches the 20 MB scan limit first
 ([Limits](toolsets.md#limits-and-what-a-refusal-says)).
 
@@ -80,8 +82,9 @@ records that have a natural key — retries and re-imports then upsert instead o
 
 **Consistency & limits.** Single-record `get`s, every list and `search` reflect writes immediately, as do
 `wayai bases query` and `wayai bases sql`: each is read in the base itself, up to its limits
-([How large a list may be](records.md#filtering--search)). Record/relationship JSON is capped at ~1 MiB —
-large or binary content belongs in Files.
+([How large a list may be](records.md#filtering--search)). Record/relationship JSON is capped at ~1 MiB,
+and at 1,000 levels of nested objects and arrays (a deeper write is refused, 400) — large or binary
+content belongs in Files.
 
 ## Agent guidelines for base work
 

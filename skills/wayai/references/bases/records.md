@@ -252,7 +252,9 @@ The slowest list these limits admit, at the base's maximum of 100,000 records, t
 
 Multiple terms sort lexically (first term primary); `direction` defaults to `asc`. The colon shorthand
 `data.name:asc` is **not** accepted. Omit `--sort` when using `search` so the relevance ranking
-survives.
+survives. A `data.*` field sorts numbers first (in both directions); its other values sort in the
+`direction` you give: missing ones, then datetimes by point in time (whatever offset each was written
+with), then other text.
 
 ### Datetimes
 
@@ -264,7 +266,9 @@ resolves record type `x-timezone` → base `settings.timezone` → UTC.
 
 **Filtering is instant-aware:** `eq`/`neq`/`in`/`not_in` and the range operators match datetimes by
 point in time, so the exact representation you pass (`T` vs space, with or without offset) does not
-change the result. Use `eq` for an exact datetime, never `like` (plain substring). Raw
+change the result. A date (`2026-06-12`) bounding a range on a datetime field is the start of that day
+in the record type's timezone, as `datetime('2026-06-12')` is in a [query](querying.md). Use `eq` for
+an exact datetime, never `like` (plain substring). Raw
 `wayai bases sql` is **not** rewritten this way — prefer the Filter DSL for datetime conditions.
 Timezone configuration is in [querying.md](querying.md).
 

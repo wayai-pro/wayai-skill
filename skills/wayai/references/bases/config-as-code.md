@@ -216,8 +216,8 @@ and (including `--dry-run`) names every source, on a record type it adds or chan
 records, relationships, file metadata and config are retained, and recreating the id restores them.
 `--purge` (preview bases only) destroys them permanently, and also starts a background deletion of
 everything the base leaves outside itself — its analytical rows and its uploaded file contents — so
-those stop occupying storage rather than lingering. Until that deletion finishes, the base's records
-keep counting toward the organization's record limit, because they still exist. Deleting a production
+those stop occupying storage rather than lingering. Its records stop counting toward the organization's
+record limit when it is purged. Deleting a production
 base is the organization owner's alone (a 403 for any other member); a preview stays open to every member.
 
 A purged id is **retired while that deletion runs** — recreating it is refused, because the previous
