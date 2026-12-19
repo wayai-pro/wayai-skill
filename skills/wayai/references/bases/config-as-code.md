@@ -197,7 +197,11 @@ landing on someone else's would corrupt both runs.
 
 Promote only on the user's yes to a dry run; roll back only on their yes after naming the promotion and what it reverts (`rollback` has no dry run) ([README.md](README.md#agent-guidelines-for-base-work)). A promotion carries config, never records or seed fixtures: records reach production by `wayai records export` and `wayai bases import run` ([records.md](records.md#bulk-import)). Promote selectively with `--record-types`/`--triggers`/`--inbound-webhooks`/`--file-types`:
 each narrows its own kind, and a kind you do not name is promoted in full. `promotions` lists prior
-promotions, newest first (`--limit <n>`: only the newest n), and `rollback` reverts one by id. Promotion is blocked if it would break a published
+promotions, newest first (`--limit <n>`: only the newest n), and `rollback` reverts one by id. Promotion is blocked if a
+changed record type's new schema refuses a record production holds (its first 1,000 live records are always checked
+against its JSON Schema, and every one after them up to a base's maximum size and 64 million characters of record data
+shared fairly between the promotion's changed types; its `x-validate` rules run on the first 1,000; a dry run names the
+failing records, and how many it did not reach), if it would break a published
 toolset, remove a file type production still holds files of, change the `cascade` flag of a
 relationship type production still has links of, switch an inbound webhook production holds a
 secret for between signing and a static header ([integrations.md](integrations.md#inbound-webhooks)),
