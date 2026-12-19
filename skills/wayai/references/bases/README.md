@@ -10,6 +10,20 @@ with separate commands: `wayai publish` promotes a **hub**, `wayai bases promote
 and `wayai pull`/`wayai push` route by workspace subtree (`hubs/` vs `bases/`). Never substitute one
 for the other.
 
+**A base holds at most 100,000 live records** (deleted ones do not count). Bases are for small systems of
+record: one that outgrows this belongs in a database of the customer's own, connected to their agents
+and pages. Writes that create records answer a warning (`meta.warning` and the
+`X-Data-Base-Size-Warning` header) once the base holds 80% and again at 95%; at the maximum, creating a
+record through the API, a toolset or an import is refused (409, `details.limit` `base_records`), while
+updates, cancels and deletes still work. Like the plan's record cap, the maximum does not stop the
+records a trigger or an inbound webhook writes.
+A batch, a composite Action or a seed past it is refused whole; an import refuses the chunk that would
+pass it and keeps the chunks before it. The number lines up with what one record type can be read at:
+a query scans at most 120,000 rows, an indicator reads at most about 120,000 records of its type, and a
+record's links are read up to 100,000. Plan a type that will pass about 50,000 records of a few hundred
+bytes each with care: a query reading it whole reaches the 20 MB scan limit first
+([Limits](toolsets.md#limits-and-what-a-refusal-says)).
+
 ## The object model
 
 ```
@@ -40,7 +54,7 @@ relationship**. Files repeat the pattern (**file type → file**).
 |---|---|---|
 | **Base** | Top-level data container. `production` (config changes only via promote; metadata like name/tags/timezone stays editable) or `preview` (`<origin>--<slug>`, a config-editable clone that promotes back to its origin) | `wayai bases` |
 | **Record type** | JSON Schema defining a kind of record — created at runtime, no migrations. Carries schema hints (`x-fk` foreign keys, `x-search` tuning, `x-archival` mode, `x-timezone`, `x-access` access dimensions — [access.md](access.md)) and optionally declares **external sources**. Display config is a top-level `ui` key *beside* `json_schema`, not a schema hint, and is config-as-code only | `wayai record-types` — [records.md](records.md) |
-| **Record** | JSON row conforming to its record type. System-generated `id` plus your `external_id`/`external_source` for **idempotent upsert**. Can be **cancelled** (first-class state) or **archived** (terminal/inactive) | `wayai records` — [records.md](records.md) |
+| **Record** | JSON row conforming to its record type. System-generated `id` plus your `external_id`/`external_source` for **idempotent upsert**. Can be **cancelled** (first-class state); stays in the base until deleted | `wayai records` — [records.md](records.md) |
 | **Filter DSL** | The one condition language — `{field, op, value}` plus `and`/`or` groups — used by `records query`, trigger `--filter`, and Action `precondition` | [records.md](records.md) |
 | **Relationship type** | Config defining a `rel_type` (its id IS the type) with an optional metadata schema and source/target record-type allowlists. Must exist before any relationship of that type | `wayai relationship-types` — [records.md](records.md) |
 | **Relationship** | Typed, directed link between two records (an endpoint can also be a file), with validated metadata; traversable in both directions | `wayai relationships`, `wayai query-relationships` — [records.md](records.md) |
@@ -51,7 +65,7 @@ relationship**. Files repeat the pattern (**file type → file**).
 | **Trigger** | Fires on record/relationship/file events. Its action: **webhook** out (signed once it holds a signing secret, set on each base apart from its config), **internal_write** (guarded patch to a related record), or **external_write** (push the change upstream through a source) | `wayai triggers` — [integrations.md](integrations.md) |
 | **Inbound webhook** | Signed ingest URL an external system pushes to — payload stored raw, translated via a mapping, or **hydrated** (thin "id changed" notification → the base fetches the full record through a bound source). Created with no secret, which is set on each base apart from its config; it verifies no delivery until then | `wayai inbound-webhooks` — [integrations.md](integrations.md) |
 | **Executor** | A small HTTP service **you** deploy for what the platform can't call directly (custom logic, mTLS, SOAP, binary creds); receives a webhook trigger's deliveries signed once its signing secret is set; a source's calls are not signed yet | [executors.md](executors.md) |
-| **Action** | One record type + one operation, shaped and guarded (`filterable_fields`, `writable_fields`, `precondition`, `binding`) — or a **composite** of atomic multi-record steps, or a **query Action**: a fixed read-only query of named steps the base runs on its own records, with typed parameters the agent fills (the older **SQL Action** form still runs; convert it when you change it). Its id is the agent-facing tool name | `wayai actions` — [toolsets.md](toolsets.md) |
+| **Action** | One record type + one operation, shaped and guarded (`filterable_fields`, `writable_fields`, `precondition`, `binding`) — or a **composite** of atomic multi-record steps, or a **query Action**: a fixed read-only query of named steps the base runs on its own records, with typed parameters the agent fills (the older **SQL Action** form is no longer accepted: [convert it](toolsets.md#converting-a-sql-action)). Its id is the agent-facing tool name | `wayai actions` — [toolsets.md](toolsets.md) |
 | **Toolset** | A curated MCP server composed of Action references (plus relationship, file and batch tools), served at `https://data-mcp.wayai.pro/t/<slug>/mcp` | `wayai toolsets` — [toolsets.md](toolsets.md) |
 | **Seed fixture / lease** | Named, reversible records+relationships baseline for hermetic agent evals. Definitions are config a preview keeps (a promotion never carries them); `apply`/`reset`/`clear` are preview-only data operations. An actor-bound lease exclusively resets, owns, and clears fixture state for one eval run | `wayai seed` — [config-as-code.md](config-as-code.md) |
 | **Base API token** | `rec_…` credential: grant-scoped (bases × permissions) or **toolset-bound** (its authorization IS one toolset's tool surface) | Created by a person in the web app (the base's **Tokens** tab); `wayai bases tokens` lists and revokes — [toolsets.md](toolsets.md#api-tokens) |
@@ -64,9 +78,9 @@ you create a new entity and migrate its data. Choose clear, stable, lowercase-sl
 (`patients`, `treated_by`). Display names and descriptions stay editable. Always set `external_id` on
 records that have a natural key — retries and re-imports then upsert instead of duplicating.
 
-**Consistency & limits.** Single-record `get`s, eligible active-record list queries and `search` reflect writes
-immediately, as do `wayai bases query` and `wayai bases sql`; filters on the built-in `created_at`/`updated_at`
-timestamps written without a timezone offset may lag a write by a moment. Record/relationship JSON is capped at ~1 MiB —
+**Consistency & limits.** Single-record `get`s, every list and `search` reflect writes immediately, as do
+`wayai bases query` and `wayai bases sql`: each is read in the base itself, up to its limits
+([How large a list may be](records.md#filtering--search)). Record/relationship JSON is capped at ~1 MiB —
 large or binary content belongs in Files.
 
 ## Agent guidelines for base work

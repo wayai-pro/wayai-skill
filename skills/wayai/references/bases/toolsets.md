@@ -10,8 +10,6 @@ An agent connected to a toolset sees `create_invoice`, `list_payments` — its o
 - [Composite Actions](#composite-actions)
 - [Query Actions](#query-actions)
 - [Privileged query Actions](#privileged-query-actions)
-- [SQL Actions](#sql-actions)
-- [Privileged SQL Actions](#privileged-sql-actions)
 - [Toolsets](#toolsets)
 - [File tools](#file-tools)
 - [Customer scope](#customer-scope)
@@ -142,7 +140,7 @@ query:
     order: [starts_at]
 ```
 
-Here `slots` declares `status`, `service_id`, `professional_id` and `starts_at` (`{ type: string, format: date-time }`), and `professionals` declares `name`. Push it as `actions/free_slots.yaml` ([`config-as-code.md`](config-as-code.md)), or with `wayai actions upsert free_slots --base my-base --config @free_slots.json`. An Action holds either `query` or `sql`, never both, and a query Action takes no `record_types`: what it reads is what its query names.
+Here `slots` declares `status`, `service_id`, `professional_id` and `starts_at` (`{ type: string, format: date-time }`), and `professionals` declares `name`. Push it as `actions/free_slots.yaml` ([`config-as-code.md`](config-as-code.md)), or with `wayai actions upsert free_slots --base my-base --config @free_slots.json`. A query Action takes no `record_types`: what it reads is what its query names. An Action with `sql` or `record_types`, a SQL Action, is no longer accepted ([Converting a SQL Action](#converting-a-sql-action)).
 
 ### The query format
 
@@ -210,7 +208,7 @@ A record with no matching item has no group. To keep it, with `null` for its mat
 
 ### Parameters, `timezone` and `limit`
 
-- **`params`** are declared as on a [SQL Action](#sql-actions): `name`, `type` (`String`, `Int64`, `Float64`, `Bool`, `Date`, `DateTime64(3, 'UTC')`, `Array(String)`, `Array(Int64)`), `optional`, and the `description`, `enum` and `pattern` the generated tool holds an argument to. The query reads each as `$name`; a `Date` is the text `YYYY-MM-DD`.
+- **`params`**: every value the agent supplies, each `name` (letters, digits and `_`, not starting with a digit) and `type`: `String`, `Int64`, `Float64`, `Bool`, `Date`, `DateTime64(3, 'UTC')`, `Array(String)` or `Array(Int64)`. A parameter is required unless it sets `optional: true` (an array parameter cannot be optional); an optional one the agent leaves out is `null`. `description`, `enum` and `pattern` mean what they mean on [`filterable_fields`](#typed-filter-params-filterable_fields), and `enum` and `pattern` apply only to a `String` or `Array(String)` parameter. The query reads each as `$name`; a `Date` is the text `YYYY-MM-DD`.
 - **`timezone`**: the IANA zone (`America/Sao_Paulo`, `UTC`) the query reads local days and times in, so a call answers the same whoever makes it. `date()`, `time()`, `weekday()` and `today()` need it, and so does `datetime()` of a text with no zone of its own: without it, the query is refused (`date() reads a local day or time: name the query's timezone`). A stored datetime without a zone is read in it, or in UTC when the query names none.
 - **`limit`**: the most rows a call answers, 1 to 200 (default 50). When more matched, the answer says `truncated: true`.
 
@@ -288,9 +286,9 @@ A query uses it with `plan: { use: match_plan, with: { insurer_id: $insurer_id, 
 
 A query Action's write — `wayai actions upsert`, a push, a promotion — is refused with 400, naming every fault of every query Action and rule together, when:
 
-- its own shape is wrong: a key of a SQL, single-op or composite Action beside `query`, a `limit` out of range, a `timezone` that is no IANA zone, `samples` that is not a list of at most 20 objects naming only declared parameters, or `privileged` without its `output`;
+- its own shape is wrong: a key of a single-op or composite Action beside `query`, a `limit` out of range, a `timezone` that is no IANA zone, `samples` that is not a list of at most 20 objects naming only declared parameters, or `privileged` without its `output`;
 - its query does not compile against the base's native record types and shared rules: a step, field, function, parameter or rule it names is not there, or a value is of the wrong type. Each fault names where it is and, often, the name you meant (`plan.plans.columns.name: 'data' has no field 'name' (there is: insurer_id)`);
-- it reads a record type whose own `x-archival` archives its records, without naming it in `accepts_missing_archived`, or names there a type it does not read ([Archived records](#archived-records-and-accepts_missing_archived)).
+- it states `accepts_missing_archived`, which is no longer taken: records never leave a base, so a query reads every record of the types it names. Remove the key.
 
 The same check runs on every other write that could break a query: a shared rule's write or delete, a record type's write or delete, a `batch` that writes record types, and a push. Changing a record type so that a query no longer compiles (dropping a field it reads, say) is refused, naming the query Action. A push checks the base it leaves: a query Action or rule whose file you deleted stays on the base unless you pass `--prune`, so it must still fit what the push changes (the refusal says `not in the pushed files, so left on the base`); with `--prune`, which asks before the push applies, it is judged gone. A preview clone and a rollback copy what was live and are not checked. A query Action that no longer fits (stored before these checks) is refused at each call: `Query '<id>' no longer fits this base. Ask its author to check it.`
 
@@ -327,42 +325,13 @@ Keep each query well inside these on production's records, and narrow the step t
 
 The report starts `Query Actions tried on preview "<base>"'s records` (or `production "<base>"`), one block per Action. CLI 0.3.544 and older print none of it, though the answer carries it: `wayai update`. `wayai actions upsert` writes one Action without trying it: push, or `wayai bases promote --dry-run`, to see it tried.
 
-Both also print, per query Action, how many records of each type it reads are already archived out of the base, which it does not see (below), up to 1,000 of each type, and fewer when the query reads more than 50 types, which share 50,000 (`1000+`, or the smaller count with `+`, past it); a base of the `local` analytics tier keeps every record, and says so.
+### Records a query reads
 
-### Archived records and `accepts_missing_archived`
-
-A query reads only the records the base holds live: never an archived one. Two things archive records ([records.md](records.md#cancellation--archival)):
-
-- **A record type's own `x-archival`** — `mode: immutable`, or `archive_when` (or the older `terminal_field`) — archives its records whatever the base's size. A query Action reading such a type is refused until it names the type in `accepts_missing_archived`, saying that the records gone from the base do not matter to its answer:
-
-  ```yaml
-  # actions/open_orders.yaml: orders archive when their status reaches delivered or cancelled
-  id: open_orders
-  description: A customer's open orders
-  params:
-    - name: customer_id
-      type: String
-  accepts_missing_archived: [orders]
-  samples:
-    - { customer_id: cus-1 }
-  query:
-    answer:
-      records: orders
-      where: data.customer_id = $customer_id
-      columns:
-        order_id: external_id
-        status: data.status
-      order: [order_id]
-  ```
-
-  Without it: `reads 'orders', whose x-archival (archive_when) archives its records out of the base, where a query no longer sees them: name 'orders' in accepts_missing_archived to accept that, or take archive_when off the record type`. Naming a type the query does not read is refused too.
-- **The larger-base sweeps** (records in a workflow's end state, and records unwritten for 90 days, in a base above 10,000 active records) never take a record type a query Action reads, unless every query Action reading it names it in `accepts_missing_archived`. A type that is only ever growing (appointments, messages) then stays whole in the base; give it [`x-archival.age_field`](records.md#cancellation--archival) and accept it, so a record leaves only once its own date is also past the window.
-
-A SQL Action could read archived records; when you convert one that did (`archived = true`, or no `archived = false`), decide whether the answer still holds on live records alone.
+A query reads every record the base holds of the types it names, finished and locked ones included; never a deleted one. Records never leave a base by themselves ([records.md](records.md#cancellation--write-locks)).
 
 ### Who is served a query Action
 
-A query reads each record type as a `list` tool of that type reads it for the same call: only the records the call's [access set](access.md) reaches, and of a type whose person entries are in `enforce`, only those of the people the call is for, [list fields](access.md#list-fields) and [inherit entries](access.md#inherit-entries) included. None of the refusals a SQL Action meets over such types, or while a type's access values are being updated, applies to it. Records the call may not read are left out before any step sees them, and the answer's `meta.limited_to_readable_records` names each type the call's access held. A call that reaches **no** record of a type its query reads is refused (`ACCESS_REFUSED`) rather than answered as if the type were empty, since "no clash, so the time is free" would then be false. That is decided by the type's `x-access` and the call's access set, never by the records: a type that holds no record, or none a step keeps, answers as empty (`count()` is 0, `exists()` false).
+A query reads each record type as a `list` tool of that type reads it for the same call: only the records the call's [access set](access.md) reaches, and of a type whose person entries are in `enforce`, only those of the people the call is for, [list fields](access.md#list-fields) and [inherit entries](access.md#inherit-entries) included. Records the call may not read are left out before any step sees them, and the answer's `meta.limited_to_readable_records` names each type the call's access held. A call that reaches **no** record of a type its query reads is refused (`ACCESS_REFUSED`) rather than answered as if the type were empty, since "no clash, so the time is free" would then be false. That is decided by the type's `x-access` and the call's access set, never by the records: a type that holds no record, or none a step keeps, answers as empty (`count()` is 0, `exists()` false).
 
 - **A [customer-facing call](access.md#customer-facing-calls)** is served one only when every record type its query reads holds `x-access: [{ shared: true }]`, and refused it otherwise with `ACCESS_REFUSED`, unless it is [privileged](#privileged-query-actions). A step added later that reads another type can stop it being served to such calls.
 - **A [reviewed record type](#reviewed-record-types)'s reader** may not hold one whose query reads the type.
@@ -372,11 +341,11 @@ A query reads each record type as a `list` tool of that type reads it for the sa
 
 On a WayAI hub, a customer-facing agent may hold one on any toolset the hub lets it hold ([Base Toolset](../connections.md#base-toolset)), held to the rule above.
 
-The generated tool takes the parameters as its arguments, each refused when it is blank, outside its `enum` or off its `pattern`, and answers `{ "data": [ …rows… ], "meta": { "rows": n, "truncated": false } }`, as a SQL Action's does. Its description is the Action's, plus a line on the row limit and that rows are read from the base's records as of the call. `wayai toolsets get --resolved` lists each under `query_actions`: its tool name, description, parameters, the record types its query reads, and its limit — never its query. A call bills one operation, answered or refused at a limit; one refused for its arguments or its access bills nothing. It runs on a base of the `local` analytics tier as on any other.
+The generated tool takes the parameters as its arguments, each refused when it is blank, outside its `enum` or off its `pattern`, and answers `{ "data": [ …rows… ], "meta": { "rows": n, "truncated": false } }`; when more rows matched than `limit`, `truncated` is `true`. Its description is the Action's, plus a line on the row limit and that rows are read from the base's records as of the call. `wayai toolsets get --resolved` lists each under `query_actions`: its tool name, description, parameters, the record types its query reads, and its limit — never its query. A call bills one operation, answered or refused at a limit; one refused for its arguments or its access bills nothing. It runs on a base of the `local` analytics tier as on any other.
 
 ### Privileged query Actions
 
-A **privileged** query Action answers a question about everyone's records without showing any of them, as a [privileged SQL Action](#privileged-sql-actions) does, with the same rules: `privileged: true` beside `output` (each `{ name, type }`, `boolean`, `number` or `string`, at most 16), no `limit`, exactly one answered row of those columns, no ids and no field that identifies a record or a person, and only on a toolset holding no enabled `batch`. Its query reads every live record of each type it reads, whoever calls it: no access set, dimension or person narrows it, and a customer-facing call is served it over any record type. A reviewed record type's reader is still refused one that reads the type.
+A **privileged** query Action answers a question about everyone's records without showing any of them: "is this time free?" when the appointments that hold it belong to other patients. It is the one path across people a customer-facing call has. Its query reads every live record of each type it reads, whoever calls it: no access set, dimension or person narrows it.
 
 ```yaml
 # actions/team_count_upcoming_uses.yaml
@@ -407,7 +376,26 @@ query:
       upcoming_slots: count(slots)
 ```
 
-The SQL Action it replaces:
+- **`privileged: true`** beside **`output`**: the columns of its answer, each `{ name, type }` — the column's name in the query's answer, and `boolean`, `number` or `string`. At most 16 columns; no list, object or id type. It takes no `limit`, and `output` is refused on any other Action.
+- **Its answer is exactly that row.** The generated tool answers `{ "data": { "upcoming_appointments": 2, "upcoming_slots": 5 } }`. A call is refused (400) when the query answers no row or more than one, a column `output` does not declare (it is never dropped: fix the query), or misses a declared one, or a value its column does not take: a `boolean` is true or false (or `0`/`1`), a `number` a finite number, a `string` text of at most 200 characters. Any column may be `null`. A refusal never names a value; it names a declared column that is missing or holds a value its type does not take.
+- **No ids, no records.** The answer is a fact about the base — a flag, a count, a time, a label — never what identifies a record or a person: no record, file or contact id, no person id, no `external_id`, and no field read from a record (a name, a phone, an email). The column types cannot tell those apart from other values, so this is your rule to hold. What the platform checks: the one row of declared scalar columns above, and that no `string` value contains a UUID (record, file and contact ids) or a person id (`prs_…`), which is refused. Anything you derive from an id (a hash, a substring, a number) is yours to keep out.
+- **Only on a toolset holding no `batch`** (an enabled one). Refused with 400 at config write — a toolset write, an Action write that would make one privileged, a push — and at promotion, and with `ACCESS_REFUSED` at the call.
+- **Who is served it:** every call of a toolset that exposes it — a [customer-facing call](access.md#customer-facing-calls) over any record type, a call for team members, a token bound to no person. It is the way to let a customer-facing call ask about records it may not read without marking their type `{ shared: true }`, which opens every record of the type to such calls. A [reviewed record type](#reviewed-record-types)'s reader is still refused one that reads the type.
+
+`wayai toolsets get --resolved` lists it with `privileged: true`, its `output` and `limit: 1`. Turning it back into an ordinary query Action (dropping `privileged` and `output`) holds it to each call's access again.
+
+### Converting a SQL Action
+
+A base no longer accepts SQL Actions (an Action with `sql` and `record_types`): an Action write, a push, a promotion or a preview clone that holds one is refused, naming this section, and a SQL Action a base stored before is left out of it, with every toolset reference to it, so its tool is no longer served. Convert each `actions/*.yaml` that holds `sql:` into a query Action before you push:
+
+1. Keep `id`, `description`, `params` (unchanged: the agent's tool does not change), `limit`, `privileged` and `output`.
+2. Remove `sql` and `record_types`: what a query Action reads is what its query names.
+3. Write `query`: one step per record type the SQL reads, its `WHERE` as the step's `where`; a `JOIN` as a `join` on a step of the other type; `ARRAY JOIN` as `each`; `GROUP BY` as `group`; the `SELECT` list as the answer's `columns`; `ORDER BY` as `order`. Drop the `org_id`, `base_id`, `deleted` and `archived` conditions: a query reads only the base's live records.
+4. Write each `{name:Type}` placeholder as `$name`, and each `Nullable` comparison as `$name = null or …`.
+5. Add `samples`, and `timezone` if it reads local days or times.
+6. Push to a preview, read the report, and check the answers: call the tool with the arguments the agent sends, with `wayai call-toolset-tool --hub <preview hub> --connection <its Base Toolset connection> --tool <tool name> --args '<json object>'` ([cli-commands.md](../cli-commands.md)). A yes/no column answers `true` or `false`, where the SQL answered `1` or `0`.
+
+The privileged `team_count_upcoming_uses` [above](#privileged-query-actions) replaced this SQL:
 
 ```sql
 SELECT
@@ -426,16 +414,7 @@ WHERE org_id = {org_id:String} AND base_id = {base_id:String}
 
 Each `countIf` became a step and a `count()`; the scoping, `deleted` and `archived` conditions went away, since a query reads only the base's live records; `ifNull` became `coalesce`; and `starts_at`, declared `format: date-time`, compares with `now()` as it is.
 
-### Converting a SQL Action
-
-1. Keep `id`, `description`, `params` (unchanged: the agent's tool does not change), `limit`, `privileged` and `output`.
-2. Remove `sql` and `record_types`: what a query Action reads is what its query names.
-3. Write `query`: one step per record type the SQL reads, its `WHERE` as the step's `where`; a `JOIN` as a `join` on a step of the other type; `ARRAY JOIN` as `each`; `GROUP BY` as `group`; the `SELECT` list as the answer's `columns`; `ORDER BY` as `order`. Drop the `org_id`, `base_id`, `deleted` and `archived` conditions: a query reads only the base's live records.
-4. Write each `{name:Type}` placeholder as `$name`, and each `Nullable` comparison as `$name = null or …`.
-5. Add `samples`, and `timezone` if it reads local days or times; name in `accepts_missing_archived` each type it reads whose own `x-archival` archives records.
-6. Push to a preview, read the report, and compare the answers: call the tool with the same arguments before the push, while the SQL Action answers, and after it, with `wayai call-toolset-tool --hub <preview hub> --connection <its Base Toolset connection> --tool <tool name> --args '<json object>'` ([cli-commands.md](../cli-commands.md)). A yes/no column answers `true` or `false`, where the SQL answered `1` or `0`.
-
-For example, the clinic's `list_insurers` read four record types in one SQL statement, folding each into arrays and joining them back:
+Likewise, the clinic's `list_insurers` read four record types in one SQL statement, folding each into arrays and joining them back:
 
 ```sql
 SELECT ins.1 AS external_id, ins.2 AS name, if(has(ruled, ins.1), 'listado', 'sem_restricao') AS plans_policy
@@ -486,7 +465,7 @@ query:
     order: [name]
 ```
 
-The SQL also read archived copies of four types and kept the newest copy of each record (`row_number() … copy = 1`); the query reads each record once, as the base holds it live, and none of these types archives its own records.
+The SQL also read archived copies of four types and kept the newest copy of each record (`row_number() … copy = 1`); the query reads each record once, as the base holds it live.
 
 Its `check_insurer_plan` was some 45 lines of SQL: a lambda normalising names, a subquery gathering the insurer's plans, refusals and groups with `groupArrayIf`, and word arrays compared with `arraySort` and `hasAll`. The same plan matching is needed by three more of its Actions, so it became the shared rule [`match_plan`](#shared-query-rules) above, and the Action uses it:
 
@@ -518,76 +497,6 @@ query:
 ```
 
 `fold` and `words` replace the normalising lambda, `equal_words` the sorted word arrays compared, `contains_all` `hasAll`, `if` with several pairs `multiIf`, and `take(sort(…), 6)` `arraySlice(arraySort(…), 1, 6)`.
-
-## SQL Actions
-
-**Write a [query Action](#query-actions) instead.** It does a SQL Action's job on the base's own records, as of the call, held to each call's access as a `list` tool is, and is checked against the base whenever it or what it reads is written. Convert a SQL Action when you next change it ([Converting a SQL Action](#converting-a-sql-action)): keep its `params`, write each table it reads as a step, its `WHERE` as `where`, its `SELECT` as `columns`, its `GROUP BY` as `group`, and remove `sql` and `record_types`. A SQL Action keeps working until you remove it, and you may still fix one; the rest of this section is for those.
-
-A **SQL Action** is a read-only query you write once, with typed parameters the agent fills. It is one tool that can do what a `list` Action's filters over a single record type cannot: join record types, check a date against two fields of each row, negate a membership, aggregate, or add a column of notices the agent relays. The agent never sees or writes the query.
-
-```json
-{
-  "description": "Free slots of a service, with the professional who holds each",
-  "sql": "SELECT s.id AS slot_id, s.data.starts_at.:String AS starts_at, p.data.name.:String AS professional FROM records AS s JOIN records AS p ON p.external_id = s.data.professional_id.:String AND p.org_id = {org_id:String} AND p.base_id = {base_id:String} AND p.record_type = 'professionals' AND p.deleted = false WHERE s.org_id = {org_id:String} AND s.base_id = {base_id:String} AND s.record_type = 'slots' AND s.deleted = false AND s.archived = false AND s.data.status.:String = 'free' AND s.data.service_id.:String = {service_id:String} AND ({starts_after:Nullable(DateTime64(3, 'UTC'))} IS NULL OR parseDateTime64BestEffort(s.data.starts_at.:String) >= {starts_after:Nullable(DateTime64(3, 'UTC'))}) ORDER BY starts_at",
-  "params": [
-    { "name": "service_id", "type": "String", "description": "The service's external_id, from list_services", "pattern": "^svc-[a-z0-9-]+$" },
-    { "name": "starts_after", "type": "DateTime64(3, 'UTC')", "optional": true, "description": "Earliest start" }
-  ],
-  "record_types": ["slots", "professionals"],
-  "limit": 20
-}
-```
-
-```bash
-wayai actions upsert free_slots --base my-base --config @free_slots.json
-```
-
-In config-as-code it is `actions/free_slots.yaml`, the query as a block scalar (`sql: |`); see [`config-as-code.md`](config-as-code.md).
-
-- **The query.** One `SELECT` (or `WITH … SELECT`) in ClickHouse's SQL over the `records` table. No command runs this dialect on its own (a production base takes no SQL, and a preview's is SQLite's): the push check plans the query, and a call answers the engine's error, which is why a new read is a [query Action](#query-actions), tried first with `wayai bases query` ([querying.md](querying.md#one-off-queries)). It must scope by `{org_id:String}` and `{base_id:String}`, which the server binds on every call; add `deleted = false`, and `archived = false` when archived records should not count.
-- **Parameters.** Every value the agent supplies is a typed parameter, `{name:Type}`, declared in `params` with one of these types: `String`, `Int64`, `Float64`, `Bool`, `Date`, `DateTime64(3, 'UTC')`, `Array(String)`, `Array(Int64)`. A parameter is required unless it sets `optional: true`; write an optional one as `Nullable(<type>)` in the query, where it is `NULL` when the agent omits it (an array parameter cannot be optional). `description`, `enum` and `pattern` mean what they mean on [`filterable_fields`](#typed-filter-params-filterable_fields), and `org_id` and `base_id` are reserved. A value is always bound as a value of its type, never pasted into the query text.
-- **`record_types`.** The record types the query reads, and the only ones it can read: a row of any other type, of another base or of another organization is invisible to it, whatever the query says. Each must be a native record type of the base (not [source-backed](integrations.md)). The query reads no other table: not relationships, change history or usage. A call bound to a toolset reads only the rows its access set reaches, and of a type whose [person entries](access.md#person-entries) are in `enforce`, only those of the people it is for ([access.md](access.md#sql-under-an-access-set)) — unless the Action is [privileged](#privileged-sql-actions).
-- **`limit`.** The most rows a call answers, 1 to 200 (default 50). A call runs for at most 5 seconds.
-
-Push checks the Action: its parameters against the query's placeholders, every declared record type, and the query itself, planned against the query engine, so an unknown column or function is refused (400) before anything is stored. When the check cannot run, the push is refused with a 503 and nothing is stored; push again.
-
-Reference it from a toolset like any Action (`--action free_slots`, or `free_slots=<surface_name>` to rename it). The generated tool:
-
-- takes the parameters as its arguments, each refused when it is blank, outside its `enum` or off its `pattern`; a list parameter also takes a JSON-encoded string of its list;
-- answers `{ "data": [ …each row, with the query's columns… ], "meta": { "rows": n, "truncated": false } }`. When more rows matched than `limit`, `truncated` is `true` in `meta` and beside it, with a note telling the agent to narrow its parameters. An empty answer carries an `empty_result_hint` naming the parameters the agent supplied;
-- has the Action's description, plus one line on the row limit and on freshness: a query reads records as the base's analytical copy holds them, which can be a moment behind the latest write. Keep writes guarded where it matters ([`precondition`](#conditional-writes-precondition)), as a booking that checks the slot is still free does;
-- reads the query from the Action at each call, so a pushed change to it applies on the next call.
-
-`wayai toolsets get --resolved` lists each under `sql_actions`: its tool name, description, parameters, record types and limit — never its query.
-
-A SQL Action bills one operation per call. A token not bound to the toolset calls it with `read:records`, and [minting](#permissions-and-scope) a bound token covers the Action's record types. On a base of the `local` analytics tier, the tier eval clones default to, every call is refused with 409 `ANALYTICS_LOCAL`, and cloning such a base warns `ANALYTICS_LOCAL_SQL_ACTION`: evaluate an agent that holds one on a base created on the `standard` tier ([`querying.md`](querying.md#reading-a-base-ad-hoc)).
-
-A [reviewed record type](#reviewed-record-types)'s reader may not hold one that declares that type: the query reads every row of each type it declares. A [customer-facing call](access.md#customer-facing-calls) is served one only when every record type it declares holds `x-access: [{ shared: true }]`, and refused it otherwise with `ACCESS_REFUSED`.
-
-On a WayAI hub, a customer-facing agent may hold a SQL Action on any toolset the hub lets it hold ([Base Toolset](../connections.md#base-toolset), *Customer-facing agents*): each of its calls is customer-facing, so the Action is served only when every record type it declares holds `{ shared: true }`, and so is a [user page](../pages.md#user-pages)'s — unless it is privileged (below).
-
-### Privileged SQL Actions
-
-A **privileged** SQL Action answers a question about everyone's records without showing any of them: "is this time free?" when the appointments that hold it belong to other patients. It is the one path across people a customer-facing call has. Its query reads every row of each record type it declares, whoever calls it — no access set, dimension or person narrows it — and a call answers only one row of the scalar columns it declares:
-
-```json
-{
-  "description": "Whether a time is free",
-  "sql": "SELECT count() = 0 AS free FROM records WHERE org_id = {org_id:String} AND base_id = {base_id:String} AND record_type = 'appointments' AND deleted = false AND data.starts_at.:String = {starts_at:String}",
-  "params": [{ "name": "starts_at", "type": "String", "description": "The time, as the appointments store it" }],
-  "record_types": ["appointments"],
-  "privileged": true,
-  "output": [{ "name": "free", "type": "boolean" }]
-}
-```
-
-- **`privileged: true`** beside **`output`**: the columns of its answer, each `{ name, type }` — the column's name in the query, and `boolean`, `number` or `string`. At most 16 columns; no list, object or id type. It takes no `limit`, and `output` is refused on any other Action.
-- **Its answer is exactly that row.** The generated tool answers `{ "data": { "free": true } }`. A call is refused (400) when the query answers no row or more than one, a column `output` does not declare (it is never dropped: fix the query), or misses a declared one, or a value its column does not take: a `boolean` is true or false (or `0`/`1`), a `number` a finite number, a `string` text of at most 200 characters. Any column may be `null`. A refusal never names a value; it names a declared column that is missing or holds a value its type does not take.
-- **No ids, no records.** The answer is a fact about the base — a flag, a count, a time, a label — never what identifies a record or a person: no record, file or contact id, no person id, no `external_id`, and no field read from a record (a name, a phone, an email). The column types cannot tell those apart from other values, so this is your rule to hold. What the platform checks: the one row of declared scalar columns above, and that no `string` value contains a UUID (record, file and contact ids) or a person id (`prs_…`), which is refused. Anything you derive from an id (a hash, a substring, a number) is yours to keep out.
-- **Only on a toolset holding no `batch`** (an enabled one). Refused with 400 at config write — a toolset write, an Action write that would make one privileged, a push — and at promotion, and with `ACCESS_REFUSED` at the call.
-- **Who is served it:** every call of a toolset that exposes it — a [customer-facing call](access.md#customer-facing-calls) over any record type, a call for team members, a token bound to no person — and on every base: the SQL refusals of a type with [inherit entries](access.md#inherit-entries) or a [list field](access.md#list-fields) in `enforce`, and of one whose access values are still being updated, do not apply to it. It is the way to let a customer-facing call ask about records it may not read without marking their type `{ shared: true }`, which opens every record of the type to such calls. A [reviewed record type](#reviewed-record-types)'s reader is still refused one that declares the type, and a base on the `local` tier still refuses every call.
-
-`wayai toolsets get --resolved` lists it with `privileged: true`, its `output` and `limit: 1`. Turning it back into an ordinary SQL Action (dropping `privileged` and `output`) holds it to each call's access again.
 
 ## Toolsets
 
@@ -636,7 +545,7 @@ wayai toolsets upsert invoicing-agent --base my-base --config '{
 }'
 ```
 
-A toolset `actions[]` entry accepts **only** `action`, `action_name`, and `description_override`, whatever kind of Action it references (single-op, [composite](#composite-actions), [query](#query-actions) or [SQL](#sql-actions)). Any other key — a stray `record_type`, `operations`, `filterable_fields` — is rejected at config write: the shaping config lives on the Action, not on the reference.
+A toolset `actions[]` entry accepts **only** `action`, `action_name`, and `description_override`, whatever kind of Action it references (single-op, [composite](#composite-actions), or [query](#query-actions)). Any other key — a stray `record_type`, `operations`, `filterable_fields` — is rejected at config write: the shaping config lives on the Action, not on the reference.
 
 Relationship tools and `batch` are declared inline on the toolset because they are not first-class Actions. A relationship entry is `{ rel_type, operations, name?, names?, description_override? }`; `batch` is `{ "enabled": true, "operations": { "invoices": ["create","update"] } }`.
 
@@ -647,19 +556,19 @@ Relationship tools and `batch` are declared inline on the toolset because they a
 A relationship `list` tool walks one hop from a record: given `record_type`, `record_id` and an optional `direction` (`source`, `target`, or `both`, the default), it answers each link of its relationship type at that record, newest first, as a row `{ link, node }`.
 
 - **`link`**: its `id`, `rel_type`, `direction` (`outgoing` when the start is its source, `incoming` when it is its target), `created_at`, and `data`, a summary of the link's data (see `fields` below; up to 512 bytes), with `omitted`, the number of its fields left out.
-- **`node`, a record**: its `record_type`, `id` and `external_id`. When the toolset has a `get` tool for that record type, it also carries `fields`, a summary of the record (its top-level text, number, true/false and null fields, each text cut to 200 characters, up to 1 KiB; a field is left out whole, never cut to fit), and `omitted`, the number of fields left out. Call the type's `get` for the whole record. A type the toolset only lists answers its record's identity alone. A record the base no longer holds (deleted or archived) answers `"held": false` with its type and id, and a record of a [source-backed](integrations.md) type answers its type and id.
+- **`node`, a record**: its `record_type`, `id` and `external_id`. When the toolset has a `get` tool for that record type, it also carries `fields`, a summary of the record (its top-level text, number, true/false and null fields, each text cut to 200 characters, up to 1 KiB; a field is left out whole, never cut to fit), and `omitted`, the number of fields left out. Call the type's `get` for the whole record. A type the toolset only lists answers its record's identity alone. A record the base no longer holds (deleted) answers `"held": false` with its type and id, and a record of a [source-backed](integrations.md) type answers its type and id.
 - **`node`, a file**: its `file_type`, `path`, `version` and `title` (from its metadata, cut to 200 characters), and `get_tool`, the toolset's `get` file tool that reads it by `path` (absent when only a `list` tool's folder holds it).
 - **Only what the toolset reads.** A link is answered only when its other end is a record of a type the toolset has a `get` or `list` tool for, or a live file in the folder of one of its `list` or `get` [file tools](#file-tools). Any other link is left out, so the graph an agent walks is the one its tools read. A hop starts from a record of such a type; any other start, a file included, is refused with the record types it can start from. A file node is a leaf.
 - **Paging.** A page holds up to 25 rows and 64 KiB. While `meta.has_more` is true, call again with `meta.next_cursor` as `cursor`. A link written while you page does not move the pages. Each call reads a bounded number of links, so a page may hold fewer rows than it could, even none, while `has_more` is still true: keep paging.
 - **Permissions.** A token not bound to the toolset calls a relationship `list` tool with `read:relationships`, plus `read:records` when the toolset reads a record type and `read:files` when it reads a folder.
 - **Link tools are not confined this way.** A relationship `create` writes any end its relationship type allows.
-- **A toolset removes only the files it can delete, and ties only those to a record.** Deleting a link of a `cascade` relationship type to a file removes the file, rewriting it so it no longer holds that file (a link `create` whose `external_id` it holds) does too, and so does deleting a record that holds such a link, once archival moves the link out ([files.md](files.md)). Writing such a link (a rewrite to another file or record, or a deleted link written back by its `id`) makes the record at its other end decide the file's lifecycle: the file goes when that record is deleted, through the plain API too, or archived. A toolset call that would do any of these — a relationship or record tool, a composite step or `batch` — is refused (403 `FORBIDDEN`, naming the file type) unless the toolset has a [file tool](#file-tools) with `delete` over that file's type and folder; a folder it only lists or reads does not count. Nothing is written, and a batch or composite rolls back whole. A live link written back with its own type and ends (its `data` changed, say) changes no file's lifecycle and is written. The answer is the same whether or not another owning link also holds the file. The plain API (a base token's record, relationship and batch routes) is not held to this.
+- **A toolset removes only the files it can delete, and ties only those to a record.** Deleting a link of a `cascade` relationship type to a file removes the file, and rewriting it so it no longer holds that file (a link `create` whose `external_id` it holds) does too ([files.md](files.md)). Writing such a link (a rewrite to another file or record, or a deleted link written back by its `id`) ties the file to the record at its other end. A toolset call that would do any of these, or delete a record holding such a link — a relationship or record tool, a composite step or `batch` — is refused (403 `FORBIDDEN`, naming the file type) unless the toolset has a [file tool](#file-tools) with `delete` over that file's type and folder; a folder it only lists or reads does not count. Nothing is written, and a batch or composite rolls back whole. A live link written back with its own type and ends (its `data` changed, say) changes no file's lifecycle and is written. The answer is the same whether or not another owning link also holds the file. The plain API (a base token's record, relationship and batch routes) is not held to this.
 
 ### Navigating the graph
 
 Every toolset with a relationship `list` tool also gets `describe_graph`, a generated tool that answers the map of what the toolset reaches, read from its current config on every call:
 
-- **`record_types`**: each record type the toolset has a record tool, a composite Action step, a [query Action](#query-actions) or [SQL Action](#sql-actions) reading it, or a `batch` entry for (a `batch` key with no relationship tool for it, when the base defines a record type by that id): its `key` (`record:<id>`), `name`, `description` (cut to 200 characters), `tools` (each operation, or `composite`, `query`, `sql_action` or `batch`, to this toolset's tool name; a list when several share one), and `references`, its `x-fk` fields whose record type a hop can answer. A [reviewed record type](#reviewed-record-types) the toolset only reads carries `"review": "approved_only"` (or `"refused"` when its review cannot be applied to this toolset, which then reads none of its records).
+- **`record_types`**: each record type the toolset has a record tool, a composite Action step or a [query Action](#query-actions) reading it, or a `batch` entry for (a `batch` key with no relationship tool for it, when the base defines a record type by that id): its `key` (`record:<id>`), `name`, `description` (cut to 200 characters), `tools` (each operation, or `composite`, `query` or `batch`, to this toolset's tool name; a list when several share one), and `references`, its `x-fk` fields whose record type a hop can answer. A [reviewed record type](#reviewed-record-types) the toolset only reads carries `"review": "approved_only"` (or `"refused"` when its review cannot be applied to this toolset, which then reads none of its records).
 - **`relationship_types`**: each relationship type with a relationship tool, a composite step or a `batch` entry (a `batch` key counts as a relationship type when the toolset has a relationship tool for it; see [What a `batch` key names](#toolsets)), with `source` and `target`: the ends a hop of its `list` tool can answer, by key. A record type is an end when the toolset has a `get` or `list` tool for it, a file type (`file:<id>`) when one of its folders has a `list` or `get` tool, and `["*"]` marks a side the relationship type leaves open. A `create` tool may link other ends.
 - **`file_types`**: each file type with file tools, and its folders (`path_prefix`, `""` for the whole type), each with its tools. A folder whose tools are only `get_url`, `put` or `put_url` is listed, but a hop answers none of its files, so it makes its file type no end.
 - **`truncated`**: the map holds up to 64 KiB of whole entries; when it leaves some out, it says `true`.
@@ -735,15 +644,15 @@ A [reviewed record type](records.md#reviewed-records-x-review) holds drafts and 
 
 **A reader** — any other toolset that reaches the type through an Action, a composite step or a relationship tool:
 
-- `list`, `get` and a relationship `list` answer only approved records whose `audience` holds the toolset's own id or `*` (every approved record, when the type declares no audience). Any other record is answered as not found, and a link to one is left out; a relationship `list` starting from one is answered as not found. The rule is not a tool parameter: an agent cannot see it or turn it off, and it applies to every filter the agent sends. A list of archived records of the type answers none; a `get` still reads an archived record that meets the rule;
+- `list`, `get` and a relationship `list` answer only approved records whose `audience` holds the toolset's own id or `*` (every approved record, when the type declares no audience). Any other record is answered as not found, and a link to one is left out; a relationship `list` starting from one is answered as not found. The rule is not a tool parameter: an agent cannot see it or turn it off, and it applies to every filter the agent sends;
 - holds no write on the type: a create, update or delete Action, a composite step that writes it, or a `batch` that allows any operation on it under a key naming the record type ([What a `batch` key names](#toolsets): a key the toolset has a relationship tool for names that relationship type instead);
-- holds no [SQL Action](#sql-actions) that declares the type, nor a [query Action](#query-actions) whose query reads it: either reads every row of the type, drafts included.
+- holds no [query Action](#query-actions) whose query reads it: one reads every row of the type, drafts included.
 
 A toolset that breaks either list is refused when it, an Action it references, or the record type is written, and at [promotion](#promotion-blocking). A config restored without these checks — a rollback, or a preview clone of a source that already had the problem — still refuses each such call with `REVIEW_READER_REFUSED` (403). The same code refuses every reader of a type whose `x-review` is malformed, whose status or audience field is not one plain top-level name, or, when an audience is declared, a reader whose own toolset id reads as a date-time (`2026-01-01`).
 
 A reader whose record type also declares [person entries](access.md#person-entries), or `{ shared: true }`, is held to both rules at once.
 
-**What the resolve reports.** `wayai toolsets get --resolved` carries, under `record_types`, the schema (its `x-review` included) of each record type the toolset's Actions, composite record steps and SQL Actions reach, and of every reviewed record type it reaches any other way: at either end of a relationship tool's or a composite relationship step's relationship type (every reviewed type, when that type names none on an end), and in a `batch` entry that names a record type. So whoever holds the toolset can tell from `x-review.writers` which reviewed types it writes.
+**What the resolve reports.** `wayai toolsets get --resolved` carries, under `record_types`, the schema (its `x-review` included) of each record type the toolset's Actions and composite record steps reach, and of every reviewed record type it reaches any other way: at either end of a relationship tool's or a composite relationship step's relationship type (every reviewed type, when that type names none on an end), and in a `batch` entry that names a record type. So whoever holds the toolset can tell from `x-review.writers` which reviewed types it writes.
 
 On a WayAI hub, neither a customer-facing agent nor a user page holds the tools of a writer of a type they reach ([Base Toolset](../connections.md#base-toolset)).
 
@@ -776,10 +685,10 @@ If the slug cannot be resolved for your token's base — unknown toolset, or one
 - removing a field its `filterable_fields`, `writable_fields`, `base_filter`, or `precondition` depend on,
 - removing a named write binding an Action's `binding` selects,
 - a toolset naming a tool `describe_graph`, the [reserved](#navigating-the-graph) name,
-- a toolset exposing a [privileged SQL Action](#privileged-sql-actions) or [privileged query Action](#privileged-query-actions) while it holds an enabled `batch`,
-- a [query Action](#query-actions) whose query would not compile against production's record types and shared rules, or reads a type whose own `x-archival` archives records without accepting it ([What a write checks](#what-a-write-checks)), or a call of which, tried with its `samples`, passes a limit on production's records or could not be run by the engine ([the promote trial](#samples-the-push-report-and-the-promote-trial)),
+- a toolset exposing a [privileged query Action](#privileged-query-actions) while it holds an enabled `batch`,
+- a [query Action](#query-actions) whose query would not compile against production's record types and shared rules, or a call of which, tried with its `samples`, passes a limit on production's records or could not be run by the engine ([the promote trial](#samples-the-push-report-and-the-promote-trial)),
 - a record type declaring `x-customer-scope`, which [customer scope](#customer-scope)'s removal refuses.
-- breaking a [reviewed record type](#reviewed-record-types): a malformed `x-review`, a toolset its `writers` do not name holding a write on the type, a SQL Action that declares it or a query Action that reads it, a writer's `writable_fields` naming the status or a stamp, or an `internal_write` trigger targeting the type.
+- breaking a [reviewed record type](#reviewed-record-types): a malformed `x-review`, a toolset its `writers` do not name holding a write on the type, a query Action that reads it, a writer's `writable_fields` naming the status or a stamp, or an `internal_write` trigger targeting the type.
 
 So promote the Actions and the toolset **together with** the schema change. `--dry-run` lists any such conflicts first.
 
@@ -921,7 +830,23 @@ wayai actions upsert reschedule_appointment --base my-base --record-type appoint
 }'
 ```
 
-Per field you may set `param` (rename the key the agent sets in `data`; the tool maps it back to the real field) and `description`. Fields are **top-level only** — writes merge at the top level, so a partial update changes just the fields you send and leaves the rest untouched, while nested objects are replaced whole. The record-type schema stays the validation source of truth: `writable_fields` shapes *which* fields the tool exposes and *how they are described*, it does not re-validate values. Omit it to keep the generic any-field `data` slot.
+Per field you may set `param` (rename the key the agent sets in `data`; the tool maps it back to the real field) and `description`. Fields are **top-level only** — writes merge at the top level, so a partial update changes just the fields you send and leaves the rest untouched, while nested objects are replaced whole. The record-type schema stays the validation source of truth. Omit `writable_fields` to keep the generic any-field `data` slot.
+
+A field may also be held to **which values** the tool writes, so an intent tool cannot set a value its job never needs:
+
+- **`enum`** — a non-empty subset of the field's schema enum (on an array field, of its items' enum). The tool's `data` schema offers only those values, and a call that sends another is rejected with an error naming the allowed ones.
+- **`value`** — a constant the tool writes itself on every call. The field is left out of the tool's `data` schema, the server sets it, and a call that sends the field is rejected. A tool whose every field is a `value` takes an empty `data` (`{}`).
+
+Both are checked at config write and again at promote: an `enum` value outside the field's schema enum, or a `value` the field's schema does not admit, is refused, as is an entry with both `enum` and `value`, or with `param` and `value`. They apply alike to a single-op Action and to a composite record step.
+
+```bash
+# slots.status is free | busy | blocked; booking (free → busy) is book_slot's job, not this one's
+wayai actions upsert set_slot_availability --base my-base --record-type slots --operation update --config '{
+  "writable_fields": [ { "field": "status", "enum": ["free", "blocked"] } ]
+}'
+```
+
+`set_slot_availability` can block or free a slot and nothing else: a call that sets `busy` is refused. A `precondition` guards the state a record is in; `enum` and `value` guard the state a write puts it in, so together they make a transition exact — see `book_slot` below.
 
 ### Baked-in read predicates (`base_filter`)
 
@@ -967,7 +892,7 @@ wayai actions upsert list_free_slots --base my-base --record-type slots --operat
 - **One instant per call.** Every occurrence in one predicate resolves to the same value, so two conditions cannot straddle a tick and produce an empty window.
 - **Only a `base_filter` resolves it.** A precondition is checked against a live record at the write chokepoint and a trigger filter runs at dispatch — neither is a query the tool translator ever sees. An unresolved `"$now"` would stay a literal string, and a range comparison against it degrades to text ordering, which **matches every row**. So it is **rejected** in a precondition (both in an Action's config and in the raw `precondition` a REST or batch write may carry), in a trigger filter, and in a typed datetime param (`starts_at_after`). It stays an inert literal only in an agent's raw `filter` argument. Within a `base_filter` it must be the condition's own value — not an array member, which the substitution never reaches — and on a date/date-time field a near-miss spelling like `"$Now"` is refused rather than silently compared as text.
 
-**It binds this one tool, not the record type.** Every call of this `list` tool applies it — and nothing else does. A toolset-bound token can call only its toolset's tools, so what an agent can read is exactly what *any* of those tools returns: a tool that returns or reaches a record of the same type by key or by link (`get`, `update`, `delete`, a relationship `list`, a composite or `batch` write) returns rows the filter excludes, a [SQL Action](#sql-actions) that declares the type, or a [query Action](#query-actions) that reads it, reads every row the call may read, and a base token on the plain API reads everything. To keep rows from an agent, `base_filter` alone is not enough: no tool in its toolset may be able to return them.
+**It binds this one tool, not the record type.** Every call of this `list` tool applies it — and nothing else does. A toolset-bound token can call only its toolset's tools, so what an agent can read is exactly what *any* of those tools returns: a tool that returns or reaches a record of the same type by key or by link (`get`, `update`, `delete`, a relationship `list`, a composite or `batch` write) returns rows the filter excludes, a [query Action](#query-actions) that reads the type reads every row the call may read, and a base token on the plain API reads everything. To keep rows from an agent, `base_filter` alone is not enough: no tool in its toolset may be able to return them.
 
 ### Conditional writes (`precondition`)
 
@@ -975,11 +900,12 @@ A write-shape knob on a **`create`**/**`update`** Action — a Filter DSL expres
 
 ```bash
 wayai actions upsert book_slot --base my-base --record-type slots --operation update --config '{
-  "precondition": { "field": "data.status", "op": "eq", "value": "free" }
+  "precondition": { "field": "data.status", "op": "eq", "value": "free" },
+  "writable_fields": [ { "field": "status", "value": "busy" } ]
 }'
 ```
 
-The guard is **invisible to the agent** — Action config, never a tool parameter — so the agent just calls `book_slot(...)` and booking integrity is enforced for it. Paths address the current record as `data.<field>`, `version`, or `id` (`{ "field": "version", "op": "is_null" }` = create-only-if-absent). One precondition per Action; the `search` operator is not allowed. Idempotent writes (retries that must not double-create) are already handled by upsert-by-`external_id` — the precondition is for cross-state guards, not retry safety.
+The guard is **invisible to the agent** — Action config, never a tool parameter — so the agent just calls `book_slot(...)` and booking integrity is enforced for it. Here the write is fixed too: `status`'s `value` makes `book_slot` take a `free` slot to `busy` and to nothing else, with no `status` for the agent to send. Paths address the current record as `data.<field>`, `version`, or `id` (`{ "field": "version", "op": "is_null" }` = create-only-if-absent). One precondition per Action; the `search` operator is not allowed. Idempotent writes (retries that must not double-create) are already handled by upsert-by-`external_id` — the precondition is for cross-state guards, not retry safety.
 
 #### Guarded and unguarded writes on one record type
 
@@ -1031,7 +957,7 @@ Generated tool schemas are otherwise **closed**: an argument not declared by the
 | `many-optional-filters` | More than two optional filter **params** on one tool — each is a parameter a weaker model may fill with an invented value. A `range` field's two bounds do not count: they are optional by construction, so an anchor plus a date window stays clean. |
 | `unconstrained-string-filter` | A value-picking string param with no `enum` and no `pattern`, so a made-up value compiles to a real condition that matches nothing. A supported **root-property** `x-fk` on a native referencing record type is exempt: its valid values are whatever rows exist in the target record type, and the foreign-key probe rejects a bad one. A nested path such as `insurance.plan_id` stays flagged; nested/composed `x-fk` is rejected at config write, while grandfathered production config remains unenforced until corrected. |
 | `filter-escape-hatch` | `expose_filter` enabled alongside declared filter fields — the agent can bypass them with a raw expression, which is the untyped surface the typed params exist to replace. Fires on any truthy value, since `expose_filter: yes` is a *string* in YAML and still opens the hatch. |
-| `access-enforcement` | A record type in your config declares `x-access`, and this toolset (named where the other rules name an Action) has `batch` or a file write tool. Once a declaration is in `enforce`, those tools are no longer served to calls bound to a toolset, since no access set confines them. Nothing changes while every declaration is in `report` mode. If the toolset needs those tools, keep the types you enforce in a separate base ([access.md](access.md#what-an-enforcing-base-refuses)). Once a record type declares a [person entry](access.md#person-entries), it also names the toolset's file read tools, which a base refuses once a person entry is in `enforce` (but for a call holding every person's records, a `get` of a file an owning link holds from a record the call reads, and a call for team members reading a file type marked [`shared`](access.md#shared-file-types), which the warning names). SQL Actions are not named: they stay served, held to each call's set and, on a type whose person entries are in `enforce`, to the people it is for ([access.md](access.md#sql-under-an-access-set)) — a [privileged SQL Action](#privileged-sql-actions) to neither — except one that reads a type whose dimension entry on a [list field](access.md#list-fields), or [inherit entry](access.md#inherit-entries), is in `enforce`, which is refused. |
+| `access-enforcement` | A record type in your config declares `x-access`, and this toolset (named where the other rules name an Action) has a file write tool. Once a declaration is in `enforce`, those tools are no longer served to calls bound to a toolset, since no access set confines them. Nothing changes while every declaration is in `report` mode. If the toolset needs those tools, keep the types you enforce in a separate base ([access.md](access.md#what-an-enforcing-base-refuses)). `batch` is not named: a call carrying an access set is served it, each operation held to the set ([access.md](access.md#batch-under-an-access-set)). Once a record type declares a [person entry](access.md#person-entries), it also names the toolset's file read tools, which a base refuses once a person entry is in `enforce` (but for a call holding every person's records, a `get` of a file an owning link holds from a record the call reads, and a call for team members reading a file type marked [`shared`](access.md#shared-file-types), which the warning names). |
 
 Warnings appear on `wayai push bases/<base>`, on `--dry-run`, and on a push with no changes — that last case matters, because a config written before these rules existed is exactly the one that never diffs again.
 

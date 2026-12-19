@@ -19,13 +19,11 @@ records whose value is in its set.
 >   without is reached only by a set holding `*`. [`wayai access explain`](#wayai-access-explain) shows
 >   what a set reaches.
 > - **One enforcing type changes its whole base.** Every call bound to a toolset there is refused
->   `batch` and file writes. SQL Actions answer only the rows the call's set reaches, and
->   of a type whose [person entries](#person-entries) are in `enforce` only the records of the people the
->   call is for ([SQL under an access set](#sql-under-an-access-set)), save a
->   [privileged SQL Action](toolsets.md#privileged-sql-actions), which reads every row and answers only the scalars
->   it declares. A [query Action](toolsets.md#query-actions) reads each type as a `list` tool does
->   ([Query Actions under an access set](#query-actions-under-an-access-set)). Such a type serves file reads only as
->   its person entries allow, and a type enforcing an entry on a [list field](#list-fields) refuses the SQL Actions (not the query Actions) that read it. If that base's toolsets need `batch` or file writes, keep the
+>   file writes, and `batch` runs each operation under the call's set ([`batch` under an access set](#batch-under-an-access-set)). A [query Action](toolsets.md#query-actions) reads each type as a `list` tool does
+>   ([Query Actions under an access set](#query-actions-under-an-access-set)), save a
+>   [privileged query Action](toolsets.md#privileged-query-actions), which reads every record and answers only the scalars
+>   it declares. Such a type serves file reads only as
+>   its person entries allow. If that base's toolsets need file writes, keep the
 >   types you enforce in a separate base.
 > - **Enforce holds only calls bound to a toolset.** Organization members in the console or the
 >   `wayai records` and `wayai bases` commands, and base API tokens not bound to a toolset, reach the base
@@ -47,6 +45,7 @@ records whose value is in its set.
 - [Assigning values](#assigning-values)
 - [How a turn's set is formed](#how-a-turns-set-is-formed)
 - [What an enforcing base refuses](#what-an-enforcing-base-refuses)
+  - [`batch` under an access set](#batch-under-an-access-set)
   - [Query Actions under an access set](#query-actions-under-an-access-set)
 - [Report mode](#report-mode)
 - [`wayai access explain`](#wayai-access-explain)
@@ -107,12 +106,8 @@ x-access:
 - **Writes**: **every** value of the list must be one the set writes: the new list on a create, both
   the current list and the new one on an update, the current list on a delete. An empty or missing
   list is written only by a set holding `*`.
-- **SQL**: once such an entry is in `enforce`, every call bound to a toolset is refused each SQL Action
-  that reads the type, with `ACCESS_REFUSED`: SQL is not held to the values of a list field. A [privileged SQL Action](toolsets.md#privileged-sql-actions) is not refused: it reads every record of the type and answers
-  only the scalars it declares, and a [query Action](toolsets.md#query-actions) is not refused either: it reads the type as a `list`
-  does. Records reached through `list`, `get`, search and relationships are not
-  affected. Keep the entry in `report` (where SQL stays served) until the base's toolsets can do
-  without those SQL Actions (convert them to query Actions), or hold the values in a text field instead.
+- **Query Actions**: a [query Action](toolsets.md#query-actions) reads the type as a `list` does, held to
+  the list's values as above.
 
 **Checked at config write and at promotion.** The list must be non-empty and each entry well formed
 (no other keys) — a dimension entry, a [person entry](#person-entries) or `{ shared: true }`; the
@@ -122,14 +117,12 @@ upstream, where nothing filters them. A refused write answers
 production already holds. `x-access` promotes like any other schema key.
 
 **What a push reports.** `wayai push bases/<base>` warns, without refusing anything, for each toolset
-that will stop serving some of its tools once a type enforces: `batch` and its file write tools
+that will stop serving some of its tools once a type enforces: its file write tools
 ([`access-enforcement`](toolsets.md#tool-design-warnings-at-push)); and, once a type declares a person
 entry, its file read tools too (file reads then served only as
 [person entries](#person-entries) allow, the file types it names as marked
-[shared](#shared-file-types) still read by calls for team members). SQL Actions are not named:
-they stay served, held to each call's set and to the people it is for — a [privileged SQL Action](toolsets.md#privileged-sql-actions) to neither — save one reading a
-type whose [list field](#list-fields) or [inherit entries](#inherit-entries) are in `enforce`, which is refused. Query Actions are
-not named either: they read as a `list` does. See
+[shared](#shared-file-types) still read by calls for team members). Query Actions are
+not named: they read as a `list` does. See
 [What an enforcing base refuses](#what-an-enforcing-base-refuses).
 
 **Before a type enforces,** give every record a value: a record without one stays hidden from every
@@ -300,18 +293,15 @@ customer-facing. In `enforce`:
   conversation has no message of theirs on a verified channel, is a person with no id, and a call for them
   reaches none of the type's records.
 - **Every read follows them:** `get`, `list`, a relationship `list` and a reference (`x-fk`) to a record;
-  a reference to a record the call does not read answers as one to a record that does not exist. So does
-  a `list` the search store serves (a filter on `archived`, or more records than the base lists itself) and a `get` of an archived record, which answers as not found when the call does not
-  read it.
+  a reference to a record the call does not read answers as one to a record that does not exist.
 - **A call writes its records for the people it is for** ([Person writes](#person-writes)). A call its
   people reach none of writes none of them: each write is refused with `ACCESS_REFUSED`, or answers as not
   found when the call does not read the record.
-- **SQL follows them too:** a SQL Action answers a record of the type only when the record passes every
-  person the call is for, as a `get` reads it ([SQL under an access set](#sql-under-an-access-set)). A
-  customer-facing call is refused a SQL Action over any type not marked `{ shared: true }`
+- **Query Actions follow them too:** a [query Action](toolsets.md#query-actions) reads
+  only the records a `list` of the type would ([Query Actions under an access set](#query-actions-under-an-access-set)). A
+  customer-facing call is refused one over any type not marked `{ shared: true }`
   ([Customer-facing calls](#customer-facing-calls)) unless it is
-  [privileged](toolsets.md#privileged-sql-actions), which no person narrows. A [query Action](toolsets.md#query-actions) reads
-  only the records a `list` of the type would ([Query Actions under an access set](#query-actions-under-an-access-set)).
+  [privileged](toolsets.md#privileged-query-actions), which no person narrows.
 - **Its base** counts the type as enforcing for [every base-wide refusal](#what-an-enforcing-base-refuses).
   Files carry no person: a call reads every file of a [shared file type](#shared-file-types) (`list`, `get` and `get_url`).
   Of any other file type, a call holding every person's records (above) is served every file read but
@@ -343,8 +333,14 @@ allow — a customer-facing call's customer included, who adds only their own id
   (`create` keyed onto an existing record) removes what it leaves out, and **a `delete` removes every id
   the record names**.
 - **The record it leaves** must still name each person the call is for who does not hold `$person`
-  (one id of theirs in any person field), unless every one holds it. So a `create` naming no one in its
-  person fields is allowed only to a call holding every person's records.
+  (one id of theirs in any person field), unless every one holds it.
+- **A new record names someone**, whoever the call is for: a write that creates a record (a `create`, or a
+  composite's `update` step that finds none) and leaves every person field empty, referencing no record
+  through an [inherit entry](#inherit-entries)'s field, is refused, to a call holding every person's records
+  too, since no one without `$person` would ever reach it. The refusal names the `owner` field: name the
+  person the record belongs to. An `update` of a record that exists, or a `create` keyed onto one (a full
+  replace), may still leave it naming no one, to a call holding every person's records only. A type with
+  inherit entries only has no `owner`, and its own rule ([Inherit entries](#inherit-entries)).
 
 Each refusal is `ACCESS_REFUSED` (403); one for adding or removing names the field and the id. Dimension entries hold beside
 them as on any enforcing type ([What an enforcing base refuses](#what-an-enforcing-base-refuses)), and so
@@ -352,10 +348,11 @@ does the rest of that section: an update or delete of a record the call does not
 found, a `create` keyed onto one as a held key (`CONFLICT`), and a reference (`x-fk`) to one as a
 reference to a record that does not exist. Linking or unlinking a record changes no person field: it is
 allowed when the call reads the record. A composite holds every step to these rules and rolls back as a
-whole. `batch` and file writes stay refused on the base.
+whole, and so does `batch` ([`batch` under an access set](#batch-under-an-access-set)). File writes stay refused on the base.
 
 **The owner field is filled with the conversation's customer.** On a hub agent's
-[customer-facing call](#customer-facing-calls) in a conversation with a customer, and on a
+[customer-facing call](#customer-facing-calls) in a conversation with a customer, whatever the agent's
+role (a copilot's call is filled as a pilot's is), and on a
 [user page](../pages.md#user-pages)'s call, whose customer is the person using it, a `create` that leaves out
 the field marked `owner` gets the customer's id (below: their person id, or their one linked contact; as one
 value, or a list holding it on a list field),
@@ -371,8 +368,51 @@ and leaves `owner` out.
   never change it). A task delegated from a customer's conversation fills it the same way, for that
   customer; an eval run declaring persons on a preview hub, with the first id it declares.
 - **Nothing is filled** for a customer WayAI cannot prove (by email or the API, say), who writes none of the
-  type's records anyway, on a [call for team members](#person-entries), on a team page's call, or with a
-  [token bound to persons](#tokens-bound-to-persons): name the person the record belongs to.
+  type's records anyway, on a [call for team members](#person-entries), on a team page's call but the one
+  below, or with a [token bound to persons](#tokens-bound-to-persons): name the person the record belongs to.
+
+**Writing a person's records from a team page.** A team page's call, a hub's or an app's, is for the person
+using it alone ([What a person entry does today](#person-entries)): it reads and writes what they reach.
+
+- **Opened over a conversation**, a hub's team page fills the owner with that conversation's customer, for a
+  person holding [`$person`](#every-persons-records-person): a `create` that leaves out the field marked
+  `owner` gets the customer's id, chosen as on an agent's call (above). The reception desk that took over a
+  customer's conversation books their appointment and leaves `owner` out. Only when all of these hold:
+  - the page is opened on web from the conversation's header, as for a [`summary` note](../pages.md#the-manifest),
+    and the person using it may write through it ([Who Sees a Team Page](../pages.md#who-sees-a-team-page));
+  - they may send in that conversation as a team member, and their message would reach the customer without
+    anyone's approval: the conversation is this hub's, not ended, not an eval run, and its contact is approved;
+  - WayAI has proven who the customer is (they wrote on a channel that vouches for them, as an agent's call
+    requires);
+  - every person the call is for holds `$person`.
+
+  Otherwise nothing is filled. The fill never widens what the call reaches: it holds only an id the person
+  using the page could name themselves, it fills only a new record's omitted owner field, and what the call
+  reads and every other write stay theirs. An update, and a `create` naming the owner, are as above.
+- **Anywhere else** (an app's page, a page opened from no conversation, a person without `$person`, a
+  customer WayAI cannot prove), nothing is filled: the page names the people of a record it creates for
+  someone else (a receptionist booking a patient's appointment by phone), and a `create` naming no one on a
+  type with an `owner` is refused ([above](#person-writes)):
+
+  - **Through an inherit entry**, the better way: declare the record type with an [inherit entry](#inherit-entries)
+    (`patient_id`, with an `x-fk` keyed on the patients' `id`) and have the page set that field. The record
+    follows the patient's people, now and after they change. The person using the page must reach the patient's
+    record: be named in it (a patient's doctor), or hold [`$person`](#every-persons-records-person) (the
+    reception desk).
+  - **By copying them:** read the patient's record and set the new record's `owner` field to the ids the
+    patient's own `owner` field holds. Only a person holding `$person` adds ids that are not their own.
+    WayAI tells a page only the id of the person using it
+    ([Knowing Who Uses the Page](../pages.md#knowing-who-uses-the-page)), never a customer's, so the ids come
+    from a record that already names them.
+- **A record naming a contact** (its contact id in a person field) reaches the customer only once their
+  person is [linked](#person-links-and-the-deny-list) to that contact, and only where the contact is seen.
+- **Choosing the person on the page:** a page that sets `pickers: [persons]` asks the person using it, when
+  they hold `$person`, to choose a contact or customer in WayAI's own dialog, and is answered the id to write
+  into the `owner` field, chosen as a customer's own owner fill chooses it
+  ([Asking the Person to Choose Someone](../pages.md#asking-the-person-to-choose-someone)).
+
+What such a page reads is in [What a person entry does today](#person-entries) and
+[Every person's records](#every-persons-records-person).
 
 **Triggers.** A record write is refused when an `internal_write` trigger it sets off writes a record
 type that enforces an access rule ([What an enforcing base refuses](#what-an-enforcing-base-refuses)),
@@ -430,19 +470,15 @@ reaches it, and its base's file rule and refusals apply.
 **What it is not served.** The records an inherit entry reads are matched one hop at a time on the base's
 own active records, so a type with inherit entries in `enforce` is read only from them:
 
-- a list of archived records and a `list` of a type holding more than 10,000 active records are refused
+- a `list` of a type holding more than 10,000 active records is refused
   with `ACCESS_REFUSED` (a list that runs past the time a list may take is refused as retryable, 503); a
-  search is served, each record held to the rule, within the [search limits](querying.md#search-tuning); a `get` of a record the base no longer holds active answers as not found, never read from
-  its archived records, as a `get` of a record the call does not reach does;
-- each SQL Action that reads such a type is refused
-  ([SQL under an access set](#sql-under-an-access-set)) but a [privileged SQL Action](toolsets.md#privileged-sql-actions), which reads every
-  record of it and answers only the scalars it declares: the way to answer a question about such records
-  (is this time free?) without marking the type `{ shared: true }`, which would open every record of it to a
-  customer-facing call.
-
+  search is served, each record held to the rule, within the [search limits](querying.md#search-tuning);
 A [query Action](toolsets.md#query-actions) that reads such a type is served: it reads the base's active records as a `list` does,
 looking up each record a record references once per call
-([Query Actions under an access set](#query-actions-under-an-access-set)).
+([Query Actions under an access set](#query-actions-under-an-access-set)). A
+[privileged query Action](toolsets.md#privileged-query-actions) reads every record of it and answers only the scalars
+it declares: the way to answer a question about such records (is this time free?) without marking the type
+`{ shared: true }`, which would open every record of it to a customer-facing call.
 
 **Writes.** An inherit entry's field is the record's link to its people, so a call writes it as it writes a
 person field ([Person writes](#person-writes)), judged on the record it references as it is when the write runs:
@@ -472,7 +508,7 @@ type runs under [the person trigger rule](#person-writes); its `patch` sets no i
 person the call is for holds `$person`.
 
 In `report`, inherit entries filter and refuse nothing; report mode counts what enforcing them would hide
-from a call for team members, and the lists and SQL above it would refuse ([Report mode](#report-mode)).
+from a call for team members, and the lists above it would refuse ([Report mode](#report-mode)).
 
 ### Shared file types
 
@@ -501,9 +537,8 @@ its record types enforce, such a call:
   answers as when the type or the record is not there, and a reference (`x-fk`) to one as a reference to a
   record that does not exist. No refusal says such a type or record is there.
 - **Is refused** `batch`, file writes (`put`, `delete`, `put_url`), writes of a
-  [reviewed](toolsets.md#reviewed-record-types) record type, a SQL Action unless every record type it
-  declares holds `{ shared: true }` or it is [privileged](toolsets.md#privileged-sql-actions), a [query Action](toolsets.md#query-actions) on the same terms over
-  the types its query reads, and a write that sets off an `internal_write` trigger into a record type
+  [reviewed](toolsets.md#reviewed-record-types) record type, a [query Action](toolsets.md#query-actions) unless every record type
+  its query reads holds `{ shared: true }` or it is [privileged](toolsets.md#privileged-query-actions), and a write that sets off an `internal_write` trigger into a record type
   whose every record it may not write — any but one holding `{ shared: true }` whose `enforce` dimension entries its
   set reaches unrestricted, or a person-ruled one under [the person trigger rule](#person-writes) — each with
   `ACCESS_REFUSED`.
@@ -578,12 +613,12 @@ class:
 
 | Layer | Set by | Where | Never assigned |
 |---|---|---|---|
-| Org member values | An organization admin, signed in as a person | Settings → Organization → Access → Organization members | Reaches nothing |
+| Org member values | An organization admin, signed in as a person | Settings → Organization → Access → Organization members → the member → **Access values**; [`$person`](#every-persons-records-person) and [`$contact_create`](#creating-contacts-contact_create) for several members at once there too | Reaches nothing |
 | Hub values | An organization admin, signed in as a person, on a **production** hub | Settings → Organization → Access → Hubs → **Hub values** | Reaches nothing |
 | Hub public values | The same | Settings → Organization → Access → Hubs → **Public values** | Reaches nothing |
 | Hub admin values | An organization admin, signed in as a person (a hub admin never sets their own) | Hub → Users → the admin → **Access values** | Reaches nothing |
 | Hub team member values | A hub admin, signed in as a person: one assignment per person per team | Hub → Users → the team member → **Access values** | Reaches nothing |
-| Organization team member values | An organization admin, signed in as a person: one assignment per person per organization team, carried to every hub team linked to it, and used in every [app](../pages.md#apps) the team opens | Settings → Organization → Teams → the team → the member → **Access values** | Reaches nothing |
+| Organization team member values | An organization admin, signed in as a person: one assignment per person per organization team, carried to every hub team linked to it, and used in every [app](../pages.md#apps) the team opens | Settings → Organization → Teams → the team → the member → **Access values**; [`$person`](#every-persons-records-person) for several members at once, or when adding one, and [`$contact_create`](#creating-contacts-contact_create) for several at once, there too | Reaches nothing |
 | App values | An organization admin, signed in as a person: one assignment per app, for both its sides. They narrow what its pages reach for each viewer | Settings → Organization → Apps → the app → **Access values** | Reaches nothing |
 | Hub user values | A hub admin, signed in as a person | Hub → Users → the hub user → **Access values** | Reaches nothing |
 | Agent values | A hub admin, on a **preview** hub, or an API token holding `hub:admin` | The agent's page in the app, or `access_values` in `agents/<slug>.yaml` with `wayai push` | **Narrows nothing**: the agent reaches what its hub and the person it serves reach |
@@ -593,7 +628,7 @@ class:
 - **Agent values are config**: set on the preview hub, carried to production by `wayai publish`, and shown read-only on production. In `agents/<slug>.yaml`, leaving `access_values` out keeps what is stored, `null` clears it (the agent narrows nothing again), and an assignment replaces it whole. A push that changes them needs `hub:admin` on the hub.
 - **Hub user values** go only on a hub user whose access was granted, never on a contact recorded automatically when they wrote in, and never hold `*`.
 - **Team member values** go on the person's membership of one team; a person in several teams gets the union of those teams' values. An invite not yet accepted matches the person who signs in with its email address. Deleting a team removes its members' values.
-- **Organization team member values** are kept once, on the person's place in the organization team, and every hub team linked to it carries them as that member's team member values; they are never changed in the hub. A person who is also an organization member uses their organization member values instead, on every hub and in every app.
+- **Organization team member values** are kept once, on the person's place in the organization team, and every hub team linked to it carries them as that member's team member values; they are never changed in the hub. A person who is also an organization member uses their organization member values instead, on every hub and in every app: the team's roster marks them so, offers no values of the team's for them, and shows their `$person` from their organization member values, which only Organization members changes.
 - **An agent with its own values that can run code needs a sandbox of its own** ([Limits](#limits)).
 
 ### Every person's records (`$person`)
@@ -613,15 +648,18 @@ class:
   person holds it reads every record of those types, and their files; so does a turn for no one whose
   agent holds it, and a team page's call, a hub's or an app's, whose person holds it. Where only some
   of the people hold it, each other person must be named in a record for the call to reach it. Such a
-  call writes those records too: with every person holding it, any record; otherwise as
-  [Person writes](#person-writes) allows.
+  call writes those records too: with every person holding it, any record but a new one naming no one
+  on a type with an `owner` (on a hub's team page opened over a conversation, such a `create` leaving the
+  owner out is filled with the conversation's customer: [Writing a person's records from a team page](#person-writes));
+  otherwise as [Person writes](#person-writes) allows.
 - It is always explicit, never automatic, not even for admins, and it is not a dimension: it counts
   against no dimension limit, and leaves every dimension as the assignment states it. An agent whose
   values hold only `$person` has values, with no dimension, so it reaches nothing on the record types
   that enforce a dimension.
 - **Who may hold it:** org members, hub admins, team members and organization team members (per team),
   and agents. Never hub users, a hub's values, its public values or an app's values: those writes are
-  refused. A person holds it as they hold values ([their kind](#a-persons-kind)).
+  refused. A person holds it as they hold values ([their kind](#a-persons-kind)): an organization
+  member by their organization member values alone, never by an organization team's.
 - **A customer-facing agent never holds it** (roles `pilot`, `pilot_specialist`, `pilot_advisor`). A
   write that gives it one is refused, and so is a role change, a `wayai push` or a `wayai publish`
   that would leave a customer-facing agent holding it. To move an agent holding it to such a role,
@@ -631,6 +669,41 @@ class:
   customer reaches too.
 - Set it in the app with the **Every person's records** switch where the values are edited, or, for an
   agent, as `$person` in `access_values` in `agents/<slug>.yaml`.
+- **For several people at once**, select them and turn **Every person's records** on or off: in
+  Settings → Organization → Access → Organization members, or on an organization team's roster, for
+  its members who are not organization members. Only `$person` changes: each person keeps their
+  dimensions as they were. The people selected are written together, at most 250 at a time: if one
+  of them is no longer there, no one written with them changes. Both lists show who holds it. Adding a person to an organization team by email offers the switch too, for someone who
+  is not an organization member; for an organization member it shows what their organization member
+  values hold instead.
+
+### Creating contacts (`$contact_create`)
+
+Beside `$person`, an assignment may hold the reserved key `$contact_create`, **Create contacts**: its
+holder may add someone new to the organization's [contact book](../automations.md#the-contact-book)
+from a team page's person picker, where they already choose people
+([Asking the Person to Choose Someone](../pages.md#asking-the-person-to-choose-someone)). It is for a
+front desk that books for people phoning for the first time.
+
+```yaml
+$contact_create: { read: ["*"], write: ["*"] }   # its only value
+```
+
+- **What it allows, and nothing else:** adding one contact at a time from a picker the person may
+  already search (the page sets `pickers: [persons]`, they open it at its write level, and they hold
+  `$person` there), placed where the page's hub sees it. It does not edit, delete, list, import or
+  suppress contacts, nor link an account: those stay with whoever manages the contact book.
+- **Who may hold it:** org members and team members (a hub team's, or an organization team's, per
+  team). Never hub admins, hub users, agents, a hub's values, its public values or an app's values:
+  those writes are refused. A person holds it as they hold values ([their kind](#a-persons-kind)): an
+  organization member by their organization member values alone; a team member when any of their
+  teams on the page's hub (or the app's) gives it.
+- It is always explicit, never automatic: no one holds it until an organization admin (or, for a
+  hub team, a hub admin) gives it. Whoever manages the contact book adds people from the picker
+  without it.
+- Set it in the app with the **Create contacts** switch where the values are edited, or for several
+  people at once in the same lists as `$person`, with its own buttons: only `$contact_create` changes.
+  Both lists show who holds it.
 
 ## How a turn's set is formed
 
@@ -696,7 +769,7 @@ declaration is in `report` mode refuses and filters nothing, save what it refuse
 
 **Reads** of an enforcing type reach only the records the set reads:
 
-- `list`, `get` and search return only those records; a `get` of any other answers as not found, archived records included.
+- `list`, `get` and search return only those records; a `get` of any other answers as not found.
 - A relationship `list` returns a link only when each end on an enforcing type is readable, and a filter over related records runs only over the related records the set reads.
 
 **Writes** on an enforcing type:
@@ -713,70 +786,50 @@ A write never reveals a record the set does not read: an update or delete of one
 found, a create keyed onto one as a held key (`CONFLICT`, 409), and a reference to one as a reference
 to a record that does not exist. A record
 the set reads but does not write is refused. A composite runs every step under these rules and rolls
-back as a whole. A type whose [person entries](#person-entries) are in `enforce` holds a write's person
+back as a whole, and so does `batch` ([below](#batch-under-an-access-set)). A type whose [person entries](#person-entries) are in `enforce` holds a write's person
 fields too ([Person writes](#person-writes)), and one whose [inherit entries](#inherit-entries) are, its inherit
 entries' fields.
 
 **Refused with `ACCESS_REFUSED` (403)** on such a base, whatever the call's set:
 
-- `batch`, which reaches any record of the base by id;
 - file writes (`put`, `delete`, `put_url`): files carry no value, so they stay readable (`list`, `get`, `get_url`) and are written by none of these calls. Deleting a record that holds an owning link to a file is refused too. On a base with a type whose [person entries](#person-entries) are in `enforce`, file reads are refused as well, save as its person entries allow and of a [shared file type](#shared-file-types);
 - a record write that sets off an `internal_write` trigger writing an enforcing type, since the trigger's write is not held to the call's set (but for a trigger into a type whose only rule is its person or [inherit](#inherit-entries) entries, held as [Person writes](#person-writes) states);
-- a call that carries no set (a toolset-bound `rec_` token bound to no person, for one) to a record, relationship or composite tool, a SQL Action or a query Action, that reaches an enforcing type;
-- on a base with a type enforcing a [list field](#list-fields), or [inherit entries](#inherit-entries): each SQL Action that reads such a type.
+- a call that carries no set (a toolset-bound `rec_` token bound to no person, for one) to a record, relationship or composite tool or a query Action, that reaches an enforcing type, and to `batch`, whatever types its entries name.
 
-None of these refuses a [privileged SQL Action](toolsets.md#privileged-sql-actions) or [privileged query Action](toolsets.md#privileged-query-actions), which no set narrows.
+None of these refuses a [privileged query Action](toolsets.md#privileged-query-actions), which no set narrows.
 
 Reading config (`describe_graph`, the toolset's tool list) is always served.
-
-### SQL under an access set
-
-A call carrying a set is served SQL Actions, and each query answers only the rows the
-set reaches, and of a type whose [person entries](#person-entries) are in `enforce`, the records of the
-people the call is for. A [privileged SQL Action](toolsets.md#privileged-sql-actions) is the exception: it
-reads every row of its record types, whatever the call's set and people, and answers only one row of the
-scalar columns it declares; nothing below applies to it. This holds on every base, whether or not one of its types enforces, except a base
-with a type enforcing a [list field](#list-fields) or [inherit entries](#inherit-entries), which refuses those that read such a type:
-
-- **`records`:** a record of an enforcing type only when the set reads its value or holds `*`, compared
-  as the stored text. SQL never reaches a record a `get` would not; a value such as a date written
-  another way can be left out where a `get` matches it. Records of other types answer as usual.
-- **Person entries:** a record of a type whose person entries are in `enforce` only when every person
-  the call is for passes it, as a `get` reads it: one of its person fields holds an id of that person's, or
-  that person holds every person's records. A call holding every person's records reads all of them, still
-  held to the type's dimension entries; a call for no one (a person WayAI cannot prove, a turn for no one
-  whose agent does not hold `$person`) reads none, and a token bound to a toolset and to no person, which
-  carries no set, is refused SQL reading the type ([above](#what-an-enforcing-base-refuses)). A person
-  field holding a value of another kind than its declared string ids (a number or a boolean in a list, for
-  one) can match nothing in SQL where a `get` matches it. A customer-facing call is refused a SQL Action
-  over any type not marked `{ shared: true }` ([Customer-facing calls](#customer-facing-calls)).
-- **Joins and subqueries** are held the same way: every row a query reads is filtered.
-- **A customer-only set** (the hub's public values, sent for everyone else) rides a
-  [customer-facing call](#customer-facing-calls), which is served a SQL Action only over
-  `{ shared: true }` types: a hub agent's call reads the rows its values reach there.
-
-**Refused for a moment after a change.** When a type's `enforce` entries change (switched to or from
-`enforce`, or an enforced field or dimension changed), the base takes a few seconds to update the
-values its SQL reads. Until then every call bound to a toolset is refused each SQL Action that reads
-the type (but a [privileged SQL Action](toolsets.md#privileged-sql-actions), which reads no access values), with
-`ACCESS_REFUSED`. That includes a base where nothing
-enforces any more, so a withdrawn rule never leaves rows quietly out of an answer. A refusal that
-persists means the update failed: SQL over the type stays refused until a retry succeeds, so report
-one that lasts. A stored `x-access` that is malformed and may enforce refuses them too, until it is
-corrected.
 
 **Not filtered:** anything that reaches a base without a toolset binding, such as the console, the
 `wayai records` and `wayai bases` commands, and base API tokens not bound to a toolset. Those
 answer as they do today, save a download URL on a base with a person-ruled type, but of a
 [shared file type](#shared-file-types) ([Person entries](#person-entries)).
 
+### `batch` under an access set
+
+A call carrying a set is served its toolset's `batch` on a base that enforces, so a page or an agent can write
+many records in one call (a week of `slots`, say). Each operation is held to the call's set, and to the people
+it is for on a type whose [person entries](#person-entries) are in `enforce`, as the same write through a
+record or relationship tool is:
+
+- a `delete_record` of a record the set does not read answers as not found, and an `upsert_record` keyed by
+  `external_id` onto one as a held key (`CONFLICT`), or, with `merge`, as not found;
+- a reference (`x-fk`) to such a record answers as a reference to a record that does not exist;
+- a link to or from such a record answers as a missing end, and a link the call cannot read, addressed by its
+  `id` (to rewrite or delete it), as not found;
+- a write that sets off an `internal_write` trigger into an enforcing type is refused, as above.
+
+One operation refused writes nothing: the batch answers that operation's error, naming its index. Limiting the
+toolset's `batch` entries to a `{ shared: true }` type does not lift these checks, since its references, links
+and triggers reach other types. A call carrying no set is refused `batch` on such a base, and a
+[customer-facing call](#customer-facing-calls) is refused it on every base.
+
 ### Query Actions under an access set
 
 A [query Action](toolsets.md#query-actions) runs on the base's own active records and reads each record
 type as a `list` tool of that type reads it for the same call: only the records the call's set reaches,
 and of a type whose person entries are in `enforce`, only those every person the call is for passes,
-[list fields](#list-fields) and [inherit entries](#inherit-entries) included. None of the SQL refusals
-above applies to it: not a list field's, not an inherit entry's, and not the moment after a change.
+[list fields](#list-fields) and [inherit entries](#inherit-entries) included.
 Records the call may not read are left out before any step of the query sees them.
 
 - A call that reaches no record of a type its query reads (a call carrying no set, for one) is refused
@@ -784,8 +837,8 @@ Records the call may not read are left out before any step of the query sees the
   free" would be false.
 - A [customer-facing call](#customer-facing-calls) is served one only when every type its query reads
   holds `{ shared: true }`.
-- A [privileged query Action](toolsets.md#privileged-query-actions) reads every record of its types, as
-  a privileged SQL Action does.
+- A [privileged query Action](toolsets.md#privileged-query-actions) reads every record of its types,
+  whatever the call's set and people, and answers only one row of the scalar columns it declares.
 - Reading a type with inherit entries looks up each record its records reference, once per call, which
   counts toward the call's [limits](toolsets.md#limits-and-what-a-refusal-says).
 - In report mode a call is counted as a `list`'s is: refused when a reported entry would reach no record
@@ -796,15 +849,9 @@ Records the call may not read are left out before any step of the query sees the
 A record type whose `x-access` is in `report` mode is filtered and refused nothing. Each call bound to
 a toolset is still judged as if every dimension entry were `enforce`, and one that would be refused, or
 whose answer holds records that would be hidden, is counted. [Person entries](#person-entries) in `report`
-are judged on a call for team members only: the records a `get`, `list` or relationship `list` would hide,
-an archived record a `get` reads and a `list` the search store serves included. SQL is the exception: a SQL
-Action call carrying a set is not counted, since nothing it would leave out is seen, except where a
-type's entry on a [list field](#list-fields), or its [inherit entries](#inherit-entries), would refuse it,
-which is counted as refused; one carrying no set is counted as refused. [Inherit entries](#inherit-entries)
-in `report` are judged like person entries, through the records they reference; a list of archived
-records or a large `list` of such a type is counted as refused, since enforcing them would refuse it, and a `get` of a
-record the base no longer holds active is counted as hidden when its archived records hold it (nothing when no record
-does), since enforcing them answers it as not found. Each count records the base, the record type,
+are judged on a call for team members only: the records a `get`, `list` or relationship `list` would hide. [Inherit entries](#inherit-entries)
+in `report` are judged like person entries, through the records they reference; a large `list` of such a type
+is counted as refused, since enforcing them would refuse it. Each count records the base, the record type,
 the dimension (`$person` for a person entry), the kind of caller (a hub agent's call carrying a set or none, or
 a base API token), the calling agent or token, the toolset, whether it was refused or hidden (and
 where), and how many records. Only ids are kept, never a person's name or email or any record's

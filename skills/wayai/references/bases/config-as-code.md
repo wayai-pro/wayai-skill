@@ -47,9 +47,9 @@ file per entity, so changes review cleanly in a pull request.
 > key from a toolset file that still states it.
 >
 > **Actions** are `actions/<id>.yaml`. A [query Action](toolsets.md#query-actions)'s file holds
-> `params`, `limit`, `timezone`, `accepts_missing_archived` and `samples`, then `privileged` and
-> `output` when it is privileged, and its `query` last; a SQL Action's holds `record_types` and its
-> `sql` as a block scalar (`sql: |`). **Shared query rules** are `query-rules/<id>.yaml`: `id`,
+> `params`, `limit`, `timezone` and `samples`, then `privileged` and
+> `output` when it is privileged, and its `query` last. A file holding `sql` or `record_types` (a SQL
+> Action) is refused: [convert it](toolsets.md#converting-a-sql-action) first. **Shared query rules** are `query-rules/<id>.yaml`: `id`,
 > `description`, `params` and `steps` ([Shared query rules](toolsets.md#shared-query-rules)). A push
 > checks every query Action and rule against the record types it leaves and is refused whole, naming
 > every fault, when one would not fit; once applied, it prints each query Action it adds or changes
@@ -121,8 +121,8 @@ a merge, and comes before any network call and before any file write.
   analytics tier, so that branch is the *only* place you can choose it — and it is a one-shot choice:
   the tier is fixed at creation, and a base minted on the wrong one can only be replaced, never
   corrected. Declare `analytics: standard` before the first push if the origin is a preview (whose
-  clones default to `local`) and you will want SQL Actions on it; `wayai bases sql`
-  on a preview answers on either tier ([querying.md](querying.md)).
+  clones default to `local`) and you want it on the `standard` tier; lists, query Actions and `wayai bases sql`
+  on a preview answer on either tier ([querying.md](querying.md)).
 - **The worktree scope is a routing guard.** Each git checkout carries one untracked scope file
   (`<git-dir>/wayai-scope`) holding a set of hubs, a set of bases, a set of communities and a set of case spaces; the base axis is what applies
   here. `pull`/`push` refuse to run against a base outside a non-empty set, and the axis is seeded

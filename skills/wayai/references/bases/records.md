@@ -67,7 +67,7 @@ and `system` for a trigger. `created_by` names the writer that created it and ne
 relationship written before the server wrote them keeps what that write sent.
 
 `history` returns every change, newest version first, with the actor, operation, source and timestamp
-(ISO-8601 UTC) and the fields it changed (`changes`, each `{ from, to }`). A deletion or archive also
+(ISO-8601 UTC) and the fields it changed (`changes`, each `{ from, to }`). A deletion or purge also
 carries the whole record as it was (`snapshot`), and so does every change of a record type, a
 relationship type or a file. A record's or relationship's entry also carries its system columns as that
 version left them (`system`: external key, writers, deleted and cancelled marks, import and seed markers,
@@ -113,11 +113,11 @@ wayai bases history <base> [--since <time>] [--until <time>] [--actor <id>] [--t
 ```
 
 Every change of the base, newest first, from the same history `records history` reads one record of, so
-the two always agree. Each line: the time (UTC), the kind (`create`, `update`, `delete`, `cancel` or
-`archive`), the record (`type/id`; a relationship's type and its two ends; a record type's or file's id), the
+the two always agree. Each line: the time (UTC), the kind (`create`, `update`, `delete`, `cancel`,
+or `archive` (a deleted record or link purged from the base)), the record (`type/id`; a relationship's type and its two ends; a record type's or file's id), the
 actor (`user`, `token`, `inbound_webhook` or `system`, with its label and id), how it came in (`via`: the
 toolset when an agent's tool made it, else the source), its batch, its import and the names of the fields it
-changed (`(whole record)` for a deletion or archive, which keeps the whole record). `--diff` also prints each
+changed (`(whole record)` for a deletion or purge, which keeps the whole record). `--diff` also prints each
 field's previous and new value. `--json` prints `{ data, meta }` for agents: each change with `fields` (the
 names), or whole with `--diff`.
 
@@ -188,13 +188,59 @@ To **tune** how a field is matched — `x-search` modes (`name`/`text`/`fuzzy`),
 toolset, declare `match: search` on a `list` Action's `filterable_fields`; that is the only match that
 reaches this operator ([toolsets.md](toolsets.md)).
 
-**Consistency.** Listing, filtering and searching active records is read-after-write consistent — a
-record you just wrote appears in the very next query, `search` included. One shape instead reads from
-recently-synced data, so a just-written record may take a moment to appear: a filter comparing the
-built-in `created_at`/`updated_at` timestamps to a value written **without a timezone offset** (a
-`search` beside one is refused, a 400). Requesting a projected subset of fields never moves a query onto
-that path. Give any `created_at`/`updated_at`
-bound an explicit offset (`2026-08-01T00:00:00Z`) to stay on the consistent path.
+**Consistency.** Every list, filter and search is read in the base itself, so it is read-after-write
+consistent — a record you just wrote appears in the very next query, `search` included. A
+`created_at`/`updated_at` bound written without a timezone offset is read in the record type's timezone
+([Datetimes](#datetimes)), as any datetime is.
+
+**How large a list may be.** A list looks at every record of its type, whatever it filters, and is
+held to fixed amounts per call (counted, never timed, so the same list on the same records always gets
+the same verdict):
+
+| Limit | Per list |
+|---|---|
+| `scanned_rows` | 120,000 records looked at (above a base's maximum of 100,000, so only a base-wide list of relationships meets it) |
+| `scanned_bytes` | 64 MB of record bodies read: a body is read only when the filter or sort names a `data.*` field |
+| `work` | 6,000,000 units, charged by the characters and items each condition touches |
+| page | 16 MiB of `data` in the page answered |
+
+A list past one is refused whole, never answered in part: 409, `details.reason` `LIST_OVER_LIMITS`,
+`details.limit` naming the limit, `details.used` what the list had used, and a message saying what clears
+it:
+
+- filter and sort by the built-in columns only (`created_at`, `updated_at`, `id`, `external_id`, …): no
+  body is read;
+- when the filter or sort names a `data.*` field, add a `created_at` or `updated_at` range to the filter, at
+  the top level or under an `and`: only the bodies of the records in the range are read and judged (a range
+  under an `or` narrows nothing, nor does one on a list of relationships);
+- use a simpler filter: fewer conditions, fewer datetimes in an `in` or `not_in`, shorter `like`/`ilike`
+  patterns. A `like`/`ilike` over long text is the costliest condition: over 220-character notes it is
+  refused past about 32,000 records of the type. An `in` or `not_in` matches its other values (ids, texts,
+  numbers) by one lookup a record however many it lists, but each datetime in it is compared on its own;
+- page `page_bytes`: ask a smaller `--limit`.
+
+A base-wide list of relationships past `scanned_rows`, `scanned_bytes` or `work` names one record's links
+(`wayai query-relationships <record_type> <id>`, read by index) as what clears it. A `search`, and a toolset list of a type with
+[inherit entries](access.md#inherit-entries), keep their own limit of 10,000 active records of the type
+([search limits](querying.md#search-tuning)).
+
+What a list takes, measured on one base (milliseconds, median, by records of the type):
+
+| List | 10,000 | 50,000 | 100,000 |
+|---|---|---|---|
+| A page, newest first, with its total | 12 | 63 | 140 |
+| A deep page (offset 5,000) | 12 | 63 | 141 |
+| Sorted by `created_at` | 11 | 63 | 140 |
+| A `created_at` range | 19 | 96 | 191 |
+| A `data.*` `eq` | 25 | 125 | 247 |
+| Sorted by a `data.*` field | 24 | 128 | 268 |
+| An `in` of 20 values | 28 | 134 | 262 |
+| An `external_id` `in` of 1,000 values | 14 | 68 | 129 |
+| A `data.*` datetime range | 35 | 173 | 359 |
+| A `data.*` filter and a `created_at` range | 11 | 62 | 122 |
+| `ilike` over 220-character notes | 54 | 277 | refused |
+
+The slowest list these limits admit, at the base's maximum of 100,000 records, takes about 360 ms.
 
 ### Sorting
 
@@ -236,77 +282,40 @@ For a record type backed by an **external source**, the provided fields are forw
 decides how the update is applied — the merge-and-keep-the-rest guarantee applies to records stored in
 the base.
 
-### Cancellation & archival
+### Cancellation & write locks
 
 Records are **updatable by default** — re-upserting the same `external_id` updates in place, and you
-can advance state freely (`scheduled → confirmed`). A record type can opt into stricter archival via
-its schema's `x-archival.mode`:
+can advance state freely (`scheduled → confirmed`). A record type can lock its records against updates
+via its schema's `x-archival.mode`:
 
 | Mode | Behavior |
 |---|---|
-| `immutable` | Write-once — any update is rejected, and each record is archived soon after it is written |
-| `on_attribute` | Updatable until a configured terminal value (`archive_when: {field, values}`); a record that reaches it refuses every update and is archived |
+| `immutable` | Write-once — any update is rejected |
+| `on_attribute` | Updatable until a configured terminal value (`archive_when: {field, values}`, or the older `terminal_field`/`terminal_values`); a record that reaches it refuses every update |
 
 A record can also be **cancelled** — a first-class state distinct from delete — via the MCP record
 tool's `cancel` operation or REST `POST .../records/<record_type>/<id>/cancel`. There is no CLI
 `cancel` subcommand. A cancelled record can no longer be updated.
 
-An **archived** record stays readable and can still be cancelled, but cannot be deleted, and
-re-upserting the same `external_id` creates a **new** record rather than updating the archived one.
-Nothing brings an archived record back. Archiving is automatic: at most about once an hour, while the
-base is in use, so one left idle for months archives when it is next written to. What it takes depends
-on the base's size:
+**Records never leave a base by themselves.** Every record you write stays in the base, readable by
+every read, until you delete it; a lock only refuses updates. A deleted record is purged after
+`x-archival.retention_days` (30 by default), and a deleted relationship once neither of its ends is a
+live record. Records archived out of a base before this change are not brought back: the base's reads
+no longer answer them.
+`x-archival.age_field` is refused at push, as is a query Action's `accepts_missing_archived`. A base
+holds at most 100,000 live records; past it, creating one is refused
+([README.md](README.md#bases--the-data-surface)).
 
-| What is archived | Base with up to 10,000 active records | Larger base |
-|---|---|---|
-| Records whose type's `x-archival` asks for it: `immutable`, `archive_when` (or the older `terminal_field`) | Yes | Yes |
-| Records in an end state (one with no next state) of an `x-workflow` field, when it is the type's only field with end states and `x-archival` does not ask for it | No | Yes |
-| Records nobody has written for 90 days, of any type | No | Yes, up to 1,000 each time |
+**A finished record stays, and stays closed.** A record in an end state (one with no next state) of an
+`x-workflow` field remains in default lists: filter on the field to leave it out. Every update to it is
+refused (`Record has reached terminal state and cannot be updated`), even one with the same values, and
+so is an upsert by its `external_id`. A [bulk import](#bulk-import) refuses the whole chunk that holds
+such a row, so leave finished records out of a file you import again. To reuse the `external_id`, delete
+the finished record first; to let finished records take updates that keep their state, set
+`mode: mutable`.
 
-- **The limit counts the whole base**, every record type together: records neither deleted nor
-  archived, cancelled ones included.
-- **The 90 days count from the record's last write.** Reading, listing or referencing a record does not
-  count as activity. Writing it does, even with the same values; so does re-importing the same rows
-  regularly ([bulk import](#bulk-import)).
-- **`mode: mutable` does not prevent it** in a larger base: it turns off archiving by end state, not by
-  age.
-- **Never archived while active, at any size:** records of a type another type's `x-fk` points at, of
-  a type a trigger's `internal_write` writes to, and of a [reviewed type](#reviewed-records-x-review).
-  Cancelled records of any type stay too.
-- **A type a [query Action](toolsets.md#query-actions) reads** is not taken by the end-state or 90-day
-  rows either, unless every query Action reading it names it in `accepts_missing_archived`
-  ([toolsets.md](toolsets.md#archived-records-and-accepts_missing_archived)): a query reads only active
-  records. Its own `x-archival` (first row) still applies, and a query Action reading such a type must
-  name it there.
-- **`x-archival.age_field`** names the record's own date, a top-level
-  `{ "type": "string", "format": "date-time" }` property such as an appointment's `starts_at`. The
-  90-day row then takes a record only once that date, as well as its last write, is more than 90 days
-  past, so an appointment booked months ahead stays active. A record without the date is judged by its
-  last write alone. It is refused beside `mode: immutable`.
-
-  ```yaml
-  x-archival:
-    age_field: starts_at
-  ```
-- **A base that grows past the limit** starts archiving the next time: first every finished record it
-  had kept, and, up to 1,000 each time, the records already untouched for 90 days, until it is back
-  within the limit. Nothing warns you. If rules or reference data that rarely change must stay active,
-  keep the base within the limit, point an `x-fk` at their type, read them from a query Action, or
-  re-import them regularly.
-- A deleted record leaves after `x-archival.retention_days` (30 by default), at any size.
-
-**A finished record stays, and stays closed.** In a base within the limit, a record in such an end state
-remains in default lists: filter on the field to leave it out. Every update to it is refused (`Record
-has reached terminal state and cannot be updated`), even one with the same values, and so is an upsert
-by its `external_id`. A [bulk import](#bulk-import) refuses the whole chunk that holds such a row, so
-leave finished records out of a file you import again. To reuse the `external_id`, delete the finished
-record first; to let finished records take updates that keep their state, set `mode: mutable`.
-
-**List queries return active records by default.** To reach archived rows through a query, add a
-condition on `archived` (`{"field":"archived","op":"eq","value":true}`) — your condition then decides
-which tier you see. Relationship traversal has no filter override, so it never reaches an archived
-link. A preview base's SQL and a one-off query read the active records only
-([querying.md](querying.md#reading-a-base-ad-hoc)).
+**A list names no `archived` field.** A filter or sort on `archived` is refused (400): nothing is
+archived out of a base, so every list reads all of its records. Relationships are the same.
 
 ### Referential integrity (`x-fk`)
 
@@ -394,7 +403,7 @@ A record type can hold records that a person approves before agents read them, s
 
 - creates a draft when it sends no status;
 - is refused setting `approved`, moving a record out of `approved`, changing an approved record (its data, or its `external_id` or `external_source`), and deleting or cancelling one. A full replace that leaves out the status would move the record to `draft`, so it is refused too;
-- is refused cancelling an archived record of the type, whose status cannot be read;
+- is refused deleting or cancelling a record of the type the base does not hold, whose status cannot be read;
 - may write again what an approved record already holds: a write that changes nothing passes, so a nightly import re-asserting the same rows keeps working.
 
 A deleted record written again counts as a new record. A person may do anything; editing an approved record keeps it approved.
@@ -410,7 +419,7 @@ They are ordinary fields: `records get` and `records query` return them, and a f
 
 **Not held to the rule:** deleting the record type itself, which is a config change, and the external key a trigger's `external_write` links back onto a record.
 
-**Checked at config write and at promotion**, across the base ([toolsets.md](toolsets.md#reviewed-record-types)): the declaration's shape; a toolset its `writers` do not name holding a create, update or delete on the type (an Action, a composite step or a `batch`), a [SQL Action](toolsets.md#sql-actions) that declares the type, or a [query Action](toolsets.md#query-actions) that reads it; a writer's `writable_fields` naming the status or a stamp; and an `internal_write` [trigger](integrations.md#triggers) targeting the type. `x-review` promotes like any other schema key. Records do not promote: production's are approved in production, and a preview gets approved records from seed fixtures. A reviewed type's records stay in the base's active records whatever their age, so an approved record never drops out of a list.
+**Checked at config write and at promotion**, across the base ([toolsets.md](toolsets.md#reviewed-record-types)): the declaration's shape; a toolset its `writers` do not name holding a create, update or delete on the type (an Action, a composite step or a `batch`), or a [query Action](toolsets.md#query-actions) that reads it; a writer's `writable_fields` naming the status or a stamp; and an `internal_write` [trigger](integrations.md#triggers) targeting the type. `x-review` promotes like any other schema key. Records do not promote: production's are approved in production, and a preview gets approved records from seed fixtures. A reviewed type's records stay in the base's active records whatever their age, so an approved record never drops out of a list.
 
 #### Recipe: notes for agent kinds
 
@@ -723,11 +732,8 @@ failure in place; a run that dies is resumed by hand.
   different base entirely. `--chunk-size` is ≤ 1,000; `--no-finalize` leaves the session open for a
   later resume.
 - **Idempotent by `external_id`.** A row whose content already matches is skipped without a write, so
-  re-running a full refresh only rewrites actual changes. One exception: a matching row not written to
-  in ~45 days is rewritten anyway (version bump), in a base of any size, so that periodically
-  re-imported records never reach the 90 days without a write after which a larger base
-  [archives them](#cancellation--archival) — so refreshes sparser than that rewrite every row.
-- **Every validation and archival gate applies** exactly as on normal writes: import into an
+  re-running a full refresh only rewrites actual changes.
+- **Every validation and write lock applies** exactly as on normal writes: import into an
   `immutable` record type is create-only. Native record types only — a source-backed type cannot be
   bulk-written.
 - **Sessions expire, and the month boundary is handled for you.** A session idle for 24h has its slot
@@ -749,8 +755,7 @@ confirm, or asks nothing when that is none. **Off a TTY — a script, CI, or an 
 `--yes` is REFUSED, never assumed**: the prompt would have no one to answer it, so the command errors
 out rather than sweeping unattended. Pass `--yes` deliberately when you mean it. Like the import
 itself it **fires no triggers**, so a trigger that syncs deletions elsewhere will not see them. Rows
-already [archived](#cancellation--archival) are out of reach, and archiving can run within the
-hour, so undo promptly. **Re-importing with corrected data is usually the better fix** — rows upsert by
+already deleted and purged (after `retention_days`) are out of reach. **Re-importing with corrected data is usually the better fix** — rows upsert by
 `external_id`, so a corrected re-run overwrites in place.
 
 **Export.** `wayai records export <record_type> --base <base>` writes a record type's records as the
@@ -764,7 +769,7 @@ wayai records export plans --base crm--dev --out plans.ndjson
 wayai bases import run plans --file plans.ndjson --base crm
 ```
 
-It exports the records `records query` lists — not deleted or archived ones — with their fields only:
+It exports the records `records query` lists — not deleted ones — with their fields only:
 no relationships, attachments or history. **A record without an `external_id` is left out**, and the
 count is printed: the import would have no key to update it by. `--include-without-external-id`
 writes those as `{data}` lines, which every import run creates again, so re-running doubles them. A
@@ -774,7 +779,7 @@ differs from the count at its start.
 Import rows are metered against a plan entitlement (`import_rows_included`), separate from the record
 cap; rows past the allowance are metered per request, so send rows in reasonable batches — smaller
 chunks never cost less. Only rows actually **written** count: skipped rows and replayed chunks are
-free, with the ~45-day rewrite above as the one exception. Beginning and finalizing a session are
+free. Beginning and finalizing a session are
 free; each rollback page is metered.
 
 ## Output and input conventions
