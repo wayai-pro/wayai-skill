@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.789
+version: 7.0.794
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -96,7 +96,7 @@ End with a three-line report, with no file location and no word about commits, a
 | Diagnose an inexplicable agent reply (wrong date, ignored rule, hallucinated value) — don't reason from the transcript; read what the agent actually received (resolved prompt, rendered context, injected timestamps, tool calls) | CLI (`wayai conversations <id> observability [--message-id <id>]`) — run this before editing instructions |
 | Record a post-hoc business outcome on an ended conversation (e.g. customer purchased) as an analytics dimension | CLI (`wayai conversations <id> annotate --set key=value [--type ...]`) |
 | Analytics | CLI (`wayai analytics`, `wayai analytics query`) |
-| Cost / token spend analysis (per message, model, agent, role, or credential) | CLI (`wayai analytics sql` over the `message` table) — see [`references/analytics.md`](references/analytics.md#raw-sql--cost-analysis) — `data.*` paths need an explicit cast to run at all, plus the rules that make sums correct |
+| Cost / token spend analysis (per message, model, agent, role, or credential) | CLI (`wayai analytics sql` over the `message` table) — see [`references/analytics.md`](references/analytics.md#raw-sql--cost-analysis) — SQLite's dialect: how to read a field of `data`, plus the rules that make sums correct |
 | Eval runs and results | CLI (`wayai run-eval`, `wayai eval-results`) |
 | Voice calls — Realtime connection, `pilot_voice` agent, `call_utterance` steering monitor | CLI (`wayai push`) or UI — see [`references/calls.md`](references/calls.md) |
 | Call evals — call-mode text runs, scored machine calls | CLI (`wayai run-eval --call-mode`, `wayai eval call`) — see [`references/evals.md`](references/evals.md#call-evals-voice-calls) |

@@ -441,9 +441,9 @@ The exceptions, all exit 1: `--no-queue` fails fast on either refusal; `--no-wai
 **The preview's lease ledger is full** (`fixture_lease_capacity_exceeded`). Each session start writes one permanent row to the base's lease ledger, capped at 1,000 per preview; warnings appear on the run response from 80%. The ledger is not prunable, so the remedy is to **replace the disposable preview**: purge it and re-clone from its origin, then point `target_base` at the replacement. Heavy CI usage reaches this in months, not days.
 
 **A lease outlived its session.** Usually invisible — the next acquire on that base detects a dead holder and clears it automatically. Three cases need a human:
-- *The seed connection was bound again, moved or deleted while a lease was held, and the session holding the lease could not release it when it ended.* A session releases its lease as the binding that took it, so this happens only once the connection no longer records a binding for that base (bound to another base, its Base URL moved, or deleted), or the release itself failed. A seed connection is never let go of under a running session's lease: binding it to another base, or moving its Base URL, is refused (`SEED_RECORD_LEASE_HELD`) until that session ends. The new binding does not own the old lease, so nothing else can release it. Clearing it takes an **audited platform-admin lease release**, which the CLI does not currently expose. `run-eval` does **not** queue on this one; once the session that took the lease has ended, waiting cannot resolve it.
+- *The seed connection was bound again, moved or deleted while a lease was held, and the session holding the lease could not release it when it ended.* A session releases its lease as the binding that took it, so this happens only once the connection no longer records a binding for that base (bound to another base, its Base URL moved, or deleted), or the release itself failed. A seed connection is never let go of under a running session's lease: binding it to another base, or moving its Base URL, is refused (`SEED_RECORD_LEASE_HELD`) until that session ends. The new binding does not own the old lease, so nothing else can release it. Nothing can release it, a platform admin included: **replace the preview** as for a full ledger (above), then bind the connection to the replacement (`wayai bind-seed-connection`). `run-eval` does **not** queue on this one; once the session that took the lease has ended, waiting cannot resolve it.
 - *A conflict names a session that never finishes.* Stop it (`wayai eval session stop <id>`); the drain releases the lease once its last turn settles.
-- *The holder's hub was deleted while one of its eval turns was still running.* Deletion deliberately does **not** release then — the turn it already started cannot be called back, and releasing would reset the fixture underneath it. Nothing heals this automatically, and the refusal is the generic one (a holder on another hub is never named), so it is the case to suspect when a base stays locked with no session you can find. Same fix: the audited platform-admin lease release above.
+- *The holder's hub was deleted while one of its eval turns was still running.* Deletion deliberately does **not** release then — the turn it already started cannot be called back, and releasing would reset the fixture underneath it. Nothing heals this automatically, and the refusal is the generic one (a holder on another hub is never named), so it is the case to suspect when a base stays locked with no session you can find. Same fix: replace the preview.
 
 ```bash
 wayai eval session stop <session_id>     # cancel a session left running
@@ -536,18 +536,18 @@ wayai eval-results --session <id> --json     # machine-readable
 
 Requires `--session <id>` or `--eval <name>` — there is no hub-wide default. The per-run `Observability:` line carries the `conversation` + `evaluated`/`evaluator` message ids, so a turn's full trace is one command away: `wayai conversations <conversation_id> observability --message-id <id>`.
 
-Results come from ClickHouse — eval rows are tagged `is_eval = true` and excluded from production analytics. See [analytics.md](analytics.md) for the eval-only analytics surface.
+Eval runs are kept apart from production conversations and counted in no production figure. See [below](#listing-scenarios--ad-hoc-sql) for SQL over them.
 
 ### Listing scenarios & ad-hoc SQL
 
 ```bash
 wayai evals                          # list the hub's eval scenarios (--enabled / --disabled to filter)
-wayai evals sql "SELECT count() FROM conversation"                          # raw SQL over eval result rows
-wayai evals sql "SELECT eval_id, count() FROM conversation GROUP BY 1" --json
-wayai evals sql --schema             # column + eval-score-path catalog (incl. discovered data.eval_scores.* dimensions)
+wayai evals sql "SELECT eval_id, count(*) AS runs FROM conversation GROUP BY eval_id" --json   # raw SQL over eval rows
+wayai evals sql "SELECT eval_session_id, avg(data ->> '$.eval_scores.helpfulness') AS helpfulness, sum(data ->> '$.system.cost_usd_total') AS usd FROM conversation GROUP BY eval_session_id ORDER BY min(created_at)"
+wayai evals sql --schema             # both tables' columns and fields, the scores your evaluators gave in the last 90 days included
 ```
 
-`wayai evals sql` is for aggregate questions `eval-results` can't answer (pass rates across sessions, score trends, per-dimension breakdowns). Server-enforced guardrails: scoped to the current hub + `is_eval = true`, single-SELECT only, 10k row cap (`--limit` to lower). It shares `wayai analytics sql`'s limit on queries one person runs at once ([analytics.md](analytics.md#raw-sql--cost-analysis)): past it a query is not run and the CLI says to try again in a few seconds.
+`wayai evals sql` is for aggregate questions `eval-results` can't answer (pass rates across sessions, score trends, per-dimension breakdowns). It reads the current hub's eval rows only, through the same tables, dialect, rules (how to divide for a rate among them) and limits as `wayai analytics sql` ([analytics.md](analytics.md#raw-sql--cost-analysis)), plus `eval_session_id` and `eval_id` on `conversation`. It shares `wayai analytics sql`'s limit on queries one person runs at once: past it a query is not run and the CLI says to try again in a few seconds.
 
 ---
 
@@ -579,7 +579,7 @@ wayai eval session delete --all          # delete every session on the hub
 wayai eval session delete --all -y       # skip the confirmation prompt
 ```
 
-Destructive and irreversible. The cascade removes the session row, its runs + results, and the eval conversations everywhere they live (ConversationDO storage, ClickHouse rows, R2 archives). Scenarios, scenario sets, and journeys are **not** touched — only the run history. Both forms prompt for confirmation unless `-y`/`--yes` is passed.
+Destructive and irreversible. The cascade removes the session row, its runs + results, and the eval conversations everywhere they live (transcripts, analytics rows, archives). Scenarios, scenario sets, and journeys are **not** touched — only the run history. Both forms prompt for confirmation unless `-y`/`--yes` is passed.
 
 A session that was just stopped can refuse deletion with `session_not_quiescent` (exit 1) while a turn that started before the stop is still finishing — deleting it then would destroy the record of the fixture lease it still holds. `--all` is all-or-nothing: one such session refuses the whole sweep and nothing is deleted. Retry once the drain completes.
 
@@ -591,7 +591,7 @@ The window that applies is the one on **the hub that ran the evals** — your pr
 
 Deleting the line does **not** undo an override — omission means "leave it as it is", so the old window keeps applying. Write `eval_retention_days: null` to clear it and return the hub to the platform default.
 
-Retirement runs the same cascade as `wayai eval session delete`, with two deliberate differences: it **keeps** the ClickHouse eval rows (so scores stay queryable in Analytics and `eval-results` long after the transcripts are gone), and it never plain-clears a fixture that carries no lease. Plan accordingly: if a session is a baseline you intend to compare against months later, export what you need or raise the window — its transcripts, runs, and results are unrecoverable once retired.
+Retirement runs the same cascade as `wayai eval session delete`, with two deliberate differences: it **keeps** the eval analytics rows (so scores stay queryable with `wayai evals sql` and `eval-results` long after the transcripts are gone), and it never plain-clears a fixture that carries no lease. Plan accordingly: if a session is a baseline you intend to compare against months later, export what you need or raise the window — its transcripts, runs, and results are unrecoverable once retired.
 
 ---
 

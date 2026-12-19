@@ -25,10 +25,9 @@ WayAI Analytics provides insights into hub conversations and agent performance. 
 
 ### What the figures cover
 
-`wayai analytics` and `wayai analytics query` count the conversations a hub has closed since its analytics began
-recording, and only those within the detail window (the last 13 months by default). A hub's figures start empty: conversations
-closed before its analytics began recording are not in them. `wayai analytics sql` still reaches that earlier history,
-until it moves the same way.
+`wayai analytics`, `wayai analytics query` and `wayai analytics sql` read the conversations a hub has closed since its
+analytics began recording, and only those within the detail window (the last 13 months by default). A hub's figures start
+empty: conversations closed before its analytics began recording are not in them.
 
 ### Quick Start
 
@@ -51,7 +50,7 @@ Every conversation lands in the analytics store with variables from five origins
 | Agent-defined variables | `data.variables.*` | `evaluation_variables` declared on `conversation_evaluator` / `message_evaluator` agents ([roles-and-settings.md → Evaluation Variables](agents/roles-and-settings.md#evaluation-variables)) |
 | Metadata | `data.meta.*` | Platform — subject, kanban_status, hub_type |
 | Post-hoc annotations | `data.annotations.*` | `wayai conversations <id> annotate --set key=value` — real business outcomes (purchased, churned) recorded after the conversation ends; correlate predictions vs reality |
-| Eval scores | `data.eval_scores.*` | Eval runs only (`is_eval = true` rows — excluded from production analytics) |
+| Eval scores | `data.eval_scores.*` | Eval runs only, which production analytics leaves out: read them with `wayai evals sql` |
 
 Conversation rows are one grain; a second table, `message`, decomposes each conversation's spend per message (tokens, USD cost, operations) for per-model, per-agent, and per-credential cost analysis ([Raw SQL & Cost Analysis](#raw-sql--cost-analysis)). `wayai evals sql` runs the same SQL over eval rows ([evals.md](evals.md)).
 
@@ -249,20 +248,18 @@ Each command's flags are in its own help (`wayai analytics --help`), and [cli-co
 
 ## Raw SQL & Cost Analysis
 
-`wayai analytics sql "<SELECT>"` runs a single read-only SELECT. Two tables are readable:
+`wayai analytics sql "<SELECT>"` runs one read-only SELECT, in SQLite's dialect. Two tables are readable:
 
 | Table | Grain | Carries |
 |-------|-------|---------|
-| `conversation` | one row per conversation | everything in [Variable Categories](#variable-categories) — `data.system.*`, `data.variables.*`, `data.meta.*`, `data.annotations.*` |
-| `message` | one row per stored message | `data.system.*` usage facts only: tokens, USD cost, speech/container usage, operations |
+| `conversation` | one row per closed conversation | `conversation_id`, `user_id`, `created_at`, `ended_at`, `archived_at`, `updated_at`, and `data`: everything in [Variable Categories](#variable-categories) (`system`, `variables`, `meta`, `annotations`) |
+| `message` | one row per message of those conversations | `conversation_id`, `message_id`, `created_at`, `updated_at`, `sender_type`, `message_type`, `channel_type`, `agent_id`, `agent_role`, `agent_model`, `connection_id`, and `data`: `system` usage facts only (tokens, USD cost, speech/container usage, operations) |
 
-**Write bare table names and no scope clause.** The server rewrites a bare `conversation` or `message` into a subquery already filtered to your hub (`WHERE hub_id = … AND is_eval = false`, with `FINAL`), so adding `hub_id`, `is_eval`, or `FINAL` yourself is redundant. Statements are also restricted to a single SELECT, no DDL/DML, no `UNION`, and a 10,000-row cap. `conversation` and `message` cannot be rebound in the statement's leading `WITH` list, in either the `name AS (…)` or the `<expr> AS name` form.
+Run `wayai analytics sql --schema` for both tables' columns and every field of `data`, each with the expression that reads it. `wayai evals sql` reads the same two tables over eval rows, with `data`'s `eval_scores` and the conversation's `eval_session_id` and `eval_id` ([evals.md](evals.md#listing-scenarios--ad-hoc-sql)).
 
-Database-qualified names (`wayai.message`) are rejected in `FROM`/`JOIN`, and whitespace or a comment between the segments does not change that.
+**Write bare table names and no scope clause.** The rows are already the hub's own, production rows only, so there is no `hub_id` or `is_eval` column to filter on. `WITH`, subqueries, joins, `UNION` and window functions all work. Refused, each with a 400 that says why: a second statement, any statement but a read, a parameter, any other table, and two output columns with one name (in a join, list the columns and name each with `AS`).
 
-Treat that as *how to write a query that works*, not as a boundary to probe. Two separate mechanisms keep tenants apart: the endpoint authorizes the hub you asked for, and the injected predicate scopes the rows you get back. Neither is optional, and neither is something your SQL should try to reach around.
-
-Run `wayai analytics sql --schema` for both tables' columns and variable paths.
+**Limits.** At most 10,000 rows and 16 MB an answer; `--json` carries `has_more`, and the CLI says when more rows match. A query stopped at its time or memory limit answers 400: read a shorter period. While one query runs, the hub's other analytics wait for it, so bound the period and take only the columns you need.
 
 **One at a time, mostly.** One person runs only a few `wayai analytics sql` and `wayai evals sql` queries at once, the two counted together. A query past that number is not run: it answers 429 with `Retry-After` (`details.limit` `sql_concurrency`), and the CLI prints that it was not run and to try again in a few seconds. Run queries one after another rather than in parallel batches.
 
@@ -276,70 +273,67 @@ Everything non-additive stays conversation-only: counts, durations, response tim
 
 ### Six rules that decide whether your query runs, and whether its numbers are right
 
-1. **Cast every `data.*` path — uncast, the query does not run.** JSON sub-paths resolve to ClickHouse's `Dynamic` type, which aggregates reject (`Illegal type Dynamic of argument for aggregate function sum`) and which `GROUP BY` refuses (`Data types Variant/Dynamic are not allowed in GROUP BY keys`). Two casts, by use:
-   - **numeric** (`sum`, `avg`, `min`, `max`, and any arithmetic): `toFloat64OrNull(toString(data.system.cost_usd_total))`
-   - **grouping / text**: `toString(data.meta.kanban_status)`
+1. **Read a field of `data` with `->>`:** `data ->> '$.system.cost_usd_total'`. It comes back typed, so it needs no cast: a number as a number, `true`/`false` as 1/0, and a missing field as NULL, which `sum` and `avg` skip. In a join, name the table: `m.data`, `c.data`.
 
-   Top-level columns (`agent_model`, `agent_role`, `connection_id`, `created_at`, …) are typed and need no cast — this applies to `data.*` only.
+   Arithmetic has two traps. **Dividing two whole numbers drops the fraction** (`1 / 2` is 0), so a rate starts with a decimal: `1.0 * count(*) FILTER (WHERE data ->> '$.meta.is_flagged' = 'true') / count(*)`. And one NULL makes the whole expression NULL, so wrap each term that can be missing in `coalesce(…, 0)`.
 
-   Mind which table owns the namespace: `message` carries `data.system.*` **only**. A missing JSON sub-path returns NULL instead of erroring, so selecting `data.meta.*` from `message` does not fail — it silently collapses to one empty group. Reach conversation-owned paths by joining `conversation`, as the last example does.
-2. **Rows appear at conversation CLOSE, best-effort.** An open conversation contributes nothing. Emission is less durable than the conversation row, so `message` is analysis-grade — the `conversation` figure remains the customer-visible, billing-reconcilable one.
-3. **An unfiltered sum EQUALS the conversation figure** (for conversations closed after the boundaries in 3b). Both count every agent role, background included, so `message` *decomposes* the conversation rollup rather than exceeding it. Use the filter below only to **isolate** the spend a hub's own agents did, splitting it from platform background work (`conversation_evaluator`, `message_evaluator`, `monitor`, `summarizer`).
-
-   **One kind of background work is NOT in this decomposition.** A monitor on a synchronous trigger (`user_message`) runs inside the customer's turn and writes no message row of its own, so its tokens appear in neither the filtered nor the unfiltered figure. Its spend is recorded per run on the conversation's own monitor audit rows, not in the message rollup — so on a hub that uses one, the provider bill rises without either figure moving. The filtered figure lands at or below the conversation total — `filtered <= total`, strict only when an excluded row actually contributed to the metric you selected; a conversation that ran no background agent has nothing to exclude, so equality there is correct rather than a fault. Filter **NULL-safely**: a bare `NOT IN` on a nullable column silently drops every user/team/system row. **Keep the outer parentheses:** `AND` binds tighter than `OR`, so an unparenthesized copy combined with any other condition silently re-parses as `agent_role IS NULL OR (… AND …)` and readmits every NULL-role row from all history:
+   Mind which table owns the field: `message` carries `data`'s `system` **only**. Reading `$.meta.…` from `message` does not fail — it is NULL on every row, so it collapses to one empty group. Reach conversation-owned fields by joining `conversation`, as the last example does.
+2. **Times are UTC text** like `2026-12-19T14:03:00.000Z`, and are compared as text. Compare them with a date, `created_at >= date('now', '-30 days')`, or with the same shape, `created_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-24 hours')`. Never with `datetime('now', …)`, which is written with a space and misplaces every row of its day.
+3. **Bucket dates in the hub's timezone,** not UTC, by its offset: `date(created_at, '-3 hours')` is the day in America/Sao_Paulo. UTC days misassign everything near midnight. In a timezone with daylight saving, use the offset in force over the period.
+4. **An unfiltered sum over `message` EQUALS the conversation figure.** Both count every agent role, background included, so `message` *decomposes* the conversation rollup rather than exceeding it. Use the filter below only to **isolate** the spend a hub's own agents did, splitting it from platform background work (`conversation_evaluator`, `message_evaluator`, `monitor`, `summarizer`). The filtered figure lands at or below the conversation total — `filtered <= total`, equal when no background agent ran. Filter **NULL-safely**: a bare `NOT IN` silently drops every user/team/system row. **Keep the outer parentheses:** `AND` binds tighter than `OR`, so a copy without them, combined with any other condition, re-parses as `agent_role IS NULL OR (… AND …)` and readmits every NULL-role row from all history:
    ```sql
    WHERE (agent_role IS NULL OR agent_role NOT IN ('conversation_evaluator','message_evaluator','monitor','summarizer'))
    ```
    Operations are *unchanged* by this filter — background rows carry zero — so only the cost and token sums move.
-   **Historical boundaries — there are two,** both forward-only with no backfill, so a conversation's aggregate reflects whichever rules were live when it **closed**:
-   - `summarizer` spend entered **both** tables when the provider-usage carrier shipped. Before that it was recorded nowhere at all, so no query recovers the earlier figures.
-   - `conversation_evaluator`/`message_evaluator`/`monitor` spend entered the **`conversation`** aggregate later, when the role exclusion narrowed to shape only. `message` carried those rows all along, so for a window spanning only that second change, summing `message` is the continuous answer.
-4. **`connection_id` names the LLM connection only.** TTS/STT/container spend rides the same row, so attributing cost to a credential means netting the media terms out of `cost_usd_total`.
-5. **Bucket dates in the hub's timezone,** not raw UTC: `toTimeZone(created_at, 'America/Sao_Paulo')` before `toDate`/`toStartOfWeek`. Raw UTC bucketing misassigns everything near midnight.
-6. **Bound `message.created_at`** — and only that one. `message` retains five years at per-message volume, so an unbounded scan is the expensive way to ask every question; every example below carries a window. In a join, do **not** add the matching bound on `conversation`: `conversation.created_at` is when the conversation *opened*, not when the spend happened, and the join is inner — so a chat conversation opened 60 days ago and closed yesterday would have all of its in-window spend dropped from the result, silently. Bounding the message side alone is what "spend in the last 30 days" means, and it is the table whose volume matters.
+
+   **One kind of background work is NOT in this decomposition.** A monitor on a synchronous trigger (`user_message`) runs inside the customer's turn and writes no message row of its own, so its tokens appear in neither the filtered nor the unfiltered figure. Its spend is recorded per run on the conversation's own monitor audit rows, not in the message rollup — so on a hub that uses one, the provider bill rises without either figure moving.
+5. **`connection_id` names the LLM connection only.** TTS/STT/container spend rides the same row, so attributing cost to a credential means netting the media terms out of `cost_usd_total`.
+6. **In a join, bound `message.created_at`** — and only that one. `conversation.created_at` is when the conversation *opened*, not when the spend happened, and the join is inner, so a chat conversation opened 60 days ago and closed yesterday would have all of its in-window spend dropped from the result, silently.
+
+Rows appear when a conversation **closes**: an open one contributes nothing. How far back they reach is in [What the figures cover](#what-the-figures-cover).
 
 ### Example queries
 
-Every example casts (rule 1) and bounds time (rule 6). Replace the 30-day window and the timezone with the hub's.
+Replace the 30-day window and the timezone offset with the hub's.
 
 Spend by model — where the money actually goes:
 ```bash
-wayai analytics sql "SELECT agent_model, sum(toFloat64OrNull(toString(data.system.cost_usd_total))) AS usd, sum(toFloat64OrNull(toString(data.system.tokens_total))) AS tokens, count() AS messages FROM message WHERE created_at >= now() - INTERVAL 30 DAY GROUP BY agent_model ORDER BY usd DESC"
+wayai analytics sql "SELECT agent_model, sum(data ->> '$.system.cost_usd_total') AS usd, sum(data ->> '$.system.tokens_total') AS tokens, count(*) AS messages FROM message WHERE created_at >= date('now', '-30 days') GROUP BY agent_model ORDER BY usd DESC"
 ```
 
-Spend by agent role, limited to the hub's own agents (rule 3 — note the parentheses):
+Spend by agent role, limited to the hub's own agents (rule 4 — note the parentheses):
 ```bash
-wayai analytics sql "SELECT agent_role, sum(toFloat64OrNull(toString(data.system.cost_usd_total))) AS usd FROM message WHERE created_at >= now() - INTERVAL 30 DAY AND (agent_role IS NULL OR agent_role NOT IN ('conversation_evaluator','message_evaluator','monitor','summarizer')) GROUP BY agent_role ORDER BY usd DESC"
+wayai analytics sql "SELECT agent_role, sum(data ->> '$.system.cost_usd_total') AS usd FROM message WHERE created_at >= date('now', '-30 days') AND (agent_role IS NULL OR agent_role NOT IN ('conversation_evaluator','message_evaluator','monitor','summarizer')) GROUP BY agent_role ORDER BY usd DESC"
 ```
 
 What background work costs — the share of the conversation figure that is evaluation, monitoring and summarization rather than customer-facing replies:
 ```bash
-wayai analytics sql "SELECT agent_role, sum(toFloat64OrNull(toString(data.system.cost_usd_total))) AS usd FROM message WHERE created_at >= now() - INTERVAL 30 DAY AND agent_role IN ('conversation_evaluator','message_evaluator','monitor','summarizer') GROUP BY agent_role ORDER BY usd DESC"
+wayai analytics sql "SELECT agent_role, sum(data ->> '$.system.cost_usd_total') AS usd FROM message WHERE created_at >= date('now', '-30 days') AND agent_role IN ('conversation_evaluator','message_evaluator','monitor','summarizer') GROUP BY agent_role ORDER BY usd DESC"
 ```
 
-Cost per credential, media netted out (rule 4 — each term casts separately):
+Cost per credential, media netted out (rule 5):
 ```bash
-wayai analytics sql "SELECT connection_id, sum(toFloat64OrNull(toString(data.system.cost_usd_total)) - toFloat64OrNull(toString(data.system.cost_usd_tts)) - toFloat64OrNull(toString(data.system.cost_usd_stt)) - toFloat64OrNull(toString(data.system.cost_usd_container))) AS llm_usd FROM message WHERE created_at >= now() - INTERVAL 30 DAY GROUP BY connection_id ORDER BY llm_usd DESC"
+wayai analytics sql "SELECT connection_id, sum(data ->> '$.system.cost_usd_total') - sum(coalesce(data ->> '$.system.cost_usd_tts', 0) + coalesce(data ->> '$.system.cost_usd_stt', 0) + coalesce(data ->> '$.system.cost_usd_container', 0)) AS llm_usd FROM message WHERE created_at >= date('now', '-30 days') GROUP BY connection_id ORDER BY llm_usd DESC"
 ```
 
-Daily trend in hub time (rule 5):
+Daily trend in hub time (rule 3):
 ```bash
-wayai analytics sql "SELECT toDate(toTimeZone(created_at, 'America/Sao_Paulo')) AS day, sum(toFloat64OrNull(toString(data.system.cost_usd_total))) AS usd FROM message WHERE created_at >= now() - INTERVAL 30 DAY GROUP BY day ORDER BY day"
+wayai analytics sql "SELECT date(created_at, '-3 hours') AS day, sum(data ->> '$.system.cost_usd_total') AS usd FROM message WHERE created_at >= date('now', '-30 days') GROUP BY day ORDER BY day"
 ```
 
 Cache effectiveness — cache reads are billed at a discount, writes at a premium:
 ```bash
-wayai analytics sql "SELECT agent_model, sum(toFloat64OrNull(toString(data.system.cache_read_input_tokens))) AS cache_reads, sum(toFloat64OrNull(toString(data.system.tokens_input))) AS fresh_input, sum(toFloat64OrNull(toString(data.system.cost_usd_cache_write))) AS write_usd FROM message WHERE created_at >= now() - INTERVAL 30 DAY GROUP BY agent_model ORDER BY write_usd DESC"
+wayai analytics sql "SELECT agent_model, sum(data ->> '$.system.cache_read_input_tokens') AS cache_reads, sum(data ->> '$.system.tokens_input') AS fresh_input, sum(data ->> '$.system.cost_usd_cache_write') AS write_usd FROM message WHERE created_at >= date('now', '-30 days') GROUP BY agent_model ORDER BY write_usd DESC"
 ```
 
 The most expensive individual conversations:
 ```bash
-wayai analytics sql "SELECT conversation_id, sum(toFloat64OrNull(toString(data.system.cost_usd_total))) AS usd FROM message WHERE created_at >= now() - INTERVAL 30 DAY GROUP BY conversation_id ORDER BY usd DESC LIMIT 20"
+wayai analytics sql "SELECT conversation_id, sum(data ->> '$.system.cost_usd_total') AS usd FROM message WHERE created_at >= date('now', '-30 days') GROUP BY conversation_id ORDER BY usd DESC LIMIT 20"
 ```
 
-Spend by workflow stage — both tables in one query, grouping on a `conversation` path (rule 1's text cast):
+Spend by workflow stage — both tables in one query, grouping on a `conversation` field:
 ```bash
-wayai analytics sql "SELECT toString(c.data.meta.kanban_status) AS status, sum(toFloat64OrNull(toString(m.data.system.cost_usd_total))) AS usd FROM message m JOIN conversation c ON m.conversation_id = c.conversation_id WHERE m.created_at >= now() - INTERVAL 30 DAY GROUP BY status ORDER BY usd DESC"
+wayai analytics sql "SELECT c.data ->> '$.meta.kanban_status' AS status, sum(m.data ->> '$.system.cost_usd_total') AS usd FROM message m JOIN conversation c ON m.conversation_id = c.conversation_id WHERE m.created_at >= date('now', '-30 days') GROUP BY status ORDER BY usd DESC"
 ```
 
 ## Common Workflows
@@ -381,7 +375,7 @@ User: "Show me how escalation rates changed over the last 3 months"
 
 wayai analytics --metric escalation_rate --from 2024-01-01 --to 2024-03-31
   → the aggregate over the window: the conversations closed in it since the hub's analytics began recording
-    (see What the figures cover); a window before that answers empty, and `analytics sql` below reaches it
+    (see What the figures cover); a window before that answers empty
 
 # Correlate it against another column — `query` takes raw column paths, not metric
 # names, and `agg=corr` requires `corr_with`:
@@ -400,11 +394,9 @@ wayai analytics query \
   --from 2024-01-01 --to 2024-03-31
 
 # Drop to sql when the shape above cannot express it — a join, a computed key, several
-# grains at once (see Raw SQL & Cost Analysis). There you apply the cast yourself, and
-# you bound the window yourself: the server's rewrite scopes the hub, not the time range.
-# Rule 6's "bound message.created_at, and only that one" is about the message table in a
-# join — this is a conversation-only query, so the bound belongs here:
-wayai analytics sql "SELECT toString(data.meta.kanban_status), avg(toFloat64OrNull(toString(data.variables.escalation_rate))) FROM conversation WHERE created_at >= '2024-01-01' AND created_at < '2024-04-01' GROUP BY 1"
+# grains at once (see Raw SQL & Cost Analysis). There you bound the window yourself:
+# the command scopes the hub, not the time range.
+wayai analytics sql "SELECT data ->> '$.meta.kanban_status' AS status, avg(data ->> '$.variables.escalation_rate') AS escalation FROM conversation WHERE created_at >= '2024-01-01' AND created_at < '2024-04-01' GROUP BY status"
 ```
 
 ### Workflow 4: Find High-Value Conversations
@@ -428,9 +420,9 @@ For cost and per-message spend, and for anything these fixed shapes cannot expre
 | Command | Purpose |
 |---------|---------|
 | `wayai analytics` | Summary block; add `--metric` (names from `--list-metrics`) for per-metric aggregates. Also `--filter`, `--period`/`--from`/`--to`. Counts conversations closed since the hub's analytics began recording, within the detail window (the last 13 months by default) |
-| `wayai analytics query` | Structured query over the same conversations as `wayai analytics` (closed since the hub's analytics began recording, within the detail window (the last 13 months by default)), by raw column paths: `--metric "col=…,agg=…"`, `--group-by`, `--order-by`, correlations. `--metric`, `--group-by`, `--order-by` and `--filter` take `data.*` paths bare — this surface casts those for you, unlike `analytics sql`. On `--filter` the cast follows the operator: `gt`/`gte`/`lt`/`lte` read the path as a number, so a value stored as the JSON string `"7"` compares equal to `7`; `eq`/`neq`/`in`/`not_in`/`like` compare it as text, so a path is matched by its digits whichever way it was stored (`eq 1` matches both `1` and `"1"`). Both work whatever mixture of types the scanned rows store on the path. Give `in`/`not_in` a comma-separated list (`in gold,silver`). A row that never carried the variable matches no filter on it — including a negated one, so `neq gold` returns rows that have a non-gold tier, not rows that merely lack one. A grouped column comes back under the underscored form of its path (`data_meta_kanban_status`). Without `--limit` it answers at most 10,000 rows; `--order-by` takes a metric's alias or a `--group-by` column; `like` ignores case for ASCII letters only |
-| `wayai analytics sql` | Raw single-SELECT over `conversation` and `message` — the cost surface. Reaches history from before the hub's analytics began recording, until it moves too |
-| `wayai analytics sql --schema` | Both table catalogs + the message-grain casting rules |
+| `wayai analytics query` | Structured query over the same conversations as `wayai analytics` (closed since the hub's analytics began recording, within the detail window (the last 13 months by default)), by raw column paths: `--metric "col=…,agg=…"`, `--group-by`, `--order-by`, correlations. `--metric`, `--group-by`, `--order-by` and `--filter` take `data.*` paths bare and cast them for you; `analytics sql` reads the same field as it is stored, with `data ->> '$.…'`. On `--filter` the cast follows the operator: `gt`/`gte`/`lt`/`lte` read the path as a number, so a value stored as the JSON string `"7"` compares equal to `7`; `eq`/`neq`/`in`/`not_in`/`like` compare it as text, so a path is matched by its digits whichever way it was stored (`eq 1` matches both `1` and `"1"`). Both work whatever mixture of types the scanned rows store on the path. Give `in`/`not_in` a comma-separated list (`in gold,silver`). A row that never carried the variable matches no filter on it — including a negated one, so `neq gold` returns rows that have a non-gold tier, not rows that merely lack one. A grouped column comes back under the underscored form of its path (`data_meta_kanban_status`). Without `--limit` it answers at most 10,000 rows; `--order-by` takes a metric's alias or a `--group-by` column; `like` ignores case for ASCII letters only |
+| `wayai analytics sql` | Raw single-SELECT over `conversation` and `message` — the cost surface. SQLite's dialect, over the same conversations as `wayai analytics` |
+| `wayai analytics sql --schema` | Both tables' columns and fields, each with the expression that reads it, + the rules |
 | `wayai conversations` | List/inspect conversations (`--json` to get ids) |
 | `wayai conversations <id> observability` | Per-turn record: prompt, completion, tool calls, tokens |
 | `wayai conversations <id> annotate` | Record a post-hoc business outcome as a dimension |

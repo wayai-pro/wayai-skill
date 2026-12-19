@@ -114,6 +114,8 @@ The three silence types differ in where their first step starts and in what a co
 | `inactivity_after_event` | **ends the chase permanently** — see the qualification below |
 | `inactivity_after_before_event` | cancels the pending step and restarts the chase at step one, counting from the reply. A chase that has already run to its last step stays finished — a reply does not start it over |
 
+On a task an automation or another hub's delegation opens, the initial status's `inactivity` chain starts counting when the task opens, before its first turn, so a first turn that fails does not stop it. A step that comes due while the agent is still working waits for it to finish, and is then sent within about five minutes.
+
 `before_event` is the outlier — all of its entries arm at once, none chain, and they fire regardless of replies.
 
 **Only the first step is measured from the event; every later one is measured from the nudge before it.** A `2h` then `4h` ladder on a 10:00 event sends at 12:00 and then 16:00 — 4h after the first nudge — not at 14:00. Thresholds are relative offsets down the chain, not an absolute ladder off the event, so a later step with a smaller threshold does not fire out of order.

@@ -191,15 +191,15 @@ settings:
   model: gpt-6.1-sol
   max_tokens: 4096
   # temperature omitted — GPT-6.1 Sol is a reasoning model and strips it (set temperature only on non-reasoning OpenAI models)
-  reasoning_effort: medium      # reasoning models: low|medium|high|xhigh|max|none (xhigh needs gpt-5.2+, max needs gpt-5.6+; GPT-6 Astra, GPT-6.1 Sol and GPT-6.2 Sol have no none; minimal is legacy gpt-5/5.1 only)
+  reasoning_effort: medium      # reasoning models: low|medium|high|xhigh|max|none (xhigh needs gpt-5.2+, max needs gpt-5.6+; the GPT-6 Astra models, GPT-6.1 Sol and GPT-6.2 Sol have no none; minimal is legacy gpt-5/5.1 only)
 ```
 
 **Google AI Studio** (service: Google AI Studio):
 ```yaml
 settings:
   model: gemini-3.8-flash
-  temperature: 0.7
-  max_tokens: 4096
+  # temperature omitted — Gemini 3.5 Flash, 3.5 Flash-Lite and newer models ignore it
+  max_tokens: 4096              # up to 32768; includes the tokens spent reasoning
   reasoning_level: high         # dynamic|low|medium|high
 ```
 
@@ -241,8 +241,8 @@ Each provider exposes one or more reasoning controls, named to match its schema.
 |---|---|---|---|
 | Anthropic | `thinking_enabled` (boolean, default `false`) | `true` / `false` | WayAI's on/off toggle for the Anthropic `thinking` param. `true` → adaptive thinking (Claude 4.6+) or a fixed budget (Sonnet 4.5 / Haiku 4.5 / Opus 4.5). `false` → thinking off — sent as an explicit off setting on models that reason by default (Sonnet 5, Sonnet 5.5, Haiku 5.5), so "off" means off. **Exception:** Sonnet 5.5 and Haiku 5.5 can't turn thinking off at `effort` `xhigh`/`max` — there the effort wins and they keep thinking. On Sonnet 5.5, "off" still returns short progress notes between tool calls (delivered as pre-tool messages). Temperature/top_p are ignored when on. **Fable and Opus 5.5 always think** — the toggle is hidden there and can't turn thinking off (depth is still shaped by `effort`). |
 | Anthropic | `effort` | `low` / `medium` / `high` / `xhigh` / `max` | `output_config.effort` (Opus 4.5+, Sonnet 4.6+, Haiku 5.5, Fable). `xhigh` = Opus 4.7+/Sonnet 5+/Haiku 5.5/Fable; `max` excludes Opus 4.5; Sonnet 4.5/Haiku 4.5 reject it. Levels the model can't use clamp down. |
-| OpenAI | `reasoning_effort` | `low` / `medium` / `high` / `xhigh` / `max` / `none` | `reasoning.effort` (pairs with `verbosity`). `none` = no reasoning (GPT-6 Astra, GPT-6.1 Sol and GPT-6.2 Sol have no `none` level — they run at `low`). `xhigh` needs gpt-5.2+ (clamped to `high` below); `max` needs gpt-5.6+ (clamped to `xhigh` below). `minimal` is a legacy level only gpt-5 / gpt-5.1 accept — kept as a deprecated value but clamped to `low` on gpt-5.2 and newer. A model OpenAI has shut down runs as OpenAI's replacement from its shutdown date (gpt-5.2-chat-latest → GPT-5.6 Sol on 2026-08-10; gpt-5 → GPT-6.2 Sol, gpt-5-mini → GPT-6.1 Terra, gpt-5-nano → GPT-6 Luna on 2026-12-11; gpt-4.1 / gpt-4.1-mini → GPT-6 Luna on 2027-01-14; gpt-5.1 → GPT-6.2 Sol and gpt-5.4-nano → GPT-6 Luna on 2027-04-01), and every setting here applies as for the replacement — e.g. `minimal` on gpt-5 then runs at `low`. |
-| Google Gemini | `reasoning_level` | `dynamic` / `low` / `medium` / `high` | `thinkingLevel` (Gemini 3.x) or `thinkingBudget` (Gemini 2.5). `dynamic` = model default. |
+| OpenAI | `reasoning_effort` | `low` / `medium` / `high` / `xhigh` / `max` / `none` | `reasoning.effort` (pairs with `verbosity`). `none` = no reasoning (the GPT-6 Astra models, GPT-6.1 Sol and GPT-6.2 Sol have no `none` level — they run at `low`). `xhigh` needs gpt-5.2+ (clamped to `high` below); `max` needs gpt-5.6+ (clamped to `xhigh` below). `minimal` is a legacy level only gpt-5 / gpt-5.1 accept — kept as a deprecated value but clamped to `low` on gpt-5.2 and newer. A model OpenAI has shut down runs as OpenAI's replacement from its shutdown date (gpt-5.2-chat-latest → GPT-5.6 Sol on 2026-08-10; gpt-5 → GPT-6.2 Sol, gpt-5-mini → GPT-6.1 Terra, gpt-5-nano → GPT-6 Luna on 2026-12-11; gpt-4.1 / gpt-4.1-mini → GPT-6 Luna on 2027-01-14; gpt-5.1 → GPT-6.2 Sol and gpt-5.4-nano → GPT-6 Luna on 2027-04-01), and every setting here applies as for the replacement — e.g. `minimal` on gpt-5 then runs at `low`. |
+| Google Gemini | `reasoning_level` | `dynamic` / `low` / `medium` / `high` | `thinkingLevel` (Gemini 3 and newer) or `thinkingBudget` (Gemini 2.5). `dynamic` = model default: medium on Gemini 3.8 Flash and Gemini 4 Carbon, high on Gemini 4 Neon and Gemini Helium. Reasoning bills as output. |
 | OpenRouter | `reasoning_effort` | `minimal` / `low` / `medium` / `high` / `xhigh` / `max` / `none` | `reasoning.effort`. `none` disables the override. OpenRouter maps the level to the nearest one each model supports. |
 | xAI | `reasoning_effort` | `low` / `medium` / `high` / `none` | Top-level `reasoning_effort` (OpenAI-standard chat-completions form). `none` omits the param. Models without reasoning control ignore/reject a non-none value. |
 
