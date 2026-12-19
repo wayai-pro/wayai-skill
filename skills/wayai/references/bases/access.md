@@ -351,8 +351,7 @@ allowed when the call reads the record. A composite holds every step to these ru
 whole, and so does `batch` ([`batch` under an access set](#batch-under-an-access-set)). File writes stay refused on the base.
 
 **The owner field is filled with the conversation's customer.** On a hub agent's
-[customer-facing call](#customer-facing-calls) in a conversation with a customer, whatever the agent's
-role (a copilot's call is filled as a pilot's is), and on a
+[customer-facing call](#customer-facing-calls) in a conversation with a customer, and on a
 [user page](../pages.md#user-pages)'s call, whose customer is the person using it, a `create` that leaves out
 the field marked `owner` gets the customer's id (below: their person id, or their one linked contact; as one
 value, or a list holding it on a list field),
@@ -363,6 +362,13 @@ and leaves `owner` out.
 - **Only a new record is filled.** An update, and a `create` keyed onto a record that already exists (a full
   replace), fill nothing, so a returning customer's records are never re-owned. A `create` that names the
   owner field keeps what it names.
+- **Only on a customer-facing call.** When the conversation's customer is an organization member, a hub
+  admin or a hub team member, an agent that is not customer-facing, such as a copilot, answering them makes a
+  [call for team members](#person-entries) (the `requester` rows of *What a hub agent is told*, above): it
+  names no customer, so its `create` must name `owner` itself. `wayai send-message` writes as you, so with
+  your own staff account a copilot's `create` that leaves `owner` out is refused for naming no one. To test
+  the fill, write as an account that is not staff on the hub, or run an
+  [eval declaring `person:`](../evals.md#declare-the-persons-person).
 - **Whose id:** the contact the customer is [linked](#person-links-and-the-deny-list) to, when they are
   linked to exactly one contact the hub sees; otherwise their own person id (links to earlier person ids
   never change it). A task delegated from a customer's conversation fills it the same way, for that
