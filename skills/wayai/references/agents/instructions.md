@@ -252,8 +252,8 @@ conversation ends. It is therefore absent when:
 - the hub's evaluator agent is disabled or produced no summary;
 - the conversation ended **before this feature shipped** — there is no backfill, so
   existing hubs see summaries only on conversations closed from that point on;
-- the conversation was reaped past the hub's `ended_index_retention_days`, which
-  bounds how far back this placeholder reaches.
+- the conversation ended longer ago than the hub's `ended_index_retention_days`,
+  which bounds how far back this placeholder reaches.
 
 Long summaries are truncated. `conversation_id` and `ended_at` are always present,
 so an agent can still reach for `get_conversation` when the summary is missing.

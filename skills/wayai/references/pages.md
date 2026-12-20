@@ -78,7 +78,7 @@ tools:                          # the names the page calls them by must be uniqu
 | `user_writes` | No (unset) | A user page's: lets each user run its tools that change data, on their own records of a record type with person entries, and on every record of a `{ shared: true }` type ([User Pages](#user-pages)). Push refuses `true` on a team page |
 | `show_in_conversation` | No (`false`) | Lists the page in the conversation's menu (**⋮**), on either audience, on web and in the mobile app; a page without it is not listed there. It never decides who may open a page: a page without it, of either audience, opens from the web's **Apps** entry and the mobile app's **Apps** tab ([Where people open them](#pages)) |
 | `pickers` | No (unset: none) | A team page's: `[persons]` lets the page ask the person using it to choose one contact or customer in WayAI's own dialog ([Asking the Person to Choose Someone](#asking-the-person-to-choose-someone)). Push refuses it on a user page, an empty list, any other name, or a name listed twice |
-| `link_hosts` | No (unset: none) | A team page's: up to 10 external sites the page may ask WayAI to open in a new tab, each an exact host (`www.example.com`), never a wildcard, or `{ host: www.example.com, allow_query: true }` when its links carry a `?` or a `#` ([Opening an External Link](#opening-an-external-link)). Push refuses it on a user page, an empty list, a host named twice, anything but an exact host, and known link shorteners, paste sites and request collectors |
+| `link_hosts` | No (unset: none) | A team page's: up to 10 external sites the page may ask WayAI to open, each an exact host (`www.example.com`), never a wildcard, or `{ host: www.example.com, allow_query: true }` when its links carry a `?` or a `#` ([Opening an External Link](#opening-an-external-link)). Push refuses it on a user page, an empty list, a host named twice, anything but an exact host, and known link shorteners, paste sites and request collectors |
 | `allow_messages` | No (unset, which is `false`) | Either audience's: lets the page put text in the person's own message box in the conversation it was opened from, for them to send or not. It never sends ([Putting Text in the Person's Message Box](#putting-text-in-the-persons-message-box)) |
 | `design` | No (unset, which is `app`) | Either audience's: `app` keeps WayAI's look, `free` gives the page a look of its own. It changes only push's design warnings, never how the page runs ([WayAI's Look or the Page's Own](#wayais-look-or-the-pages-own)). Push refuses any other value |
 | `order` | No (`0`) | Menu position, 0–1000, lowest first; pages of equal order sort by slug |
@@ -421,7 +421,7 @@ A page talks to its host by JSON-RPC 2.0 messages posted to its parent window, a
 | `wayai/save-file` | request | `{ tool, path, name? }`: hands the person a PDF or an image a base holds, read through a file `get` tool the manifest declares, once they confirm it, on web and in the mobile app ([Saving a Base's File for the Person](#saving-a-bases-file-for-the-person)). Answered empty |
 | `wayai/read-image` | request | `{ tool, path }`: reads an image a base holds, up to 5 MiB, through a file `get` tool the manifest declares, on web and in the mobile app ([Showing an Image From a File](#showing-an-image-from-a-file)). Answered `{ url, mimeType, size }`, `url` a `data:` URL |
 | `wayai/pick-person` | request | `{ hint? }`: asks the person to choose one contact or customer in WayAI's own dialog, on web and in the mobile app, on a team page whose manifest sets `pickers: [persons]` ([Asking the Person to Choose Someone](#asking-the-person-to-choose-someone)). Answered `{ id, kind, displayName }` |
-| `ui/open-link` | request | `{ url }`: asks the person, in WayAI's own dialog, to open an address on a site the manifest's `link_hosts` names, in a new tab, on web, from a team page ([Opening an External Link](#opening-an-external-link)). Answered empty once they opened it |
+| `ui/open-link` | request | `{ url }`: asks the person, in WayAI's own dialog, to open an address on a site the manifest's `link_hosts` names, on web and in the mobile app, from a team page ([Opening an External Link](#opening-an-external-link)). Answered empty once they opened it |
 | `ping` | request | Answered empty |
 | `notifications/message` | notification | A log line |
 
@@ -564,7 +564,7 @@ if ((hostContext.wayai.methods ?? []).includes('wayai/replace-params')) {
 
 ### Opening an External Link
 
-On web, a team page, a hub's or an [app](#apps)'s, may ask WayAI to open a page of an external site in a new tab, with `ui/open-link`, the MCP Apps request (the SDK's `openLink`), on a site its manifest names in `link_hosts`:
+On web and in the mobile app, a team page, a hub's or an [app](#apps)'s, may ask WayAI to open a page of an external site, with `ui/open-link`, the MCP Apps request (the SDK's `openLink`), on a site its manifest names in `link_hosts`:
 
 ```yaml
 link_hosts:
@@ -572,13 +572,13 @@ link_hosts:
   - { host: busca.example.com, allow_query: true }     # its links carry ?q=… or #…
 ```
 
-The page never opens anything itself. WayAI shows the person a dialog of its own, outside the page, with the site and the whole address, and only their click on **Open** there opens it. It asks **every time**, for the same site too: an address can carry the page's data, so each one is the person's to read. The site opened gets no access to the WayAI tab and is not told where the person came from. In the desktop app it opens in the computer's browser.
+The page never opens anything itself. WayAI shows the person a dialog of its own, outside the page, with the site and the whole address, and only their click on **Open** there opens it. It asks **every time**, for the same site too: an address can carry the page's data, so each one is the person's to read. The site opened gets no access to the WayAI tab and is not told where the person came from. On web it opens in a new tab, in the desktop app in the computer's browser, and in the mobile app in the phone's browser (or in the site's own app, where the phone is set to open its links there).
 
-- **Send it on the person's click** on the link, never as the page starts or from a timer: with no click or key pressed in the last few seconds, the request is refused and nothing is asked. So it is for 6 seconds after another of WayAI's dialogs over the page closes (a tool's, a file's, a person's).
+- **Send it on the person's click or tap** on the link, never as the page starts or from a timer: with no click, tap or key press in the last few seconds, the request is refused and nothing is asked. So it is for 6 seconds after another of WayAI's dialogs over the page closes (a tool's, a file's, a person's). In the iOS app, so is a link activated without touching the screen (a keyboard, a screen reader) within 6 seconds of WayAI's last message to the page, a tool's answer and this refusal included: tell the person to wait a few seconds before trying again.
 - **The address:** `https`, on a declared host exactly (`pncp.gov.br` is not `www.pncp.gov.br`), with no user name, password or port, up to 2,048 characters.
 - **No `?` and no `#`** unless the host is declared with `allow_query: true`. Those parts of an address exist to carry values, so leave them off a site whose links need only a path, and set `allow_query` on that one site when its links do not work without them. Never build an address from more of a record than it needs: the site receives everything in it, its path included.
 - **One at a time.** It is one of the host's confirmations, with a tool's, a file's and a person's: one open at a time. For 6 seconds after a cancel the page's links are declined without asking.
-- **How to tell it is available:** the `ui/initialize` answer's `hostCapabilities.openLinks` is present (`{}`). It is absent on a page that declares no `link_hosts`, on a user page, in the mobile app, in an older web version and in a browser that does not report clicks; there the request is answered `-32000`. Offer the link only where it is present, and otherwise show the address with a **Copy** button.
+- **How to tell it is available:** the `ui/initialize` answer's `hostCapabilities.openLinks` is present (`{}`). It is absent on a page that declares no `link_hosts`, on a user page, in an older web or mobile app version and in a browser that does not report clicks; there the request is answered `-32000`. Offer the link only where it is present, and otherwise show the address with a **Copy** button.
 
 **Which sites to declare.** The declaration is what limits where the page's data can go, so it holds only as well as the site it names:
 
@@ -592,7 +592,7 @@ Refused with a JSON-RPC error, with nothing opened:
 |-------|-------------|------|
 | `-32000` | `LINK_HOST_NOT_DECLARED` | The address is on a host `link_hosts` does not name |
 | `-32000` | `LINK_QUERY_NOT_ALLOWED` | It carries a `?` or a `#`, and its host is declared without `allow_query: true` |
-| `-32000` | `LINK_NO_CLICK` | The person did not just click or press a key, or another of WayAI's dialogs closed less than 6 seconds ago |
+| `-32000` | `LINK_NO_CLICK` | The person did not just click, tap or press a key, or another of WayAI's dialogs closed less than 6 seconds ago. In the iOS app, also a link activated without touching the screen within 6 seconds of WayAI's last message to the page, this refusal included |
 | `-32000` | `LINK_DECLINED` | The person cancelled, or the page asked again within 6 seconds of a cancel |
 | `-32000` | `CONFIRMATION_PENDING` | Another of the host's dialogs is open |
 | `-32000` | (none) | Not available here ([above](#opening-an-external-link)) |
