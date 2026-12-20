@@ -461,7 +461,7 @@ Direct access to Grok models (grok-4.7 default). Reaches xAI's API without the O
    - **API Key** (required): Your TypeSafe API key
 4. Click Save
 
-Direct access to TypeSafe's decisions models: `jev-latest` (default), `jev-1.14.0`, `jev-1.13.0`. A decisions model answers typed questions and writes no text, so a TypeSafe connection serves only a closed-set `monitor`, `conversation_evaluator` or `message_evaluator`, or an automation gate. The agent editor offers it to no other role, and a turn on it with a model that is not a decisions model fails with the `model_connector_mismatch` diagnostic rather than running. Enabling it binds no agent on its own, and it cannot be a hub's fallback connection. Jev is also available via the OpenRouter connector (`jev-latest`, `typesafe/jev-1.13`); a monitor moved from OpenRouter onto TypeSafe keeps working with either id.
+Direct access to TypeSafe's decisions models: `jev-latest` (default), `jev-1.16.0`, `jev-1.14.0`, `jev-1.13.0`. A decisions model answers typed questions and writes no text, so a TypeSafe connection serves only a closed-set `monitor`, `conversation_evaluator` or `message_evaluator`, or an automation gate. The agent editor offers it to no other role, and a turn on it with a model that is not a decisions model fails with the `model_connector_mismatch` diagnostic rather than running. Enabling it binds no agent on its own, and it cannot be a hub's fallback connection. Jev is also available via the OpenRouter connector (`jev-latest`, `typesafe/jev-1.16`, `typesafe/jev-1.14`, `typesafe/jev-1.13`); a monitor moved from OpenRouter onto TypeSafe keeps working with any of these ids.
 
 ### Claude Agent (Managed)
 

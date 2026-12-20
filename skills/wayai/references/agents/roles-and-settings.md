@@ -227,7 +227,7 @@ settings:
 **TypeSafe** (service: TypeSafe — closed-set `monitor`, `conversation_evaluator` and `message_evaluator` agents only):
 ```yaml
 settings:
-  model: jev-latest             # jev-latest|jev-1.14.0|jev-1.13.0 — a decisions model
+  model: jev-latest             # jev-latest|jev-1.16.0|jev-1.14.0|jev-1.13.0 — a decisions model
   image_input: false            # true sends images customers and team members attached — see below
 ```
 
