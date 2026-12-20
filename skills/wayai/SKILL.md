@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.809
+version: 7.0.811
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -73,6 +73,7 @@ End with a three-line report, with no file location and no word about commits, a
 
 | Entity | How |
 |--------|-----|
+| A hub that runs a process (work with steps, rules and an end) | Design it first: read [`references/designing-a-process.md`](references/designing-a-process.md) before any file |
 | Hub settings, agents, agent instructions, tools, kanban, states, skills, evals, journeys, automations, custom tools | CLI (`wayai push`); an automation is paused from the app |
 | Contacts and org lists (the organization's contact book, which automations target) | UI (organization settings → Contacts) or API (`/api/contact-book`) — never `hub.yaml`. See [Automations](#automations) |
 | Hub lists (a hub's own filters over the contact book, which its automations target) | CLI (`hub.yaml` `contact_lists:`, `wayai push`) or UI (hub → Automations → Lists) |
@@ -347,8 +348,8 @@ Read [`references/first-time-setup.md`](references/first-time-setup.md) before s
 1. **Update CLI** — `wayai update` (always run before any operation; if the CLI isn't installed yet, bootstrap with `npm i -g @wayai/cli@latest`).
 2. **Update skill if stale** — run `wayai status --json`; if `skill.latest` is set and newer than `skill.version`, run `npx skills add wayai-pro/wayai-skill --skill wayai -y`, re-read the refreshed `SKILL.md`, and continue in the same turn. (Cold-start onboarding runs the same check as state-machine row 1c.)
 3. **Pull** — `wayai pull -y` (sync local files from platform; catches out-of-band changes)
-4. **Read context** — read `wayai-ws/hubs/<hub>/AGENTS.md` for this hub's notes (purpose, decisions, ongoing work); if you're also working a base, read `wayai-ws/bases/<base>/AGENTS.md` too. AGENTS.md-aware harnesses (Claude Code, Codex, Cursor, OpenCode, Aider) auto-load `AGENTS.md` natively, but don't rely on it — see [Hub-Folder Memory](#hub-folder-memory). **Retire an obsolete root bootstrap while you're here** — see [Retiring the old root `AGENTS.md`](#retiring-the-old-root-agentsmd)
-5. **Edit** — modify `hub.yaml`, `agents/*.yaml`, `agents/*.md`
+4. **Read context** — read `wayai-ws/hubs/<hub>/AGENTS.md` for this hub's notes (purpose, decisions, ongoing work); if you're also working a base, read `wayai-ws/bases/<base>/AGENTS.md` too. **Retire an obsolete root bootstrap while you're here** — see [Retiring the old root `AGENTS.md`](#retiring-the-old-root-agentsmd)
+5. **Edit** — modify `hub.yaml`, `agents/*.yaml`, `agents/*.md`; before reshaping a process, read [its guide](references/designing-a-process.md)
 6. **Push** — `wayai push -y --json` (apply to preview hub; auto-pulls server-assigned IDs back). Read the outcome from the document: [Reading a result](references/cli-commands.md#reading-a-result) holds the `--json` contract and the minimum CLI version
 7. **Test** — `wayai send-message --json "Hello"`; read its `status` and `agent_reply`, and on a bad reply fix and test again ([Decide vs ask](#decide-vs-ask))
 8. **Report** — the three-line report ([How to talk to the user](#how-to-talk-to-the-user)). Do not commit unless the user asks
@@ -357,15 +358,16 @@ Read [`references/first-time-setup.md`](references/first-time-setup.md) before s
 ### New hub (from scratch)
 1. **Credentials** — when the organization holds no key for the AI provider, hand over the credential page as [first-time setup row 6](references/first-time-setup.md#state-machine) does (one-time per org per credential); the push links it
 2. **Init** — `wayai init` (interactive) or `wayai init --org <uuid>`
-3. **Create files** — `wayai-ws/hubs/<hub>/hub.yaml` + `agents/*.yaml` + `agents/*.md`
-4. **Create** — `wayai create -y --json` creates the hub, non-OAuth connections, and applies all config (auto-binds the worktree). `create <folder>` when the workspace has more than one hub folder. (`wayai push -y` also auto-creates when it resolves to a single new folder; in a multi-hub workspace it requires `--hub`, so `create` is the unambiguous verb.)
-5. **Test** — `wayai send-message --json "Hello"`
+3. **Design** — when the hub runs a process (steps, rules, an end), read [`references/designing-a-process.md`](references/designing-a-process.md) before writing any file
+4. **Create files** — `wayai-ws/hubs/<hub>/hub.yaml` + `agents/*.yaml` + `agents/*.md`
+5. **Create** — `wayai create -y --json` creates the hub, non-OAuth connections, and applies all config (auto-binds the worktree). `create <folder>` when the workspace has more than one hub folder.
+6. **Test** — `wayai send-message --json "Hello"`
 
 After the hub exists, follow the existing-hub workflow.
 
 ### Hub-Folder Memory
 
-`wayai-ws/hubs/<hub>/AGENTS.md` is the **hub-specific memory** for this hub — the contextual information the config files (`hub.yaml`, `agents/`) can't capture: purpose, key decisions and *why*, ongoing work, business rules that only apply here, terminology, integration quirks. Read it at the start of every hub-related task. `wayai pull`/`push` seed a placeholder `AGENTS.md` if the folder has none. AGENTS.md-aware harnesses (Claude Code, Codex, Cursor, OpenCode, Aider) auto-load it when the agent's cwd is inside the hub folder — but whether Claude Code does depends on its version, its settings, and any `CLAUDE.md`-family file in that folder or above it ([Claude Code docs](https://code.claude.com/docs/en/memory#agents-md)). So don't rely on the auto-load: if the hub's `AGENTS.md` is not already among your loaded instructions, read it yourself. Older CLIs also seeded a one-line `CLAUDE.md` holding `@AGENTS.md` beside it; it is harmless, so leave it.
+`wayai-ws/hubs/<hub>/AGENTS.md` is the **hub-specific memory** for this hub — the contextual information the config files (`hub.yaml`, `agents/`) can't capture: purpose, key decisions and *why*, ongoing work, business rules that only apply here, terminology, integration quirks. Read it at the start of every hub-related task. `wayai pull`/`push` seed a placeholder `AGENTS.md` if the folder has none. Not every harness loads it for you: if the hub's `AGENTS.md` is not already among your loaded instructions, read it yourself. Older CLIs also seeded a one-line `CLAUDE.md` holding `@AGENTS.md` beside it; it is harmless, so leave it.
 
 **Maintain it actively:**
 - After significant changes (new agent, new tool, business rule update), update `AGENTS.md` so future sessions inherit the context
@@ -517,6 +519,7 @@ One reference per domain, in hub navigation order; when to open one: [How to use
 | Domain | Reference | When to read |
 |--------|-----------|--------------|
 | **Connections** | [`references/connections.md`](references/connections.md) | Wiring up a channel, agent provider, tool API, or speech connector; credential binding, org tags, production credentials |
+| **Process design** | [`references/designing-a-process.md`](references/designing-a-process.md) | Before creating or reshaping a hub that runs a process: who does each step, proof, failures, closing, tests |
 | **Agents** | [`references/agents/roles-and-settings.md`](references/agents/roles-and-settings.md) | Choosing an agent role, delegation flow, connector-specific settings, evaluation variables, response format |
 | **Agents** | [`references/agents/native-tools.md`](references/agents/native-tools.md) | Native tool catalog + parameters, meta tools (`get_tool_schema`, `execute_tool`), MCP tool assignment |
 | **Agents** | [`references/agents/custom-tools.md`](references/agents/custom-tools.md) | Custom HTTP tool format, OpenAI function schema, `composed_tools` side effects |

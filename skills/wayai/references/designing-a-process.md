@@ -1,0 +1,234 @@
+# Designing a process
+
+Read this before creating or reshaping a hub that runs a **process**: work with rules, steps and an end, such as filing expenses, checking orders or registering suppliers. One long prompt that asks a model to do everything will look right in a demo and lose work in use. Split the process first, then write files.
+
+**When not to use this:** a simple conversation (questions, support, booking one slot), or work that is mostly negotiation. Good [instructions](agents/prompt-principles.md) and a few [well-shaped tools](agents/tool-principles.md) are enough there.
+
+## 1. Give each step to the right part
+
+Write the process as numbered steps in plain words, from what starts it to what counts as done. Then give each step one owner:
+
+| The step is | Give it to |
+|---|---|
+| An exact rule (limits, dates, totals, formats, duplicates) | Over a file: a **script** in a [skill](skills.md), run in the [code sandbox](agents/native-tools.md#code-sandbox-tools). Over saved records: a [query Action](bases/toolsets.md#query-actions). On every record, whoever writes it: the record type's [field constraints](bases/records.md#field-constraints) |
+| A choice between fixed options | Before an automation runs: a [gate](automations.md#gates) on a decisions model. On a customer's message: a `user_message` [monitor](agents/roles-and-settings.md) on one. Inside the agent's work: the agent, through a field with an `enum`, so no other answer can be saved |
+| Reading or writing free text | The agent's model |
+| An exception the rules don't cover | The agent, with instructions for the cases you know |
+| Risk or doubt (money, law, a promise, an unclear case) | A person: `transfer_to_team`, with the facts and the question |
+
+**Keep the script where its agent can run it.** A sandbox that agents share has only the skills all of them have: link the skill to each, or set [`sandbox_scope: agent`](agents/roles-and-settings.md#code-sandbox-all-llm-connectors) on its agent. `wayai push` warns when a skill is left out.
+
+**Never leave to a model:** arithmetic, counting, and the claim that everything was saved. In a test where agents typed 300 records one by one, some finished runs lost records, and every one of those still reported "300 saved, 0 missing".
+
+## 2. Prove the result
+
+1. A script counts and totals the **input**, and prints both.
+2. A query Action counts and totals what the base **holds**, and compares the two numbers itself.
+3. The agent may say "done" only with that Action's answer, and quotes its numbers.
+
+The reply, the board status and the agent's own count are claims; the comparison is the proof. It proves only what it compares, so compare the ids and totals that matter: a name copied wrong still passes a count.
+
+**How many items one task suits.** The agent that works a task is a pilot, and a pilot saves one record per call: it can't hold a toolset's [`batch`](connections.md#base-toolset). It may send several calls in a round, for at most 50 rounds a turn ([`max_tool_rounds`](agents/roles-and-settings.md#tool-rounds-per-turn-all-llm-connectors), 10 by default). Plan for tens of items, not hundreds, and prove the count whatever the number. For more:
+- **One task per item**, when the source can send items apart: a [webhook trigger](automations.md#webhook-triggers), or the [API channel](connections.md#api-channel) with an `external_ref` per item.
+- **No agent**, for a large file that needs no judgment: a person or a job runs [`wayai bases import run`](bases/records.md#bulk-import).
+
+## 3. Make a second run harmless
+
+The same file arrives twice, a turn is interrupted, a person asks again. Give each item a **stable id** made from the input (an invoice number, employee plus receipt), built by the script and never invented by the model, and save it as the record's `external_id`. A create with no `external_id` always adds a new record.
+
+- A `create` Action on an id that exists replaces the record. Add `precondition: { field: version, op: is_null }` to refuse it instead and keep the first one ([create-only](bases/toolsets.md#create-update-and-create-only)).
+- Records that must be saved together go in one [composite Action](bases/toolsets.md#composite-actions): all or nothing.
+- For another system's API, set the tool's [`idempotency_header`](agents/custom-tools.md#if-a-call-is-interrupted) if that API reads one.
+
+## 4. Decide what happens on failure
+
+Write the order and the limit of attempts in the instructions. The platform hands a turn that fails or runs out of time to the team, but one that runs out of rounds just ends, with its last calls not run and no word to the team.
+
+1. **Try again**, the same call unchanged, once or twice, for an error that may pass.
+2. **The agent** fixes what it may fix: it reads the source again, or asks the sender.
+3. **A person**, after the limit: `transfer_to_team`, saying what was saved, what was not and why.
+
+**Plan how the person's decision ends the work.** Simplest is that the person finishes it: saves what they approve (a [page](pages.md) over the same Actions) and closes the task. Handing the task back ([Transfer to Agent](support-inbox.md#transferring)) starts no turn by itself: the agent goes on at the next message.
+
+- **Never change data just to pass a refusal.** A refused value is an answer about the input. Send it to a person or back to the sender.
+- **An unknown outcome** (a timeout, an interrupted call) is not a failure: the write may have happened. Look the item up by its id first, and repeat only what is missing. Set `irreversible: true` on a [custom tool](agents/custom-tools.md#if-a-call-is-interrupted) that must never repeat, such as a payment, so that an interrupted call goes to your team.
+
+## 5. Close with an outcome you can count
+
+Declare `outcomes` on the hub's closing status ([kanban.md](kanban.md#outcomes)), one per way the process ends. To count them: `wayai analytics sql "SELECT data ->> '$.meta.outcome' AS outcome, count(*) AS tasks FROM conversation GROUP BY outcome"` ([analytics](analytics.md#raw-sql--cost-analysis)).
+
+- Put a status before it that means "saved and checked", and let the success outcome close only from there (`from_statuses`). That blocks a success close from any other stage; only your instructions make the agent run the check before it enters this one.
+- The agent closes first and writes its reply last, after every tool call. On email, text written before a tool call is discarded.
+- Work that is incomplete stays open, with the team. Never close it as a success.
+- A conversation closed for inactivity records no outcome. Set `auto_close_inactive_days` ([hub settings](hub-and-agent-yaml.md#hub-settings)) longer than your team may take.
+
+## 6. Test before it goes live
+
+1. **The script**, on your machine, with a made-up file for each rule.
+2. **The base**, in preview: each query Action's `samples` run at push.
+3. **One real pass**, in the preview hub: `wayai send-message -f report.xlsx --json "My November expenses."`, then count the records yourself (`wayai records`).
+4. **[Evals](evals.md)**, with a [seed fixture](evals.md#seed-fixtures-fixture--repeatable-mutating-evals) so that each launch starts from the same records. Cover: everything right, a refused item, the same file twice (a fixture that already holds the records, in a set of its own), and a case that must reach a person. Judge what was saved and how it closed, not the reply. Launch it several times; one pass is one sample.
+5. [Promote the base](bases/config-as-code.md#environments-preview-production-promote) and publish the hub when the user says yes, then bind the production hub's toolset connection: publishing doesn't.
+
+## Worked example: expense reports
+
+**In words.** An employee sends a spreadsheet with a month's expenses. Each line needs a receipt number, a date in that month and an amount up to 500.00. Finance decides on lines above that. The rest is filed by category.
+
+**Split.** Required fields, dates, limit, duplicates and totals: script. Category: the agent, from a closed list. Saved whole, and already filed: query Action. Above the limit, or still incomplete after two checks: Finance, which saves what it approves and closes the task itself from `with_finance`, as `approved_by_finance` or `returned`.
+
+### The base: files under `wayai-ws/bases/<base>/`
+
+```yaml
+# record-types/expenses.yaml
+id: expenses
+name: Expenses
+json_schema:
+  type: object
+  x-access: [{ shared: true }]   # a pilot reaches no type without x-access; shared: every record, whoever writes to the hub
+  required: [report_id, date, category, description, amount_cents]
+  properties:
+    report_id: { type: string, pattern: "^E-[0-9]+-[0-9]{4}-[0-9]{2}$" }
+    date: { type: string, format: date }
+    category: { type: string, enum: [travel, meals, lodging, other] }
+    description: { type: string, minLength: 1 }
+    amount_cents: { type: integer, minimum: 1 }
+---
+# actions/save_expense.yaml
+id: save_expense
+record_type: expenses
+operation: create
+description: Save one checked expense line, always with its external_id. Never replaces a saved one.
+precondition: { field: version, op: is_null }
+---
+# actions/check_report_saved.yaml
+id: check_report_saved
+description: Whether a report is saved whole, by the count and total the script printed.
+params:
+  - { name: report_id, type: String }
+  - { name: expected_count, type: Int64 }
+  - { name: expected_total_cents, type: Int64 }
+samples: [{ report_id: E-104-2026-11, expected_count: 2, expected_total_cents: 5550 }]
+query:
+  lines: { records: expenses, where: data.report_id = $report_id }
+  keyed: { from: lines, where: external_id != null }   # a line saved without its id doesn't count
+  answer:
+    columns:
+      complete: count(lines) = $expected_count and count(keyed) = $expected_count and coalesce(sum(lines.data.amount_cents), 0) = $expected_total_cents
+      saved_count: count(lines)
+      saved_total_cents: coalesce(sum(lines.data.amount_cents), 0)
+      saved_ids: keyed.external_id
+```
+
+The toolset `expense-clerk` lists both Actions ([toolsets](bases/toolsets.md#toolsets)). Seed fixture `no-expenses` holds no records and lists `expenses` under `exclusive_record_types`.
+
+### The hub: files under `wayai-ws/hubs/<hub>/`
+
+```yaml
+# hub.yaml, the parts this process adds
+hub:
+  hub_type: task
+  kanban_statuses:
+    - { slug: received, name: Received, order: 0, color: "#22c55e", isInitialStatus: true }
+    - { slug: saved, name: Saved and checked, order: 1, color: "#3b82f6", allowsAgentUpdate: true }
+    - { slug: with_finance, name: With Finance, order: 2, color: "#f59e0b", allowsAgentUpdate: true }
+    - { slug: closed, name: Closed, order: 3, color: "#10b981", isTerminalStatus: true, outcomes: [
+        { slug: filed, name: Filed, from_statuses: [saved] },
+        { slug: repeated, name: Already filed, from_statuses: [received] },
+        { slug: approved_by_finance, name: Approved by Finance, from_statuses: [with_finance] },
+        { slug: returned, name: Returned to the employee, from_statuses: [received, with_finance] }] }
+teams:
+  - name: Finance
+skills:
+  - { name: Expense Rules, skill_name: expense-rules, description: "Check and file an expense report. Use for every report." }
+connections:
+  - { name: Model, type: Agent, service: OpenAI }
+  - { name: Expenses, type: Tool, service: Base Toolset, settings: { toolset: expense-clerk, base: expenses--dev } }
+---
+# agents/expense-clerk.yaml; its .md says: "Read skills/expense-rules/SKILL.md and follow it for every report."
+name: Expense Clerk
+role: pilot
+connection: Model
+settings: { model: gpt-6.1-sol, max_tool_rounds: 25, code_execution_enabled: true }
+skills:
+  - name: Expense Rules
+tools:
+  native: [read_file, copy_to_sandbox, bash, update_kanban_status, close_conversation]
+  mcp:
+    - { name: save_expense, connection: Expenses, keep_in_history: true }
+    - { name: check_report_saved, connection: Expenses, keep_in_history: true }
+  delegation:
+    - { type: team, tool: transfer_to_team, target: Finance }
+```
+
+**Order.** Push the base first: a production `expenses` and its preview `expenses--dev` ([config-as-code](bases/config-as-code.md)). Then create the hub **without** the agent's `mcp:` block: a push is refused while the toolset isn't bound. Bind it with `wayai bind-toolset-connection --connection Expenses`, add the block and push again, which also gives the agent `transfer_to_team` to the new team.
+
+```markdown
+<!-- skills/expense-rules/SKILL.md, after its frontmatter -->
+1. Copy the attached file with `copy_to_sandbox` to `report.xlsx` and run
+   `python3 /skills/expense-rules/scripts/check.py report.xlsx`. Take ids, amounts, `count` and
+   `total_cents` only from its output. If it fails, move the task to `with_finance`
+   and `transfer_to_team` Finance with its error.
+2. If `refused` is not empty or `count` is 0, save nothing. With a line "over the limit", move the task to
+   `with_finance` and `transfer_to_team` Finance with every line. Otherwise close as `returned` and reply
+   with each row and its reason.
+3. Call `check_report_saved` with the printed `report_id`, `count` and `total_cents`. If `complete` is already
+   true, close as `repeated` and say the report was filed before.
+4. Save each line of `to_save` with `save_expense`, several calls at once, values as printed; choose only
+   `category`. "Precondition not met" means that id is already saved: go on. Any other error: the same call
+   once more.
+5. Call `check_report_saved` again. If `complete` is true, move the task to `saved`, close as `filed` and
+   reply with the numbers it answered.
+6. If not, save the lines whose id is not in `saved_ids` and check once more. Still not complete: move
+   the task to `with_finance` and `transfer_to_team` Finance with the answer. Never change a value.
+```
+
+```python
+# skills/expense-rules/scripts/check.py: B1 employee (E-104), B2 month (2026-11), lines from row 5
+import json, sys
+from decimal import Decimal, InvalidOperation
+from openpyxl import load_workbook
+
+sheet = load_workbook(sys.argv[1], data_only=True).active
+employee = str(sheet["B1"].value).strip()
+month = str(sheet["B2"].value).strip()[:7]  # a spreadsheet may store 2026-11 as a date
+report_id = f"{employee}-{month}"
+to_save, refused, seen = [], [], set()
+for row, cells in enumerate(sheet.iter_rows(min_row=5, max_col=4, values_only=True), 5):
+    if not any(cells):
+        continue
+    receipt, day, text, amount = (str(c if c is not None else "").strip() for c in cells)
+    day = day[:10]
+    try:
+        cents = round(Decimal(amount) * 100, 6)  # a formula's 59.969999999999999 is 59.97
+    except InvalidOperation:
+        cents = Decimal(0)
+    reason = ("no receipt number" if not receipt else "receipt listed twice" if receipt in seen
+              else "no description" if not text else "date outside the month" if not day.startswith(month + "-")
+              else "not a valid amount" if cents <= 0 or cents != int(cents)
+              else "over the limit" if cents > 50000 else None)
+    seen.add(receipt)
+    if reason:
+        refused.append({"row": row, "receipt": receipt, "reason": reason})
+    else:
+        to_save.append({"external_id": f"{employee}-{receipt}", "report_id": report_id,
+                        "date": day, "description": text, "amount_cents": int(cents)})
+print(json.dumps({"report_id": report_id, "count": len(to_save), "to_save": to_save,
+                  "total_cents": sum(x["amount_cents"] for x in to_save), "refused": refused}, ensure_ascii=False))
+```
+
+```yaml
+# evals/reports/all-lines-saved.yaml; a fixture needs the hub's seed connection (evals.md)
+agent: Expense Clerk
+fixture: no-expenses
+target_base: expenses--dev
+input:
+  role: user
+  content: "My November expenses."
+  attachments: [attachments/november.xlsx]   # two good lines, 55.50 in all
+expected:
+  role: assistant
+  tool_calls:
+    - function: { name: check_report_saved, arguments: '{"report_id": "E-104-2026-11", "expected_count": 2, "expected_total_cents": 5550}' }
+    - function: { name: close_conversation, arguments: '{"outcome": "filed"}' }
+evaluator_instructions: "PASS only if check_report_saved answered complete: true before the close."
+```
