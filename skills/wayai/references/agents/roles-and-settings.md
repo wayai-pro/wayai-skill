@@ -280,6 +280,20 @@ Notes:
 - Billing: each delivered preamble is a normal delivered message (+1 operation; +1 TTS operation on voice turns when spoken replies are enabled).
 - Set `deliver_preamble: false` for agents that shouldn't narrate progress or whose channel UX wants exactly one message per turn (only pilot-track agents deliver to users; copilot/background roles never deliver preambles regardless).
 
+### Tool rounds per turn (all LLM connectors)
+
+| Setting | Values | Default | Effect |
+|---|---|---|---|
+| `max_tool_rounds` | whole number, `1` to `50` | `10` | How many rounds of tool calls the agent may make in one turn. |
+
+Notes:
+- A **round** is one step of the model that calls tools, whatever number it calls at once: three tools called together are one round, three called one after another are three.
+- Past the limit the turn ends without running the next calls, and its reply is the text the model wrote beside them, or else a fixed apology for too many tool calls. An agent whose long jobs end that way needs a higher limit.
+- Keep the default for a customer chat. Raise it for back-office jobs that read and write many records, and prefer instructions that call tools together, which spend fewer rounds.
+- A higher limit does not extend the turn's own time limit: a turn still running then is stopped and handed to the team. A longer turn also bills more operations for its time, uses more model tokens (each round re-sends the turn so far), and, with `deliver_preamble` on, can send a message per round.
+- A push or a save of an agent that has a connection refuses a value outside the range. One stored another way, such as in an experiment arm, runs at 50 when it is above 50, and at the default when it is not a whole number of at least 1.
+- An advisor answering `consult_agent` and a monitor on `user_message` run inside another agent's turn and always keep the default. A hosted agent's rounds are its provider's: `Claude Agent (Managed)` has no such setting.
+
 ### Code sandbox (all LLM connectors)
 
 Lets the agent run code with the sandbox native tools, `bash`, `copy_to_sandbox` and `copy_from_sandbox` (add them under the agent's tools; see [Native Tools › Code Sandbox Tools](native-tools.md#code-sandbox-tools)). With them the agent edits the files customers send (spreadsheets, Word and PowerPoint documents, PDFs and images), and the documents of its Base Toolset, through Python libraries the sandbox already has, with no network needed: WayAI copies each file in and out, and a document goes back through the toolset with its version check. The sandbox is a disposable Linux container: the conversation's, or the agent's own (`sandbox_scope`, below). It starts on the first command, keeps its files between commands, and ends after 10 minutes without use, 60 minutes in all, or when the conversation closes. The next command then starts a new one with the files under `/workspace` from the last save (made at the end of each turn that ran a command, and when a sandbox stops), but nothing that was running (see [Native Tools › bash](native-tools.md#bash) for what is kept).

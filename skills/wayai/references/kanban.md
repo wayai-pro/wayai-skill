@@ -114,6 +114,8 @@ The three silence types differ in where their first step starts and in what a co
 | `inactivity_after_event` | **ends the chase permanently** — see the qualification below |
 | `inactivity_after_before_event` | cancels the pending step and restarts the chase at step one, counting from the reply. A chase that has already run to its last step stays finished — a reply does not start it over |
 
+With a hosted agent ([Claude Agent (Managed)](connections.md#claude-agent-managed)), the two restarts above count from the end of the agent's turn, normally its reply, and not from the contact's message, so a slow answer is not followed at once by a nudge; when that turn moves the card, the new status's `inactivity` chain counts from there too.
+
 On a task an automation or another hub's delegation opens, the initial status's `inactivity` chain starts counting when the task opens, before its first turn, so a first turn that fails does not stop it. A step that comes due while the agent is still working waits for it to finish, and is then sent within about five minutes.
 
 `before_event` is the outlier — all of its entries arm at once, none chain, and they fire regardless of replies.
@@ -131,7 +133,7 @@ A contact message cancels the chase — permanently, it is not rescheduled — o
 - The target must declare an explicit `id`, and it must resolve to exactly one `before_event` in the status. All of dangling, wrong-type, and ambiguous references are rejected on save.
 - `after_followup_id` is required on this type and rejected on every other one.
 - At most 5 distinct reminders per status may be linked — each linked chase is rebuilt on every inbound message.
-- A contact reply **restarts** this chase from its first step, anchored at the reply (unlike `inactivity_after_event`, which ends). Only a chase with a step still pending restarts; one that already delivered its last step stays finished.
+- A contact reply **restarts** this chase from its first step, anchored at the reply, or at the end of a hosted agent's turn (unlike `inactivity_after_event`, which ends). Only a chase with a step still pending restarts; one that already delivered its last step stays finished.
 - Moving the card cancels it, and so does rescheduling the event: a reminder armed for the old date never starts a chase against the new one.
 - **The chase only starts if the reminder actually reached the contact.** On a windowed channel (WhatsApp, Instagram) outside its 24-hour window, with no approved template to fall back on, the reminder is not delivered — under the default `outside_window_policy: route_to_team` it hands the conversation to your team instead, and the chase does not arm. Chasing there would nudge someone about a message they never received.
 - The one exception is `outside_window_policy: skip`, which also delivers nothing but hands over to nobody: the chase still arms, because it is then the only follow-up that will happen at all.

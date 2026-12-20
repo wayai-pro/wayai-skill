@@ -78,6 +78,7 @@ tools:                          # the names the page calls them by must be uniqu
 | `user_writes` | No (unset) | A user page's: lets each user run its tools that change data, on their own records of a record type with person entries, and on every record of a `{ shared: true }` type ([User Pages](#user-pages)). Push refuses `true` on a team page |
 | `show_in_conversation` | No (`false`) | Lists the page in the conversation's menu (**⋮**), on either audience, on web and in the mobile app; a page without it is not listed there. It never decides who may open a page: a page without it, of either audience, opens from the web's **Apps** entry and the mobile app's **Apps** tab ([Where people open them](#pages)) |
 | `pickers` | No (unset: none) | A team page's: `[persons]` lets the page ask the person using it to choose one contact or customer in WayAI's own dialog ([Asking the Person to Choose Someone](#asking-the-person-to-choose-someone)). Push refuses it on a user page, an empty list, any other name, or a name listed twice |
+| `link_hosts` | No (unset: none) | A team page's: up to 10 external sites the page may ask WayAI to open in a new tab, each an exact host (`www.example.com`), never a wildcard, or `{ host: www.example.com, allow_query: true }` when its links carry a `?` or a `#` ([Opening an External Link](#opening-an-external-link)). Push refuses it on a user page, an empty list, a host named twice, anything but an exact host, and known link shorteners, paste sites and request collectors |
 | `allow_messages` | No (unset, which is `false`) | Either audience's: lets the page put text in the person's own message box in the conversation it was opened from, for them to send or not. It never sends ([Putting Text in the Person's Message Box](#putting-text-in-the-persons-message-box)) |
 | `design` | No (unset, which is `app`) | Either audience's: `app` keeps WayAI's look, `free` gives the page a look of its own. It changes only push's design warnings, never how the page runs ([WayAI's Look or the Page's Own](#wayais-look-or-the-pages-own)). Push refuses any other value |
 | `order` | No (`0`) | Menu position, 0–1000, lowest first; pages of equal order sort by slug |
@@ -255,6 +256,7 @@ The fallback goes out as any message of the agent's does on the conversation's c
 - **Publish** copies the preview's pages to production, by slug. The publish summary lists added, updated and removed pages under **Pages**. Every publish that syncs a change checks every page again against **production's own** connections and synced tool lists, the pages it does not change included, and a page production refuses fails the publish, naming its issues. A publish with nothing to sync (`Production is already up to date`) checks nothing.
 - **A connection not bound yet is checked only partly when a page is copied.** A toolset connection's binding never travels with a copy. So on a first publish, a new preview or a CI branch preview, each toolset connection arrives unbound, and its pages are still copied. Only the checks that need the binding wait: on a team page whether its connection records the toolset as customer-scoped, on a user page the customer-facing rule ([User Pages](#user-pages)), and signed file URLs on both. The page calls nothing through that connection until the hub binds it ([`wayai bind-toolset-connection`](connections.md#base-toolset), or the connection in the console). The first publish that syncs a change after production is bound checks the page fully; binding it alone is no change to publish.
 - **Push and diff say where each page appears**, by the rule in [Where people open them](#pages): a page with `show_in_conversation: true` appears in the conversation menu and in Pages (the web's **Apps** entry and the mobile app's **Apps** tab); any other page in Pages only. They print one line for each page they carry, under **Where pages appear**, for example `page "results": conversation menu and Pages, for team members` or `page "team-board": Pages only, for team members`. The line is information: it never stops a push. `wayai page check` prints the same line as **Appears in**, and `wayai page new` prints it for the page it writes.
+- **The publish list names the external sites.** When a page gains a site in [`link_hosts`](#opening-an-external-link), or a site gains `allow_query`, the list a person confirms before publishing names the page and the site, for a hub and for an [app](#apps), in the CLI and in the app.
 - **Design warnings never stop a push.** Push and diff also print a warning for each design rule a page breaks, in the same block, marked `(design)`: [The Design Warnings](#the-design-warnings).
 - **A push checks only the pages it writes.** Pushing a page the hub already holds unchanged checks nothing, so a CI branch preview takes back its own pages. Pushing a changed or new page is held to every rule, so bind a preview's toolset connection before you push a page that calls it.
 
@@ -274,7 +276,7 @@ wayai page check orders --external  # also call the page's MCP Server read tools
 - **Shell** and **Page:** whether the shell loaded, and whether the page initialized: it sent `ui/initialize`, then `ui/notifications/initialized`.
 - **Errors:** what the page itself raised: uncaught script errors, anything the sandbox's content policy blocked (a `fetch`, an image from the Internet), `console.error` lines, and each library that did not load, by name (marked `library`: cdnjs unreachable or answering an error, or a name the sandbox does not admit). Lines marked **Shell note** come from the shell around the page, never from your page, and fail nothing.
 - **Tool calls:** each call the page made, by tool, with its outcome: `ok`, `tool error` (the tool answered an error), `refused` (the bridge refused the call, with its reason: the page was pushed again since it opened, a tool not in `page.yaml`, arguments its schema refuses, a rate limit), `failed` (no answer), or `not sent`.
-- **Refused:** each other request the host refused (`ui/open-link`, `ui/message`, …).
+- **Refused:** each other request the host refused (`ui/message`, `ui/update-model-context`, …), with why. A `ui/open-link` is always here: a check opens nothing, and no person clicks in it. On a page that declares `link_hosts` the reason says whether the address itself would be refused in the app ([Opening an External Link](#opening-an-external-link)).
 - **Warnings:** values written into markup, and nested frames or WebRTC, as push warns about them ([The Design Warnings](#the-design-warnings)), read from the HTML the preview holds. Listed only when there are some; they fail nothing.
 
 A check reads no base's file and saves nothing: `wayai/read-image` and `wayai/save-file` are answered with a transparent 1×1 PNG, read from nowhere, and every save (`ui/download-file` too) as saved, written nowhere ([Saving a Base's File for the Person](#saving-a-bases-file-for-the-person)).
@@ -336,7 +338,7 @@ wayai app publish finance-dashboards   # shows the list, then asks
 - **`create`** run again with the same name answers the app you already made, never a second one. `wayai app rename <app> "<new name>"` renames both sides; the folder keeps its name.
 - **`status`** changes nothing. It shows each side's pages, the teams that open it, its organization connections by name and the hubs it reads; never an address, a credential or a person's email.
 
-- **`diff` and `push`** take the folder or the app's id; with none, the folder you are in, or the only app folder. The platform decides what changes: pages created (`+`), changed (`~`, with the fields, `html` among them) and deleted (`-`), and each page it refuses (`!`), which a push writes none of, keeping the page the app holds. A push with refusals or failures exits 1.
+- **`diff` and `push`** take the folder or the app's id; with none, the folder you are in, or the only app folder. The platform decides what changes: pages created (`+`), changed (`~`, with the fields, `html` among them) and deleted (`-`), and each page it refuses (`!`), which a push writes none of, keeping the page the app holds. A `(warning)` line, about a site in [`link_hosts`](#opening-an-external-link), stops nothing. A push with refusals or failures exits 1.
 - **`pull`** writes the preview's pages, removing `page.yaml` and `index.html` of a page the app no longer holds. When the folder's pages differ from the preview's, it lists the differences and asks first; `-y` skips the question.
 - **Access.** `list`, `pull` and `diff` take read access to the organization, the others its write access. `create`, `push` and `publish` ask a sign-in for a two-step code (`wayai 2fa verify`) when you or the organization turned two-step verification on. Your browser sign-in or an API token with those grants works, but `create`, `rename` and `wayai page check --app` take your browser sign-in only, and a token's `status` and `publish` name teams and hubs by id and show no organization connections.
 
@@ -359,7 +361,7 @@ wayai app publish finance-dashboards   # shows the list, then asks
 `wayai app publish` first prints what production would change, and which pages let the production teams' members edit records or use an external system's tools: those this publish opens to them (`NEW`), those whose tools it changes, and those open already. It can open the organization's data to a whole team, so **the person decides, never you**:
 
 1. Run `wayai app publish <folder>`. With no terminal it publishes nothing: it prints the list and the exact command to run once a person agrees.
-2. Tell the person, in their words, what changes, which pages the teams will be able to edit or use an external system through, which teams those are, and which of it is new. Ask for their OK.
+2. Tell the person, in their words, what changes, which external sites its pages gain ([Opening an External Link](#opening-an-external-link)), which pages the teams will be able to edit or use an external system through, which teams those are, and which of it is new. Ask for their OK.
 3. Once they give it, run the printed command. The digest stands for that list: if the app changed meanwhile, nothing is published and the new list is printed. Go back to step 2 with it; never publish a list they have not seen.
 
 A line starting with `!` is something a publish would be refused for now: fix it, or hand it over when it is a connection, a team or a hub.
@@ -419,10 +421,11 @@ A page talks to its host by JSON-RPC 2.0 messages posted to its parent window, a
 | `wayai/save-file` | request | `{ tool, path, name? }`: hands the person a PDF or an image a base holds, read through a file `get` tool the manifest declares, once they confirm it, on web and in the mobile app ([Saving a Base's File for the Person](#saving-a-bases-file-for-the-person)). Answered empty |
 | `wayai/read-image` | request | `{ tool, path }`: reads an image a base holds, up to 5 MiB, through a file `get` tool the manifest declares, on web and in the mobile app ([Showing an Image From a File](#showing-an-image-from-a-file)). Answered `{ url, mimeType, size }`, `url` a `data:` URL |
 | `wayai/pick-person` | request | `{ hint? }`: asks the person to choose one contact or customer in WayAI's own dialog, on web and in the mobile app, on a team page whose manifest sets `pickers: [persons]` ([Asking the Person to Choose Someone](#asking-the-person-to-choose-someone)). Answered `{ id, kind, displayName }` |
+| `ui/open-link` | request | `{ url }`: asks the person, in WayAI's own dialog, to open an address on a site the manifest's `link_hosts` names, in a new tab, on web, from a team page ([Opening an External Link](#opening-an-external-link)). Answered empty once they opened it |
 | `ping` | request | Answered empty |
 | `notifications/message` | notification | A log line |
 
-**What the host refuses**, each with a JSON-RPC error: `ui/open-link`, `ui/update-model-context` and `resources/read`, `ui/message` where it is not available ([Putting Text in the Person's Message Box](#putting-text-in-the-persons-message-box)), and `ui/download-file` where it is not available ([Saving a File for the Person](#saving-a-file-for-the-person)).
+**What the host refuses**, each with a JSON-RPC error: `ui/update-model-context` and `resources/read`, `ui/open-link` where it is not available ([Opening an External Link](#opening-an-external-link)), `ui/message` where it is not available ([Putting Text in the Person's Message Box](#putting-text-in-the-persons-message-box)), and `ui/download-file` where it is not available ([Saving a File for the Person](#saving-a-file-for-the-person)).
 
 **What the host does not support:** display-mode requests, and the tool-input and tool-result notifications. No tool call opens the page: people open it from the hub, so a page never waits for a tool's input or result to start.
 
@@ -527,7 +530,7 @@ Refused with a JSON-RPC error, with nothing put anywhere:
 
 ### Linking to Another Page
 
-On web and in the mobile app, a page of either audience may open another page of the same hub, and may keep the view it shows (on web, in the URL). On web, a team page may also open a team page of another hub of the same organization (below). Neither request is an MCP Apps request: they are WayAI's own, and the host draws every transition. A page never names a URL, so it cannot open a site outside WayAI.
+On web and in the mobile app, a page of either audience may open another page of the same hub, and may keep the view it shows (on web, in the URL). On web, a team page may also open a team page of another hub of the same organization (below). Neither request is an MCP Apps request: they are WayAI's own, and the host draws every transition. Neither takes a URL: a site outside WayAI is [another request](#opening-an-external-link).
 
 - **Open another page:** `wayai/open-page` with `{ page: "<slug>", params: { … } }` (`params` optional). The host opens it only when it is a page of the same hub and audience that the person is offered, and its `params:` schema accepts every param. It opens where the page was open (over the conversation, or beside the **Apps** entry's list) as a new entry in the browser's history: Back returns to the page before, which starts again with the params its URL carries. The close button leaves every page opened this way. In the mobile app it opens over the page in the same sheet, and the bar's back, or Android's back, returns to the page before, which starts again with the params it kept; the close, or dragging the bar down, leaves every page opened this way. The request is answered empty, then the page closes. Open a page only when the person asks (a click), never as the page starts: Back would open it again.
 - **A page of another hub:** add `hub: "<hub_id>"`, the `hub_id` from that hub's `hub.yaml`, to `wayai/open-page`. Only on web, only from a team page, and only to a team page of a hub of the same organization: the platform checks the organization itself, never from what the page says. The link admits nobody: it opens only when the person may open team pages on both hubs and is offered that page there, as if they had opened it from that hub's own list. It opens beside the **Apps** entry's list, as a new entry in the browser's history (from a page open over a conversation, Back returns to the conversation). The id names one hub: a page published from a preview to production still opens that hub's page, so name the hub whose page the person should see, usually a production hub. A `hub` naming the page's own hub is a link within it. In the mobile app, or from a user page, it is refused with `OTHER_HUB_UNSUPPORTED`; a mobile app version older than this refuses the field itself as invalid params (`-32602`). Either way nothing opens, so keep another way to reach the page.
@@ -556,6 +559,53 @@ if (canLink) row.onclick = () => request('wayai/open-page', { page: 'order', par
 // after the person picks a filter
 if ((hostContext.wayai.methods ?? []).includes('wayai/replace-params')) {
   request('wayai/replace-params', { params: { status } }).catch(() => {});
+}
+```
+
+### Opening an External Link
+
+On web, a team page, a hub's or an [app](#apps)'s, may ask WayAI to open a page of an external site in a new tab, with `ui/open-link`, the MCP Apps request (the SDK's `openLink`), on a site its manifest names in `link_hosts`:
+
+```yaml
+link_hosts:
+  - www.pncp.gov.br                                    # https://www.pncp.gov.br/app/editais/…
+  - { host: busca.example.com, allow_query: true }     # its links carry ?q=… or #…
+```
+
+The page never opens anything itself. WayAI shows the person a dialog of its own, outside the page, with the site and the whole address, and only their click on **Open** there opens it. It asks **every time**, for the same site too: an address can carry the page's data, so each one is the person's to read. The site opened gets no access to the WayAI tab and is not told where the person came from. In the desktop app it opens in the computer's browser.
+
+- **Send it on the person's click** on the link, never as the page starts or from a timer: with no click or key pressed in the last few seconds, the request is refused and nothing is asked. So it is for 6 seconds after another of WayAI's dialogs over the page closes (a tool's, a file's, a person's).
+- **The address:** `https`, on a declared host exactly (`pncp.gov.br` is not `www.pncp.gov.br`), with no user name, password or port, up to 2,048 characters.
+- **No `?` and no `#`** unless the host is declared with `allow_query: true`. Those parts of an address exist to carry values, so leave them off a site whose links need only a path, and set `allow_query` on that one site when its links do not work without them. Never build an address from more of a record than it needs: the site receives everything in it, its path included.
+- **One at a time.** It is one of the host's confirmations, with a tool's, a file's and a person's: one open at a time. For 6 seconds after a cancel the page's links are declined without asking.
+- **How to tell it is available:** the `ui/initialize` answer's `hostCapabilities.openLinks` is present (`{}`). It is absent on a page that declares no `link_hosts`, on a user page, in the mobile app, in an older web version and in a browser that does not report clicks; there the request is answered `-32000`. Offer the link only where it is present, and otherwise show the address with a **Copy** button.
+
+**Which sites to declare.** The declaration is what limits where the page's data can go, so it holds only as well as the site it names:
+
+- **Declare the one site the links are for**, one you would trust with what their addresses hold.
+- **Avoid a site where anyone can publish, collect what they are sent, or redirect elsewhere:** link shorteners, paste sites, form services, free hosting (`github.io`, `vercel.app`), file sharing, and a search engine's redirects. A declaration of one is a declaration of anyone's page there. Push **refuses** the link shorteners, paste sites and request collectors it knows, and **warns** about the form services, open hosting, tunnels and redirectors it knows, which have ordinary uses. Neither list is complete: a site push says nothing about is still yours to judge.
+- **Treat an address a record holds as untrusted.** Text a customer or another system wrote can name any page of a declared site. WayAI checks the site and shows the address; it does not judge the page behind it.
+
+Refused with a JSON-RPC error, with nothing opened:
+
+| Error | `data.code` | When |
+|-------|-------------|------|
+| `-32000` | `LINK_HOST_NOT_DECLARED` | The address is on a host `link_hosts` does not name |
+| `-32000` | `LINK_QUERY_NOT_ALLOWED` | It carries a `?` or a `#`, and its host is declared without `allow_query: true` |
+| `-32000` | `LINK_NO_CLICK` | The person did not just click or press a key, or another of WayAI's dialogs closed less than 6 seconds ago |
+| `-32000` | `LINK_DECLINED` | The person cancelled, or the page asked again within 6 seconds of a cancel |
+| `-32000` | `CONFIRMATION_PENDING` | Another of the host's dialogs is open |
+| `-32000` | (none) | Not available here ([above](#opening-an-external-link)) |
+| `-32602` | `LINK_INVALID` | Not an `https` address, over 2,048 characters, or one with a user name, a password or a port |
+| `-32602` | (none) | Not `{ url }` |
+
+```js
+// page.yaml: link_hosts: [www.pncp.gov.br]; hostCapabilities from the ui/initialize answer
+if (hostCapabilities.openLinks) {
+  openButton.hidden = false;
+  openButton.onclick = () => request('ui/open-link', { url: notice.url }).catch(() => { /* cancelled or refused */ });
+} else {
+  copyButton.hidden = false;
 }
 ```
 
@@ -1332,7 +1382,7 @@ function applyContext(changed) {   // the ui/initialize answer's hostContext, th
 
 ### The Design Warnings
 
-`wayai push` and `wayai diff` read every page in the `pages/` folder, changed or not, and print a warning for each rule below a page breaks, in the same block as the platform's warnings: `page "<slug>" (design): …`. A warning never stops a push. A page whose `page.yaml` sets `design: free` gets every warning but Hard-coded colors ([WayAI's Look or the Page's Own](#wayais-look-or-the-pages-own)). Each rule but Long description reads the page's HTML as text, so each has limits. The last two are about what the page's script can reach ([The Sandbox](#the-sandbox-what-a-page-cannot-do)), and [`wayai page check`](#checking-a-page) prints them too:
+`wayai push` and `wayai diff` read every page in the `pages/` folder, changed or not, and print a warning for each rule below a page breaks, in the same block as the platform's warnings: `page "<slug>" (design): …`. A warning never stops a push. A page whose `page.yaml` sets `design: free` gets every warning but Hard-coded colors ([WayAI's Look or the Page's Own](#wayais-look-or-the-pages-own)). Each rule but Long description and Open sites reads the page's HTML as text, so each has limits. **Values written into markup** and **Nested frames and WebRTC** are about what the page's script can reach ([The Sandbox](#the-sandbox-what-a-page-cannot-do)), and [`wayai page check`](#checking-a-page) prints them too:
 
 | Warning | When | Not read |
 |---------|------|----------|
@@ -1345,6 +1395,7 @@ function applyContext(changed) {   // the ui/initialize answer's hostContext, th
 | Long description | The manifest's `description` is over 100 characters, about 2 lines on a phone, where the lists cut it | How wide the characters are |
 | Values written into markup | An inline script writes anything but one string literal into `innerHTML` or `outerHTML` (`=` or `+=`), or as `insertAdjacentHTML`'s markup: a record's text there runs as the page's own script. `list.innerHTML = '<li>No athletes yet</li>'` passes, a comment after it too | Whether the value is escaped, or the write is code at all: a value the page escaped itself is warned too, and so are an inlined library's own code and a write inside a comment. Writes from `on…` attributes or through `el['innerHTML']` |
 | Nested frames and WebRTC | The HTML names `RTCPeerConnection` (or `webkitRTCPeerConnection`), the markup has an `<iframe>`, `<frame>` or `<fencedframe>`, or a script creates one or writes one as markup (`'<iframe srcdoc=…>'`). A nested frame's own script still finds WebRTC | What the code does with them: an inlined library or a comment that only names them is warned too |
+| Open sites in `link_hosts` | `link_hosts` names a form service, open hosting, a tunnel or a redirector push knows, where anyone can publish, collect what they are sent or redirect elsewhere ([Opening an External Link](#opening-an-external-link)). `wayai app push` and `wayai app diff` warn about this one too | Any site not on its list, which is never complete |
 
 ## Libraries
 
@@ -1368,7 +1419,7 @@ The sandbox keeps page code from ever running with the WayAI app's origin or sig
 - **No network requests but [listed libraries](#libraries).** `fetch`, XHR, WebSockets, remote images and fonts, and every remote script and stylesheet outside a listed library's cdnjs directory (`https://cdnjs.cloudflare.com/ajax/libs/<name>/`) are all refused, and the page's script finds no WebRTC (`RTCPeerConnection` and the other `RTC…` interfaces). Images and fonts work only as `data:` (or `blob:`) URLs. The browser admits any file under such a directory, at any version; `wayai page push` holds only an address written plainly in the page to an exact version, so a page's script can still request other files and versions there, and can put text in such a request that only cdnjs sees. **Inline every other library, the MCP Apps SDK included, inside the 512 KiB cap.** Read and write data through `tools/call`. These rules do not close every way data could leave a page, so inline only code you trust with what the page's viewers can read.
 - **No storage.** No cookies, `localStorage`, `sessionStorage` or IndexedDB. Keep state in memory, a small value for the person through the host ([Keeping the Page's State for the Person](#keeping-the-pages-state-for-the-person)), and data in the base through the page's tools.
 - **No popups, browser dialogs, printing or downloads.** `window.open` does nothing. `alert()`, `prompt()` and `print()` do nothing, and `confirm()` returns `false`; a `<dialog>` of the page's own works ([Controls, Dialogs and Icons](#controls-dialogs-and-icons)). The host confirms deletes and composite Actions itself ([Writing a Page as an MCP Apps View](#writing-a-page-as-an-mcp-apps-view)); to name what will change, confirm in the page's own UI too (a `wayai-dialog` with `role="alertdialog"`). A page cannot download a file itself: to hand the person a CSV, text, PDF or xlsx file it built, ask the host, on web and in the mobile app ([Saving a File for the Person](#saving-a-file-for-the-person)), and to hand over a base's PDF or image, ask the host to read and save it ([Saving a Base's File for the Person](#saving-a-bases-file-for-the-person)): the page never holds a link to a file; to print its view, ask the host too, on web ([Printing the Page's View](#printing-the-pages-view)).
-- **No navigation.** Links and `location` changes do not leave the page, and `ui/open-link` is refused. To open another page of the hub, ask the host ([Linking to Another Page](#linking-to-another-page)).
+- **No navigation.** Links and `location` changes do not leave the page. To open another page of the hub, or an external site a team page declares, ask the host ([Linking to Another Page](#linking-to-another-page), [Opening an External Link](#opening-an-external-link)).
 - **Forms work, but a submit never navigates.** `<form onsubmit>` and Enter-to-save fire your handler. Call `event.preventDefault()` and save through `tools/call`.
 
 ## Limits
@@ -1391,6 +1442,7 @@ The sandbox keeps page code from ever running with the WayAI app's origin or sig
 | People a person may search for in the picker (`wayai/pick-person`) | 30 searches a minute across a hub's pages (an app's), 20 people per search |
 | People a person may add from the picker (**New person**) | 10 a minute across a hub's pages (an app's) |
 | A copy of the view to print (`wayai/print`) | 5 MiB of UTF-8, `data:` images included |
+| External sites a page may open links to (`link_hosts`) | 10 exact hosts; an address up to 2,048 characters |
 | Prints | 10 in any 10 minutes, across the pages open in one app window |
 | The page's state for a person (`wayai/set-state`) | 16 KiB of UTF-8 per page; 64 pages and 1 MiB as stored per person on one device, the page written longest ago dropped first |
 | Libraries a page may load from cdnjs | The names in [Libraries](#libraries), each at one exact version |
