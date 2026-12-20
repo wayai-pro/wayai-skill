@@ -591,7 +591,7 @@ The window that applies is the one on **the hub that ran the evals** — your pr
 
 Deleting the line does **not** undo an override — omission means "leave it as it is", so the old window keeps applying. Write `eval_retention_days: null` to clear it and return the hub to the platform default.
 
-Retirement runs the same cascade as `wayai eval session delete`, with two deliberate differences: it **keeps** the eval analytics rows (so scores stay queryable with `wayai evals sql` and `eval-results` long after the transcripts are gone), and it never plain-clears a fixture that carries no lease. Plan accordingly: if a session is a baseline you intend to compare against months later, export what you need or raise the window — its transcripts, runs, and results are unrecoverable once retired.
+Retirement runs the same cascade as `wayai eval session delete`, with two deliberate differences: it **keeps** the eval analytics rows (so scores stay queryable with `wayai evals sql` until the hub's storage retention ends, though `eval-results` no longer finds the session), and it never plain-clears a fixture that carries no lease. Plan accordingly: if a session is a baseline you intend to compare against months later, export what you need or raise the window — its transcripts, runs, and results are unrecoverable once retired.
 
 ---
 

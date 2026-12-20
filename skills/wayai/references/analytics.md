@@ -424,7 +424,7 @@ For cost and per-message spend, and for anything these fixed shapes cannot expre
 | `wayai analytics sql` | Raw single-SELECT over `conversation` and `message` — the cost surface. SQLite's dialect, over the same conversations as `wayai analytics` |
 | `wayai analytics sql --schema` | Both tables' columns and fields, each with the expression that reads it, + the rules |
 | `wayai conversations` | List/inspect conversations (`--json` to get ids) |
-| `wayai conversations <id> observability` | Per-turn record: prompt, completion, tool calls, tokens |
+| `wayai conversations <id> observability` | Per-turn record: prompt, completion, tool calls, tokens; with `--message-id`, also the provider that served each model call, when the connection reports it (OpenRouter) |
 | `wayai conversations <id> annotate` | Record a post-hoc business outcome as a dimension |
 
 Flags and full syntax are in the command's own help (`wayai analytics --help`, `wayai conversations --help`).
