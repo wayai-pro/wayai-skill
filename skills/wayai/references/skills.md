@@ -113,6 +113,8 @@ Each skill must contain a `SKILL.md` with YAML frontmatter (`name`, `description
 ```
 wayai-ws/hubs/<hub>/skills/order-management/
 ├── SKILL.md              # Required — YAML frontmatter + Markdown body
+├── scripts/              # Optional scripts, run in the agent's code sandbox
+│   └── order_report.py
 └── references/           # Optional supporting docs (loaded on demand)
     └── api-docs.md
 ```
@@ -136,6 +138,8 @@ The `description` is the trigger mechanism — it determines whether the agent i
 
 **Where the agent reads it.** An agent reads a skill's files at `skills/<skill_name>/…` — `skills/order-management/references/api-docs.md` above, the same path as in the workspace folder — with `list_files`, `read_file` and `{{file_content(skills/…)}}`. Text agents act on (agents' instructions, additional context, settings' system message and monitor notes; experiment-arm overrides of those; automations' instructions; kanban follow-ups' and statuses' instructions; custom tools' instructions and descriptions; and skill and folder descriptions) that cites a skill under `resources/` is refused on save and on `wayai push`, naming the `skills/` path to write ([native-tools.md](agents/native-tools.md)). An organization skill's descriptions are copied into each hub that links it with such a citation written as that hub's `skills/` path.
 
+**Running a skill's scripts.** An agent with code execution on has the same files in its code sandbox at `/skills/<skill_name>/…`, always the version the hub is running: have `SKILL.md` tell it to run `python3 /skills/order-management/scripts/order_report.py`. Where agents share the conversation's sandbox, it has only the skills all of them have; give an agent its own (`sandbox_scope: agent`) when its skill is not theirs ([bash](agents/native-tools.md#bash)).
+
 ---
 
 ## Skill Execution Modes
@@ -158,7 +162,7 @@ Configured per agent-skill link via `use_native_integration`:
   - **OpenAI** — `shell` tool with `container_auto` environment + `skill_reference` entries
 - Requires an **Anthropic or OpenAI connection** on the hub
 - Requires **syncing** skills to the provider (auto-sync on push, or manual)
-- Best for skills that need sandboxed code execution; pay for container cold-start latency and a tool-call op per turn
+- Best for skills that rely on the provider's own container; pay for container cold-start latency and a tool-call op per turn
 
 ### When to use which
 
@@ -166,7 +170,8 @@ Configured per agent-skill link via `use_native_integration`:
 |----------|------|
 | General agent capability | Tool-based (default) |
 | Skill must work across non-skill-capable providers (Google, OpenRouter, xAI) | Tool-based |
-| Sandboxed code execution required | Native integration |
+| Skill has scripts to run, on any provider | Tool-based, with the agent's [code sandbox](agents/native-tools.md#code-sandbox-tools) on |
+| Skill must run in the provider's own container | Native integration |
 | Hub uses Anthropic and/or OpenAI agents and wants native skill features | Native integration |
 
 ---
