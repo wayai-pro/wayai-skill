@@ -211,6 +211,7 @@ settings:
   max_tokens: 4096
   reasoning_effort: medium      # minimal|low|medium|high|xhigh|max|none (OpenRouter maps to the nearest level each model supports)
   image_input: false            # decisions models (jev-*) only — see TypeSafe below
+  # allowed_providers: [deepinfra]   # which of OpenRouter's providers may serve the agent — see OpenRouter providers below
 ```
 
 **OpenAI GPT-Live** (a `Realtime` connection — `pilot_voice` agents only): `speaker_voice`, `language`, `max_call_minutes`, `inactivity_timeout_seconds`, `delegation_timeout_seconds`, `record_calls`, `progress_cues`, and the wording of the voice's fixed lines (`greeting_text`, `first_progress_cue_text`, `second_progress_cue_text`, `please_repeat_text`, `turn_failed_text`, `timed_out_text`) — see [Voice Agent](#voice-agent-pilot_voice-only).
@@ -279,6 +280,31 @@ Notes:
 - **Voice conversations**: each delivered preamble is synthesized as its own TTS audio clip — the "preamble technique" that avoids dead air while tools run — **when spoken replies are enabled** (the TTS connector's `voice_reply_enabled`, on by default; see Connections › TTS). With it off, preambles deliver as text only.
 - Billing: each delivered preamble is a normal delivered message (+1 operation; +1 TTS operation on voice turns when spoken replies are enabled).
 - Set `deliver_preamble: false` for agents that shouldn't narrate progress or whose channel UX wants exactly one message per turn (only pilot-track agents deliver to users; copilot/background roles never deliver preambles regardless).
+
+### OpenRouter providers (OpenRouter only)
+
+OpenRouter serves most models through several providers and picks one for each call. These settings narrow its choice. All are optional, and an agent that sets none leaves the choice to OpenRouter and to the organization's OpenRouter account.
+
+| Setting | Values | Default | Effect |
+|---|---|---|---|
+| `allowed_providers` | list of 1 to 256 provider names | — (any) | Only these providers may serve the agent. |
+| `ignored_providers` | list of 1 to 256 provider names | — | These providers never serve it, beside any the OpenRouter account ignores. |
+| `deny_data_collection` | `true` / `false` | `false` | Only providers that do not collect the data sent, by the policy OpenRouter records for each. |
+| `zdr` | `true` / `false` | `false` | Asks for endpoints with zero data retention. **Not a guarantee by itself**: endpoints that keep data only to prevent abuse (OpenRouter's "Safety Retention") can still serve a call, unless the OpenRouter account is set to "ZDR only". |
+
+```yaml
+settings:
+  model: deepseek/deepseek-v4-pro-0813
+  allowed_providers: [deepinfra, google-vertex/us-east5]
+  deny_data_collection: true
+```
+
+Notes:
+- A name is OpenRouter's own for the provider, copied from the model's page there. A bare name (`google-vertex`) covers all its regions and variants; a longer one picks one region, variant or service tier (`google-vertex/us-east5`), **which can cost more**.
+- **Nothing outside the settings is ever tried.** When no provider they allow can serve a call, the call fails. The connection's alert (`wayai alerts`) then shows `no_allowed_provider` with the settings in use: a 404 at once, a 503 (none available now) only when WayAI gives up on retrying it, for the summarizer its third failure in a row in one conversation. A reply that fails this way normally hands the conversation to the team, whose diagnostic says so; an idle monitor's 404 does the same. A consultant's call gives the team the diagnostic and leaves the conversation where it is. On a 503, an idle monitor's call and a voice call's (tried once more first) only raise the alert. After an advisor's or the summarizer's call, or a `user_message` monitor's, the conversation goes on without its result. `model_or_provider_settings` in the alert means OpenRouter found no provider and did not say why: check the model's name as well. A 404 is never retried, and a retry always keeps the same settings. The fewer providers a list names, the likelier an outage stops the agent.
+- The OpenRouter account's own provider and privacy settings still apply on top, and can leave none too.
+- They apply to every chat call the agent makes: each tool round, each retry, and its work as a background agent, an evaluator or an advisor. A **decisions model** (`jev-*`) does not apply them. Each agent has its own: set them on every agent that needs them, the summarizer included. A hosted agent has none, so an OpenRouter model that answers in its place when it fails is not limited by them.
+- A push or a save refuses an empty list (leave the setting out to allow any provider), a longer list, a name outside letters, digits, spaces and `. _ / -`, and a value that is not `true` or `false`.
 
 ### Tool rounds per turn (all LLM connectors)
 
