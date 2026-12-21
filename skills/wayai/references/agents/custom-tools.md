@@ -121,10 +121,11 @@ A new tool left on the default configuration takes its `name` from Tool Name (`M
 | `tool_instructions` | AI guidance for when/how to use the tool |
 | `keep_in_history` | When `true`, this tool's call and result are kept in the agent's message history across turns. An entry without the key means `false`, on a new tool and on a stored one, so deleting the line turns it off. Write `true` on a new tool unless one of the exceptions in [State vs tool-history](prompt-principles.md) applies. When invoked via a meta tool (`get_tool_schema` or `execute_tool`), this flag AND-combines with the meta tool's own — both must be `true` to remain in history. See [native-tools.md](native-tools.md#meta-tools). |
 | `expose_schema_to_llm` | When `false`, the tool's schema is excluded from the agent's inline tool list. Default `true`. The value is `true` or `false`, and a push refuses anything else. This is a prompt-token optimization — the tool stays executable via `execute_tool` (no access-control gating). Set this on the deferred tool itself; the meta tools stay exposed inline. See [native-tools.md](native-tools.md#meta-tools). |
-| `idempotency_header` | A header your API reads to recognize a repeated request (e.g. `Idempotency-Key`). A write's call (any method but GET, HEAD, OPTIONS) that the platform records sends a key in it, unique to that call, so your API can tell a repeat of the call from a new one. A header name: letters, digits and dashes, at most 64; not one the platform sets (`Authorization`, `Content-Type`, `Host`, `Cookie`, …). The key replaces a `tool_headers` entry of the same name. See [If a call is interrupted](#if-a-call-is-interrupted). |
+| `idempotency_header` | A header your API reads to recognize a repeated request (e.g. `Idempotency-Key`). A write's call (any method but GET, HEAD, OPTIONS) that the platform records sends a key in it, unique to that call, so your API can tell a repeat of the call from a new one; a call the agent repeats because the first one's outcome is unknown sends the first one's key. A header name: letters, digits and dashes, at most 64; not one the platform sets (`Authorization`, `Content-Type`, `Host`, `Cookie`, …). The key replaces a `tool_headers` entry of the same name. See [If a call is interrupted](#if-a-call-is-interrupted). |
 | `replay_override` | `rerun` or `reconcile`: what may follow a call of this tool whose outcome was lost, when you know better than its method. See [If a call is interrupted](#if-a-call-is-interrupted). |
 | `irreversible` | When `true`, a call whose outcome was lost is never repeated automatically: a person decides. Default `false`. |
 | `run_over_list` | When `true`, an agent that holds [`run_list`](native-tools.md#run_list) may call this tool once for each row of a file in its code sandbox. Default `false`, and an entry without the key turns it off. The **Run over a list** switch in the tool's form. Turn it on only for a tool that is safe to call many times in a row. A tool with `irreversible: true` or `composed_tools` is never run over a list, whatever this says. How fast the rows go is its connection's [`calls_per_minute`](../connections.md#rest-api). |
+| `list_lookup` | How WayAI settles a row of a list whose answer was lost, by calling a tool of the same agent that only reads: `tool`, `arguments` (each of its arguments from a field of the row), `found` (the field of its answer that proves the record) and, optionally, `absent` (`not_found` or `empty`). See [`run_list`](native-tools.md#run_list). An entry without the key clears it. The **Look-up for rows whose answer was lost** field in the tool's form, as JSON. |
 
 ### If a call is interrupted
 
@@ -178,8 +179,8 @@ what a resumed turn does with a lost call:
 | Any other write, or `replay_override: reconcile` | Never runs it again. The agent is told the call's outcome is unknown, and goes on from there. |
 | `irreversible: true` | Never runs it again. Unless the platform had recorded that the call took effect (the agent is then told so), the conversation goes to your team, whose notice names the call and its arguments, so a person checks whether it took effect. |
 
-In the resumed turn, while a lost call's outcome is unknown, the agent's identical call (the same tool,
-the same arguments) is not run either: it is answered that an identical call's outcome is unknown.
+When the agent itself makes the same call again, in this turn or a later one, what happens is in
+[If the agent repeats a call](#if-the-agent-repeats-a-call).
 
 When the interrupted turn is not resumed but its message is answered by another turn instead (run again
 from the conversation's history; a customer's message answered by a new turn, as above, alone or together
@@ -187,8 +188,7 @@ with what arrived meanwhile; or a turn on a message the customer sent afterwards
 history holds the interrupted turn's message), that turn is shown each call the interrupted turn made of
 a tool that is not a read or `replay_override: rerun`, where it was made, with what is known of it: that
 it took effect (with what your API answered), that it did not, or that its outcome is unknown. None of
-these calls is run again by the platform. While a call's outcome is unknown, that turn's identical call
-is answered as in a resumed turn; an `irreversible: true` call whose outcome is unknown sends the
+these calls is run again by the platform. An `irreversible: true` call whose outcome is unknown sends the
 conversation to your team, as above, before the new turn's agent runs. A turn on a later message that was
 already running when the interrupted turn stopped (two turns at once) is shown these calls from its
 agent's next step, after what its agent had already seen, and an `irreversible: true` call whose outcome
@@ -200,10 +200,6 @@ answers first, and so is the turn that answers in one's place when it is itself 
 a turn the model provider kept refusing waits and then resumes, a turn on a later message whose history holds
 its message, started while it runs, is shown the calls it made before it waited. A later turn started while a
 turn a restart interrupted runs again, resumed, is not shown that turn's calls.
-
-Any other later turn is never refused: there the identical call runs, so a write your API cannot
-recognize as a repeat (no `idempotency_header`) can then act twice. A call that failed in a turn that was
-not interrupted (your API answered 5xx, say) is not affected: retrying it runs it.
 
 Set `replay_override: rerun` only on a tool whose second run leaves what the first left (a lookup sent
 as POST, an update that sets a fixed value). A write with an `idempotency_header` keeps sending its key
@@ -233,7 +229,86 @@ tools:
       connection: shop-api
       idempotency_header: Idempotency-Key
       run_over_list: true                   # run_list may call it once for each row of a file
+      list_lookup:                          # how WayAI settles a row whose answer was lost
+        tool: get_stock                     # a GET tool of the same agent
+        arguments: { sku: sku }             # its argument: the row's field
+        found: data.sku                     # present in its answer: the row took effect
+        absent: not_found                   # its 404: the row did not, and is sent again
 ```
+
+### If the agent repeats a call
+
+An agent may make the same call twice: the same tool with the same arguments. The platform sends a repeat or
+not by what became of the first call. This holds for an agent's own calls of custom, MCP and native tools,
+also through `execute_tool`. The rows of a `run_list` have [their own rule](native-tools.md#run_list), and native
+tools differ in [a few ways](#native-tools-that-differ).
+
+**The first call's outcome is unknown**: it timed out, your API answered 5xx, an MCP tool returned an error
+of its own, or a turn was interrupted. For 24 hours, in the whole conversation:
+
+| What the tool is | What happens to the same call |
+|------------------|-------------------------------|
+| A read, or `replay_override: rerun` | It is sent. |
+| A write with an `idempotency_header` | It is sent with the first call's key, which your API recognizes as the repeat. |
+| Any other write, a tool not known to only read, or `replay_override: reconcile` | It is refused, with the values to look up and the agent's tools of the same connection that can do it. Once one of them has answered, the agent can send the call again with `confirm_repeat: true` among its arguments. When the agent has no such tool, the call stays refused, and the agent is told to say so or hand the conversation to a person. |
+| `irreversible: true` | It is not sent, and the conversation goes to your team. |
+
+**The first call took effect**, earlier in the same turn: a call that is not a read or
+`replay_override: rerun` is not sent again, and the answer says so. The agent makes one more on purpose with
+`another_copy: true` among its arguments. Equal calls the model makes at once, in one response, are all sent,
+and so is the same call in a later turn.
+
+A first call your API refused (4xx) changed nothing, so its repeat is sent.
+
+`confirm_repeat` and `another_copy` are the platform's: the refusal tells the agent about them, and your tool
+never receives them, unless it has a parameter of that name, which is then the tool's own.
+
+So give an agent that writes a tool that reads the same system, on the same connection. On a tool the platform
+cannot tell is a read, say so: `replay_override: rerun` on a lookup sent as POST,
+[`kind: read`](native-tools.md#mcp-tools) on an MCP tool that only reads. Otherwise a second identical lookup in
+one turn, such as a status the agent checks until it changes, is taken for a repeated write.
+
+#### Native tools that differ
+
+- `bash` and `copy_from_sandbox`: the same call after one that took effect is sent, since the files may have changed.
+- `transfer_to_agent`, `transfer_to_team` and `run_list`: a repeat is always a new call.
+- `schedule_followup`, `close_conversation`, `open_page`, `consult_agent` and a `performance` call that writes: a repeat of a
+  call whose outcome is unknown runs, and does only what the first had not done. It is not refused and needs no
+  `confirm_repeat`.
+- `send_files`: such a repeat sends no file the first call tried to send. The answer says which files may have reached the
+  customer, and tells the agent to ask the customer first, then send them with another `message_text`.
+- `start_consult_thread`: such a repeat waits for the first consult while its answer may still come, and is a new consult once
+  it ended.
+- `copy_from_sandbox` without `path`: such a repeat is a new copy.
+- What a native tool's call did is looked up with these alone: another `bash` command for `bash`; `read_file` or `list_files`
+  for `write_file`, `edit_file` and `copy_from_sandbox` with `path`. `delegate_to_hub` has none, so a repeat of one
+  whose outcome is unknown stays refused.
+- `community_tiers` and `open_pull_request`: a repeat of a call whose outcome is unknown is sent. It changes nothing twice, and
+  its answer shows what is there: GitHub refuses a second open pull request for a branch.
+
+### When a turn ends with a write whose outcome is unknown
+
+The platform, not the agent, says what is still open when a turn ends:
+
+- **The agent is sent back once.** Its reply is held, not sent, and the agent is told which writes of the turn have an unknown
+  outcome, with their arguments and times. It can look them up, repeat one as above, or say plainly that it is not known, and
+  then writes its whole reply again. Whatever it answers is sent. If that extra model call fails, or gives no answer, the
+  reply it held is sent instead. The customer waits, and sees only the reply that is sent; the time is the turn's, as any
+  other step's. This is skipped when the turn is near its time limit, has no tool round left, or the conversation was closed or handed over
+  meanwhile, and a hosted agent, whose session runs at its provider, is never sent back.
+- **Your team gets a note** in the conversation, whatever the agent's last message says: each open write, when it was sent and
+  its arguments, and whether the agent looked it up. It is written also when the turn was stopped, interrupted or failed. The
+  customer never sees it, the agent doesn't read it, and it bills nothing. An agent's own look-up doesn't take a write off the
+  note: check it in the system it was sent to.
+
+A write is open when its outcome is unknown, as [above](#if-the-agent-repeats-a-call), and no repeat of it was sent since. A
+write with an `idempotency_header` counts too. A read, a tool the
+platform knows only reads, and `replay_override: rerun` never count, unless the tool is `irreversible: true`. Nor does a
+native tool that acts only on the conversation itself, where your team sees the result: a transfer, a consult, a close, a
+follow-up, `open_page`, `copy_from_sandbox` without `path`. One the team was already given by its own notice (`irreversible: true`) is not
+named again. The rows of a `run_list` are not here: a list has [its own note](native-tools.md#run_list). The calls an agent
+makes while it speaks in a voice call, and those of a consulted agent, a monitor or an evaluator, are not recorded and leave
+no note.
 
 ### tool_config Schema
 

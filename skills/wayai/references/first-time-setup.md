@@ -16,7 +16,7 @@ Continues [SKILL.md → First-time setup](../SKILL.md#first-time-setup-cold-star
 
 ## State machine
 
-Rows 1–1c, the every-session update, are in [SKILL.md → State machine](../SKILL.md#state-machine): run them first, then continue here.
+Rows 1–1c, the install and the every-session check for updates, are in [SKILL.md → State machine](../SKILL.md#state-machine): run them first, then continue here.
 
 | # | Detection (from `status --json` or env) | Action |
 |---|---|---|

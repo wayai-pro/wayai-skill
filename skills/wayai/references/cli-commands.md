@@ -4,6 +4,7 @@ An index of the `wayai` commands: what each is for and when to reach for it. The
 
 ## Table of Contents
 - [Common CLI Commands](#common-cli-commands)
+- [Asking about an update](#asking-about-an-update)
 - [Reading a result](#reading-a-result)
 - [Testing past an escalation](#testing-past-an-escalation)
 - [Worktree scope](#worktree-scope)
@@ -14,7 +15,7 @@ An index of the `wayai` commands: what each is for and when to reach for it. The
 **Flags, grammar and rules are in each command's own help:** `wayai <command> --help` prints its usage, flags, rules and examples, and runs nothing; `wayai --help` lists every command by job. Read a command's help before you first run it in a session. Help carries these rules from CLI 0.3.457. A sub-command's `--help` prints its own help where it has one (`wayai bases promote --help`), otherwise its parent's, which lists the sub-command's flags (`wayai eval capture --help` prints `wayai eval`'s). For the data namespaces, `wayai <namespace> --help` prints the tree and [`references/bases/`](bases/README.md) holds each command's grammar.
 
 **Every session, setup and sign-in**
-- `wayai update` — get the CLI current: first, every session ([SKILL.md → State machine](../SKILL.md#state-machine) row 1).
+- `wayai update` — update the CLI, on the person's yes ([Asking about an update](#asking-about-an-update)).
 - `wayai status` — the sign-in, the organization this repo is scoped to, the workspace and the worktree scope; `--json` is the state snapshot setup branches on.
 - `wayai login` · `logout` · `whoami` — sign in, sign out, and who is signed in.
 - `wayai 2fa verify` — when a command asks for a two-step code.
@@ -68,6 +69,18 @@ An index of the `wayai` commands: what each is for and when to reach for it. The
 - `wayai use`/`unbind` keep one scope for hubs, bases, communities and case spaces (`wayai use bases/crm`); `wayai bases use`/`unbind` are deprecated aliases for the base axis alone.
 - `wayai records export` writes a record type's records as the NDJSON `wayai bases import run` loads: how records reach production, since a promotion carries config only. `wayai files pull|push` keeps a file type's files as a local folder, data not config, so it writes any base, production included ([bases/files.md](bases/files.md)).
 
+## Asking about an update
+
+When [the check](../SKILL.md#checking-for-updates) finds the CLI or the skill behind, ask one question for both, leaving out the part that is current:
+
+> WayAI has updates: the command line tool (`<installed>` → `<newest>`) and the skill (`<installed>` → `<newest>`). Updating the skill rewrites its files in this project. Update now? **Yes**, **not now**, **always update**, or **only when I ask**.
+
+- **Yes:** run `wayai update` if the CLI is behind. If the skill is, run the action of [state-machine row 1b](../SKILL.md#state-machine) as written, from its `mkdir -p` step to re-reading the refreshed `SKILL.md`. If an update fails, tell the person the error and continue on the installed version (row 1b's halt is for a first install).
+- **Not now**, or nobody there to answer (an unattended run): continue on the installed versions, and do not ask again this session.
+- **Always update** and **only when I ask** are standing answers: the first updates now, and in later sessions without the question; the second updates nothing, and later sessions skip the check. Keep one only in the person's own user-level agent memory or instructions, never in a repository file, where it would answer for every teammate. If your harness has no such place, it holds for this session.
+
+If a later step fails because the installed version is too old, say so and ask then, even after a "not now" or an "only when I ask".
+
 ## Reading a result
 
 Where you read a command's outcome to decide your next step, add `--json`. Eight commands carry this contract: `diff`, `create`, `publish` (alias `sync`), `send-message`, `run-eval`, and `push` and `pull` on a hub (on a base, a community or a case type, `--json` is refused). With `--json`:
@@ -76,7 +89,7 @@ Where you read a command's outcome to decide your next step, add `--json`. Eight
 - **Failure** is `{ "error": { "code", "message" } }` on stdout and a non-zero exit. `code` is the platform's own error code, or one of `confirmation_required`, `not_signed_in`, `invalid_input` and `error`.
 - **It never asks.** A question it would ask without `-y` is the error `confirmation_required`, and nothing was done (`run-eval` excepted: its session is created, not started). Run it again with `-y` only where [Decide vs ask](../SKILL.md#decide-vs-ask) lets you take the step yourself: a push to a preview, yes; a publish, only on the person's yes.
 - **Bad news can still exit 0:** `send-message` exits 0 whatever its `status` (`replied`; `processing`, the reply is still coming: wait, do not resend; `skipped`; `empty_response`; `error`; `quota_exceeded`), and a finished `run-eval` exits 0 whatever its evals scored. Read the document, not the exit code.
-- **Minimum CLI: 0.3.450,** the first version in which all eight carry it. An older CLI lacks it on some of them: the every-session update ([SKILL.md → State machine](../SKILL.md#state-machine) row 1) brings it current.
+- **Minimum CLI: 0.3.450,** the first version in which all eight carry it. An older CLI lacks it on some of them: [offer the update](#asking-about-an-update).
 
 Other commands also take `--json` (`status`, `list`, `alerts`, `conversations`, `analytics`, the data namespaces, …) and print their data as JSON, outside this contract.
 

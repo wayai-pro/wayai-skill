@@ -194,7 +194,7 @@ Secrets are stripped from pulled config files and are never committed — see [c
 
 ## Retries and dead-lettering
 
-Delivery is **at-least-once**: failed deliveries are retried with backoff and dead-lettered after repeated failure. Inspect both directions:
+Delivery is **at-least-once**: failed deliveries are retried with backoff and dead-lettered after repeated failure. An executor that is only busy answers a webhook trigger `429` with `Retry-After`: the delivery is held for up to 24 hours instead of failing ([integrations.md](integrations.md#triggers)). Inspect both directions:
 
 ```bash
 wayai triggers deliveries --base <base> [--status pending|delivered|failed|dead] [--trigger-id <id>]

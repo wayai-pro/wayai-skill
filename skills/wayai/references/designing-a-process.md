@@ -4,6 +4,18 @@ Read this before creating or reshaping a hub that runs a **process**: work with 
 
 **When not to use this:** a simple conversation (questions, support, booking one slot), or work that is mostly negotiation. Good [instructions](agents/prompt-principles.md) and a few [well-shaped tools](agents/tool-principles.md) are enough there.
 
+**The principle: automation, then agent, then person.** Give each step to the lowest level that can do it **and prove the result**.
+
+1. **Automation:** whatever a rule can decide or a script can do. No model types it, counts it or judges it.
+2. **Agent:** what the rules don't cover: reading free text, an exception, a choice that needs context.
+3. **Person:** what the agent can't settle or isn't allowed to decide.
+
+Only the items that need it go up. If 3 of 300 orders are unclear, a person sees those 3, with the facts and the question, not the whole list. Items that must be saved together go up together, as in the [worked example](#worked-example-expense-reports).
+
+This is for task hubs. In a chat hub a customer is waiting for an answer, so it is agent, then person. Even there, an exact step goes to a script or an Action, and an automation can send a scheduled message with no agent.
+
+Today an [automation](automations.md) in a task hub starts the work, and a [gate](automations.md#gates) can stop a run that isn't needed. It doesn't call a tool by itself: the exact steps (a script, a query Action, a [list run](#many-items-a-list-run)) run inside the agent's task. So keep the agent's own part small: run them, report the numbers the platform gives, and hand over what is left.
+
 ## 1. Give each step to the right part
 
 Write the process as numbered steps in plain words, from what starts it to what counts as done. Then give each step one owner:
@@ -66,7 +78,7 @@ tools:
         properties: { sku: { type: string }, quantity: { type: integer, minimum: 0 } } } }
 ```
 
-The script writes `/workspace/stock.jsonl`, one line a product (`{"sku": "A-100", "quantity": 12}`), and prints the count. After a stop midway (a busy shop, the end of the turn), the agent calls `run_list` again with the same file, in this conversation: the rows that took effect are not sent again, and a row whose outcome is unknown goes again only when the answer tells the agent to set `resend`.
+The script writes `/workspace/stock.jsonl`, one line a product (`{"sku": "A-100", "quantity": 12}`), and prints the count. After a stop midway (a busy shop, the end of the turn), the agent calls `run_list` again with the same file, in this conversation: the rows that took effect are not sent again, and a row whose outcome is unknown goes again only when the answer tells the agent to set `resend`. Give `update_stock` a [`list_lookup`](agents/native-tools.md#run_list) (a GET of the product's stock) and WayAI settles such a row from that answer itself, sending it again only when the look-up proves it missing.
 
 ## 3. Make a second run harmless
 
@@ -80,7 +92,7 @@ The same file arrives twice, a turn is interrupted, a person asks again. Give ea
 
 Write the order and the limit of attempts in the instructions. The platform hands a turn that fails or runs out of time to the team, but one that runs out of rounds just ends, with its last calls not run and no word to the team.
 
-1. **Try again**, the same call unchanged, once or twice, for an error that may pass.
+1. **Try again**, the same call unchanged, once or twice, for an error that may pass. The same call of a write whose outcome is unknown is [refused until the agent has looked it up](agents/custom-tools.md#if-the-agent-repeats-a-call).
 2. **The agent** fixes what it may fix: it reads the source again, or asks the sender.
 3. **A person**, after the limit: `transfer_to_team`, saying what was saved, what was not and why.
 
