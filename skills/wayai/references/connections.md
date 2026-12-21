@@ -827,6 +827,8 @@ Connect to any REST API using API key, basic auth, or bearer token authenticatio
 
 **Usage:** A custom-variant (REST API) connection is required before creating custom tools. Each custom tool must reference a connection for authentication.
 
+**Calls per minute in a list** (`calls_per_minute`; in `hub.yaml`, `settings: { calls_per_minute: 30 }`): how fast [`run_list`](agents/native-tools.md#run_list) calls this connection's tools, in each conversation: a whole number from 1 to 600, 60 when unset. Set it below the API's own limit. It counts only a list's rows, not the calls an agent makes one by one, and each conversation keeps its own count. Any other value is refused. The connection's other settings keys are kept as they are.
+
 ### MCP variant (MCP Server)
 
 Connect external MCP (Model Context Protocol) servers to extend agent capabilities.
@@ -859,6 +861,8 @@ Connect to external MCP servers with a Bearer Token or OAuth 2.0 authentication.
 5. Click Save → Tools auto-discovered (OAuth connections complete authorization flow first)
 
 **After setup:** Use the Sync button to refresh available tools when the MCP server is updated.
+
+**Calls per minute in a list** (`calls_per_minute`; in `hub.yaml`, `settings: { calls_per_minute: 30 }`): how fast [`run_list`](agents/native-tools.md#run_list) calls this server's tools, in each conversation: a whole number from 1 to 600, 60 when unset. Set it below the server's own limit. As for a [REST API](#rest-api) connection, only a list's rows count, in each conversation, and any other value is refused.
 
 **Hosted agents** (`Claude Agent (Managed)`): assign the server's tools to a hosted agent as to any agent ([`tools.mcp`](agents/native-tools.md#mcp-tools)). WayAI runs each call with the connection's own credential (an OAuth token is refreshed when it is about to expire, as for every agent), so no MCP credential ever reaches Anthropic; on a connection [each person signs in to](#referencing-an-organization-connection) a call is made only as the person whose own conversation it is, on a tool marked `kind: read`, as for every agent. A hosted agent always gets the connection's synced tool catalog, never the server's live schema, so re-sync (`wayai sync-mcp --connection <name>`, or **Sync MCP tools**) after the server changes a tool.
 

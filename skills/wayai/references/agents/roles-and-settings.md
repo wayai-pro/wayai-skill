@@ -320,9 +320,30 @@ Notes:
 - A push or a save of an agent that has a connection refuses a value outside the range. One stored another way, such as in an experiment arm, runs at 50 when it is above 50, and at the default when it is not a whole number of at least 1.
 - An advisor answering `consult_agent` and a monitor on `user_message` run inside another agent's turn and always keep the default. A hosted agent's rounds are its provider's: `Claude Agent (Managed)` has no such setting.
 
+### Closing with open list rows (all LLM connectors)
+
+| Setting | Values | Default | Effect |
+|---|---|---|---|
+| `check_lists_before_close` | `true` / `false` | `false` | Refuses the agent's close while rows of its lists ([`run_list`](native-tools.md#run_list)) are unknown or not sent. |
+| `check_lists_guarded_outcomes` | list of outcome slugs, at most 20 | none | The closing outcomes it refuses; none named, every close. |
+| `check_lists_block_on_refused` | `true` / `false` | `false` | Refused rows keep the close refused too. |
+
+```yaml
+settings:
+  check_lists_before_close: true
+  check_lists_guarded_outcomes: [stock_updated]   # a success outcome; a failure outcome still closes
+```
+
+Notes:
+- WayAI counts the rows, as the agent's lists left them: a row whose outcome is unknown, one never sent, and, with `check_lists_block_on_refused`, one the other system refused. A row a later call settled no longer counts.
+- A refused close writes nothing: the agent is told what is open and how to finish it (`run_list` again with the same file, or one direct call of the same tool), or else to transfer the conversation to a person. From its second refusal in a turn it is told only to transfer. An agent without `transfer_to_team` is told instead to tell the customer that a person will close the conversation.
+- A close with no outcome is checked only when `check_lists_guarded_outcomes` names none.
+- Only the agent's own close in a native turn is checked. A person's close, a close for inactivity and a hosted agent's close are not. Every close that leaves rows open, checked or not, leaves the team a note with the counts.
+- A push or a save refuses an outcome that is not one of the hub's kanban outcomes ([kanban.md](../kanban.md#outcomes)), and a value of the wrong type. An outcome the setting already names stays when a later edit of the kanban drops it: it just never matches, and a save or push of the agent keeps it.
+
 ### Code sandbox (all LLM connectors)
 
-Lets the agent run code with the sandbox native tools, `bash`, `copy_to_sandbox` and `copy_from_sandbox` (add them under the agent's tools; see [Native Tools › Code Sandbox Tools](native-tools.md#code-sandbox-tools)). With them the agent edits the files customers send (spreadsheets, Word and PowerPoint documents, PDFs and images), and the documents of its Base Toolset, through Python libraries the sandbox already has, with no network needed: WayAI copies each file in and out, and a document goes back through the toolset with its version check. The sandbox is a disposable Linux container: the conversation's, or the agent's own (`sandbox_scope`, below). It starts on the first command, keeps its files between commands, and ends after 10 minutes without use, 60 minutes in all, or when the conversation closes. The next command then starts a new one with the files under `/workspace` from the last save (made at the end of each turn that ran a command, and when a sandbox stops), but nothing that was running (see [Native Tools › bash](native-tools.md#bash) for what is kept).
+Lets the agent run code with the sandbox native tools, `bash`, `copy_to_sandbox`, `copy_from_sandbox` and `run_list` (add them under the agent's tools; see [Native Tools › Code Sandbox Tools](native-tools.md#code-sandbox-tools)). With them the agent edits the files customers send (spreadsheets, Word and PowerPoint documents, PDFs and images), and the documents of its Base Toolset, through Python libraries the sandbox already has, with no network needed: WayAI copies each file in and out, and a document goes back through the toolset with its version check. The sandbox is a disposable Linux container: the conversation's, or the agent's own (`sandbox_scope`, below). It starts on the first command, keeps its files between commands, and ends after 10 minutes without use, 60 minutes in all, or when the conversation closes. The next command then starts a new one with the files under `/workspace` from the last save (made at the end of each turn that ran a command, and when a sandbox stops), but nothing that was running (see [Native Tools › bash](native-tools.md#bash) for what is kept).
 
 | Setting | Values | Default | Effect |
 |---|---|---|---|

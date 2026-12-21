@@ -124,6 +124,7 @@ A new tool left on the default configuration takes its `name` from Tool Name (`M
 | `idempotency_header` | A header your API reads to recognize a repeated request (e.g. `Idempotency-Key`). A write's call (any method but GET, HEAD, OPTIONS) that the platform records sends a key in it, unique to that call, so your API can tell a repeat of the call from a new one. A header name: letters, digits and dashes, at most 64; not one the platform sets (`Authorization`, `Content-Type`, `Host`, `Cookie`, …). The key replaces a `tool_headers` entry of the same name. See [If a call is interrupted](#if-a-call-is-interrupted). |
 | `replay_override` | `rerun` or `reconcile`: what may follow a call of this tool whose outcome was lost, when you know better than its method. See [If a call is interrupted](#if-a-call-is-interrupted). |
 | `irreversible` | When `true`, a call whose outcome was lost is never repeated automatically: a person decides. Default `false`. |
+| `run_over_list` | When `true`, an agent that holds [`run_list`](native-tools.md#run_list) may call this tool once for each row of a file in its code sandbox. Default `false`, and an entry without the key turns it off. The **Run over a list** switch in the tool's form. Turn it on only for a tool that is safe to call many times in a row. A tool with `irreversible: true` or `composed_tools` is never run over a list, whatever this says. How fast the rows go is its connection's [`calls_per_minute`](../connections.md#rest-api). |
 
 ### If a call is interrupted
 
@@ -225,6 +226,13 @@ tools:
       path: /refunds
       connection: shop-api
       irreversible: true                    # never run again on its own after a lost call
+    - name: update_stock
+      description: Set one product's stock
+      method: put
+      path: /products/{{sku}}/stock
+      connection: shop-api
+      idempotency_header: Idempotency-Key
+      run_over_list: true                   # run_list may call it once for each row of a file
 ```
 
 ### tool_config Schema

@@ -16,7 +16,7 @@ Write the process as numbered steps in plain words, from what starts it to what 
 | An exception the rules don't cover | The agent, with instructions for the cases you know |
 | Risk or doubt (money, law, a promise, an unclear case) | A person: `transfer_to_team`, with the facts and the question |
 
-**Keep the script where its agent can run it.** A sandbox that agents share has only the skills all of them have: link the skill to each, or set [`sandbox_scope: agent`](agents/roles-and-settings.md#code-sandbox-all-llm-connectors) on its agent. `wayai push` warns when a skill is left out.
+**Keep the script where its agent can run it.** A sandbox that agents share has only the skills all of them have: link the skill to each, or set [`sandbox_scope: agent`](agents/roles-and-settings.md#code-sandbox-all-llm-connectors) on its agent. `wayai push` warns when a skill with a script (a file under its `scripts/` folder) is left out.
 
 **Never leave to a model:** arithmetic, counting, and the claim that everything was saved. In a test where agents typed 300 records one by one, some finished runs lost records, and every one of those still reported "300 saved, 0 missing".
 
@@ -28,9 +28,45 @@ Write the process as numbered steps in plain words, from what starts it to what 
 
 The reply, the board status and the agent's own count are claims; the comparison is the proof. It proves only what it compares, so compare the ids and totals that matter: a name copied wrong still passes a count.
 
-**How many items one task suits.** The agent that works a task is a pilot, and a pilot saves one record per call: it can't hold a toolset's [`batch`](connections.md#base-toolset). It may send several calls in a round, for at most 50 rounds a turn ([`max_tool_rounds`](agents/roles-and-settings.md#tool-rounds-per-turn-all-llm-connectors), 10 by default). Plan for tens of items, not hundreds, and prove the count whatever the number. For more:
+**How many items one task suits.** The agent that works a task is a pilot, and a pilot saves one record per call: it can't hold a toolset's [`batch`](connections.md#base-toolset). It may send several calls in a round, for at most 50 rounds a turn ([`max_tool_rounds`](agents/roles-and-settings.md#tool-rounds-per-turn-all-llm-connectors), 10 by default). Typed call by call, plan for tens of items, not hundreds, and prove the count whatever the number. For more:
+- **A list run**, when a script can write every call: [below](#many-items-a-list-run).
 - **One task per item**, when the source can send items apart: a [webhook trigger](automations.md#webhook-triggers), or the [API channel](connections.md#api-channel) with an `external_ref` per item.
 - **No agent**, for a large file that needs no judgment: a person or a job runs [`wayai bases import run`](bases/records.md#bulk-import).
+
+### Many items: a list run
+
+When the script can write each call's arguments, let the platform send them: the script writes one row per item to a file in the sandbox, and the agent calls [`run_list`](agents/native-tools.md#run_list) with the tool, the file, the field that names each item, and the count the script printed. Up to 300 rows a list and 900 a turn. The whole list is checked before the first row goes, rows already saved by this conversation are not sent again, and the answer counts the rows, so the model types no call and counts nothing.
+
+1. **Open the tool to lists:** `run_over_list: true` on that tool (a [custom tool](agents/custom-tools.md) or an [MCP tool](agents/native-tools.md#mcp-tools)), only one that is safe to call many times in a row. A tool marked `irreversible: true` never runs over a list.
+2. **Set the pace** below the other system's limit: its connection's [`calls_per_minute`](connections.md#rest-api), 60 when unset. At 60, 300 rows take five minutes, which must fit in the turn.
+3. **Key each row** by the item's stable id (step 3 below), never a line number.
+4. **Prove the result** as above: the answer says what the tool accepted, not what was saved.
+5. **Keep the success close for a finished list:** [`check_lists_before_close`](agents/roles-and-settings.md#closing-with-open-list-rows-all-llm-connectors) with your success outcome in `check_lists_guarded_outcomes` refuses that close while rows are unknown or not sent.
+
+```yaml
+# hub.yaml
+connections:
+  - { name: shop-api, type: Tool, service: REST API, authentication_type: api_key, base_url: https://api.example.com,
+      settings: { calls_per_minute: 120 } }   # the shop allows 150 a minute
+---
+# agents/stock-clerk.yaml; its .md says: "Run the skill's script on the file, then run_list update_stock over
+# /workspace/stock.jsonl with key sku and expected_rows the script's count. Report the answer's numbers as they are."
+settings: { code_execution_enabled: true }
+tools:
+  native: [copy_to_sandbox, bash, run_list]
+  custom:
+    - name: update_stock
+      description: Set one product's stock
+      method: put
+      path: /products/{{sku}}/stock
+      connection: shop-api
+      idempotency_header: Idempotency-Key
+      run_over_list: true
+      config: { name: update_stock, description: Set one product's stock, parameters: { type: object, required: [sku, quantity],
+        properties: { sku: { type: string }, quantity: { type: integer, minimum: 0 } } } }
+```
+
+The script writes `/workspace/stock.jsonl`, one line a product (`{"sku": "A-100", "quantity": 12}`), and prints the count. After a stop midway (a busy shop, the end of the turn), the agent calls `run_list` again with the same file, in this conversation: the rows that took effect are not sent again, and a row whose outcome is unknown goes again only when the answer tells the agent to set `resend`.
 
 ## 3. Make a second run harmless
 
