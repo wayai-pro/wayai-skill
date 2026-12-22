@@ -158,10 +158,10 @@ json_schema:
 **Person ids.** A person field holds **person ids**: `prs_` followed by 52 letters and digits, one per
 WayAI account and organization. The same person has a different id in each organization, so two
 organizations' bases cannot tell they are the same person, and an id never changes. Customers and team
-members get ids the same way. An organization admin sees each person's id:
+members get ids the same way. An organization admin gets each person's id:
 
 - in the app, beside each organization member (Settings → Organization), each hub admin and each team
-  member who accepted their invite (the hub's Users tab), with a copy button;
+  member who accepted their invite (the hub's Users tab), a button that copies it;
 - in the app, in a conversation's user context, its customer's id when WayAI can prove who the customer
   is ([Person links and the deny list](#person-links-and-the-deny-list)), with a copy button;
 - in [`wayai access explain`](#wayai-access-explain), for the person explained.

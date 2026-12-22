@@ -114,7 +114,7 @@ A new tool left on the default configuration takes its `name` from Tool Name (`M
 |-------|-------------|
 | `tool_name` | The name the agent calls the tool by: the `name` in `tool_config` |
 | `tool_method` | HTTP method: GET, POST, PUT, DELETE, PATCH |
-| `tool_path` | URL path — either relative to connection base_url (e.g., `/orders/{{order_id}}`) or a full URL (e.g., `https://api.example.com/orders`). Full URLs are used as-is, ignoring base_url. A connection's credential is only ever sent to its base URL's origin (scheme, host and port), never past a redirect off it: on a connection that holds a credential, creating a tool whose URL leaves that origin, or editing a tool's path or connection so that it does, is refused (UI or `wayai push`); an existing such tool can still be edited in every other field, and its calls go out without the credential. A connection with no base URL takes no such tool — nor does one whose base URL has no fixed host (a `{{placeholder}}` host, or no `https://` or `http://` scheme), which has no origin, so its credential is sent nowhere. Publishing, syncing or replicating a hub copies an existing such tool as it is, and its calls go out without the credential. Supports `{{placeholders}}` |
+| `tool_path` | URL path — either relative to connection base_url (e.g., `/orders/{{order_id}}`) or a full URL (e.g., `https://api.example.com/orders`). Full URLs are used as-is, ignoring base_url. A connection's credential is only ever sent to its base URL's origin (scheme, host and port), never past a redirect off it: on a connection that holds a credential, creating a tool whose URL leaves that origin, or editing a tool's path or connection so that it does, is refused (UI or `wayai push`); an existing such tool can still be edited in every other field, and its calls go out without the credential, or are refused when their address or body takes it ([A placeholder with no value](#a-placeholder-with-no-value)). A connection with no base URL takes no such tool — nor does one whose base URL has no fixed host (a `{{placeholder}}` host, or no `https://` or `http://` scheme), which has no origin, so its credential is sent nowhere. Publishing, syncing or replicating a hub copies an existing such tool as it is, and its calls are treated the same way. Supports `{{placeholders}}` |
 | `tool_config` | OpenAI function schema (auto-generated or custom) |
 | `tool_headers` | Additional headers array: `[{key, value}]`. Sent only to the host `tool_path` or the base URL fixes, never one an agent fills in. A redirect to another origin goes on without them and without the connection's headers; a redirect that would resend the body there is refused. |
 | `tool_body_format` | Body encoding: `json` (default) or `form` (`application/x-www-form-urlencoded`) |
@@ -125,7 +125,7 @@ A new tool left on the default configuration takes its `name` from Tool Name (`M
 | `replay_override` | `rerun` or `reconcile`: what may follow a call of this tool whose outcome was lost, when you know better than its method. See [If a call is interrupted](#if-a-call-is-interrupted). |
 | `irreversible` | When `true`, a call whose outcome was lost is never repeated automatically: a person decides. Default `false`. |
 | `run_over_list` | When `true`, an agent that holds [`run_list`](native-tools.md#run_list) may call this tool once for each row of a file in its code sandbox. Default `false`, and an entry without the key turns it off. The **Run over a list** switch in the tool's form. Turn it on only for a tool that is safe to call many times in a row. A tool with `irreversible: true` or `composed_tools` is never run over a list, whatever this says. How fast the rows go is its connection's [`calls_per_minute`](../connections.md#rest-api). |
-| `list_lookup` | How WayAI settles a row of a list whose answer was lost, by calling a tool of the same agent that only reads: `tool`, `arguments` (each of its arguments from a field of the row), `found` (the field of its answer that proves the record) and, optionally, `absent` (`not_found` or `empty`). See [`run_list`](native-tools.md#run_list). An entry without the key clears it. The **Look-up for rows whose answer was lost** field in the tool's form, as JSON. |
+| `list_lookup` | How WayAI settles a call whose answer was lost, by calling a tool of the same agent that only reads: `tool`, `arguments` (each of its arguments from a field of the row, or of the call), `found` (the field of its answer that proves the record) and, optionally, `absent` (`not_found` or `empty`). It serves a list's rows (see [`run_list`](native-tools.md#run_list)) and the agent's own calls of the tool ([below](#a-look-up-of-a-lost-answer)), with `run_over_list` on or off. An entry without the key clears it. The **Look-up for rows whose answer was lost** field in the tool's form, as JSON; the form shows it under the **Run over a list** switch while that is on or the field is set. |
 
 ### If a call is interrupted
 
@@ -229,12 +229,30 @@ tools:
       connection: shop-api
       idempotency_header: Idempotency-Key
       run_over_list: true                   # run_list may call it once for each row of a file
-      list_lookup:                          # how WayAI settles a row whose answer was lost
+      list_lookup:                          # how WayAI settles a call whose answer was lost (below)
         tool: get_stock                     # a GET tool of the same agent
         arguments: { sku: sku }             # its argument: the row's field
         found: data.sku                     # present in its answer: the row took effect
         absent: not_found                   # its 404: the row did not, and is sent again
 ```
+
+### A look-up of a lost answer
+
+When the answer of an agent's own call of a tool that writes is lost (it timed out, your API answered 5xx), and the tool
+has a `list_lookup`, WayAI runs that look-up once, right away, with the values the call was sent with, before the agent
+is told anything:
+
+- **Found** (a value at `found`): the call took effect. The agent is told so, with what was found, and the call counts as
+  done, as if your API had answered it.
+- **Anything else** (an error, no answer in time, or a record not there): nothing changes. The call's outcome stays
+  unknown, and a repeat is treated as below. A record not there proves nothing yet, `absent` or not: your API may still
+  be acting on a request whose answer was lost, a slow one above all, as for a list's row right after its answer was
+  lost.
+
+It never runs when the look-up's tool no longer only reads or the agent no longer holds it, when the call has no value
+for one of its arguments, or when the call's answer came back. It waits at most 10 seconds in a chat hub, where someone
+may be waiting for the answer, and 30 seconds in a task hub, and never into the last 90 seconds of the turn, which are
+kept for the agent's answer. It is an ordinary call of the look-up's tool, inside the turn.
 
 ### If the agent repeats a call
 
@@ -350,9 +368,56 @@ Placeholders are replaced at runtime in URLs, headers, query params, and body.
 - **URL/Path:** `/orders/{{order_id}}/status`
 - **Headers:** `Authorization: Bearer {{api_key}}`
 - **Query params:** `?token={{api_key}}&id={{order_id}}`
-- **Body params:** Merge additional params with AI-provided body
+- **Body params:** in any field's value, at any depth: `{ "order": { "ref": "{{order_id}}" } }`. They are merged with the AI-provided body
 
 A tool's configured query and body params can hold a literal key, so, like `tool_headers`, they are sent only to the host `tool_path` or the base URL fixes, never one an agent fills in: a call to such a host goes out with only what the agent gave. A redirect to another origin never carries them: query params are not added to it, and a redirect that would resend the body there is refused.
+
+### A placeholder with no value
+
+An argument has no value when the agent leaves it out or gives `null`. An empty text, `0` and `false` are values, and are sent. A `{{placeholder}}` with no value is never sent as text:
+
+- **An optional argument that is the whole value of a query parameter or of a body field** leaves that parameter or field out, and the rest is sent. In a list, it leaves that element out.
+- **In the base URL or the path, beside other text (`"Order {{id}}"`), or for an argument your schema requires,** the call is refused before anything is sent, and the agent is told which value is missing.
+- **A credential (`{{api_key}}`) the connection does not hold, or may not send to that host,** refuses the call. An administrator must correct the tool or its connection.
+- **A plain name that is neither an argument of the tool nor a credential** (`{{ordr_id}}`) refuses the call, naming it. When the tool has no schema, or one that names no argument, WayAI cannot tell a mistake: each plain name counts as an optional argument, unless the schema says it takes none (`additionalProperties: false`).
+
+A header with such a placeholder is left out, and the call is sent.
+
+**In the query**, `path: /orders?status={{status}}&page={{page}}`:
+
+| The agent gives | Sent |
+|---|---|
+| `status: open`, `page: 2` | `/orders?status=open&page=2` |
+| `status: open` | `/orders?status=open` |
+| nothing | `/orders` |
+
+**In the body**, at any depth, `body_params: { order: { id: "{{order_id}}", note: "{{note}}" } }`:
+
+| The agent gives | `order` as sent |
+|---|---|
+| `order_id: A1`, `note: Ring twice` | `{ "id": "A1", "note": "Ring twice" }` |
+| `order_id: A1` | `{ "id": "A1" }` |
+
+A list or an object fills a body field that is only its placeholder, as itself (in a form, as its JSON). Anywhere else it is no usable value, and the call is refused.
+
+#### Sending another API's own placeholders
+
+In `query_params`, `body_params` and the query written into a path, write another API's placeholder with spaces inside the braces. It is sent exactly as written. An email campaign tool, whose mail API fills each recipient's name:
+
+```yaml
+body_params:
+  subject: "Hi {{ first_name }}, your order is on its way"
+```
+
+A form that is not a plain name (letters, digits and `_`, not starting with a digit), such as `{{contact.name}}` or `{{1}}`, is sent as written too. The name of one of the tool's arguments or of a credential, with spaces (`{{ order_id }}`), is refused as a mistake: write it without spaces. In the base URL and the path before `?`, no placeholder is sent as text.
+
+#### Body params stored as text
+
+A tool whose fixed body params were stored as text that is not JSON is refused the same way on every call. A push takes `body_params` only as an object.
+
+### Large answers
+
+WayAI reads up to 4 MiB of an answer, and an agent on a model connection gets it whole. A [hosted agent](#hosted-agents) gets at most the first 100,000 characters of one, with a notice when it was cut, and a `run_list` 8,000 of each call's. Of an answer over 4 MiB, an error's included, the agent gets no more than the first 96 KiB, after a notice that it was cut. The call still counts as it was answered: a write your API accepted took effect and is not repeated. A `composed_tools` entry that reads the answer (`result`, `result.X`, `success_path`) does not run on a cut one, and the others do. A tool that can answer more than its agent gets needs an argument to ask for less, such as a filter or a page.
 
 ### Reading values back
 

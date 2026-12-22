@@ -335,7 +335,7 @@ settings:
 ```
 
 Notes:
-- WayAI counts the rows, as the agent's lists left them: a row whose outcome is unknown, one never sent, and, with `check_lists_block_on_refused`, one the other system refused. A row a later call settled no longer counts.
+- WayAI counts the rows, as the agent's lists left them: a row whose outcome is unknown, one never sent, and, with `check_lists_block_on_refused`, one the other system refused. A row a later call settled no longer counts, nor a row of a list a person canceled: what it did not send is left to the team.
 - A refused close writes nothing: the agent is told what is open and how to finish it (`run_list` again with the same file, or one direct call of the same tool), or else to transfer the conversation to a person. From its second refusal in a turn it is told only to transfer. An agent without `transfer_to_team` is told instead to tell the customer that a person will close the conversation.
 - A close with no outcome is checked only when `check_lists_guarded_outcomes` names none.
 - Only the agent's own close in a native turn is checked. A person's close, a close for inactivity and a hosted agent's close are not. Every close that leaves rows open, checked or not, leaves the team a note with the counts.
