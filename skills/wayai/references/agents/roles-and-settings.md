@@ -341,6 +341,29 @@ Notes:
 - Only the agent's own close in a native turn is checked. A person's close, a close for inactivity and a hosted agent's close are not. Every close that leaves rows open, checked or not, leaves the team a note with the counts.
 - A push or a save refuses an outcome that is not one of the hub's kanban outcomes ([kanban.md](../kanban.md#outcomes)), and a value of the wrong type. An outcome the setting already names stays when a later edit of the kanban drops it: it just never matches, and a save or push of the agent keeps it.
 
+### When a list ends after its turn (all LLM connectors)
+
+When a list ([`run_list`](native-tools.md#run_list)) goes on after its turn, these say how the customer hears of its end.
+
+| Setting | Values | Default | Effect |
+|---|---|---|---|
+| `list_end_turn` | `true` / `false` | `false` | When a list this agent left to go on ends, the agent gets a turn to tell the customer and finish the rows not done. |
+| `list_end_template_id` | an approved WhatsApp template's id, at most 64 characters | none | Sent, with no variables, when such a list ends after the 24-hour window has closed. |
+
+```yaml
+settings:
+  list_end_turn: true
+  list_end_template_id: "1234567890"   # a template with no variables
+```
+
+Notes:
+- **Off** (the default), WayAI tells the customer itself, in the hub's language: that all the items are done; how many of the total are done, and that the team will look at the rest; or, with none done, that the items could not be processed and the team will look at them. Done counts rows sent and accepted, rows accepted by an earlier list, and rows a look-up found. When one turn left several lists to go on, each message says which it is: "(list 2 of 3)". With rows not done, the conversation goes to the team.
+- **On**, the agent's turn is told how the list ended, by WayAI's count, with its results file and how to finish the rest. It runs only while that agent still holds the conversation and the channel takes a message now; otherwise WayAI tells the customer as when off. If the conversation goes to the team before the turn runs (another list's end, say), the turn is not run or billed, and the team's note says the customer was not told. A list the agent sends in that turn and leaves to go on may give it one more such turn: two in a row at most, after which WayAI tells the customer and the conversation goes to the team.
+- Rows whose result is unknown go to a person, as WayAI's message says, unless the tool declares a look-up ([`list_lookup`](custom-tools.md#a-look-up-of-a-lost-answer)) that can settle them. Then the agent's turn is given as for any other rows not done, and its next `run_list` over the same file looks them up first.
+- **Outside the 24-hour window**, WhatsApp gets the template, and the next turn after the customer's reply is told how the list ended. With no template, on Instagram, and on email, the customer is not told and the conversation goes to the team, as it does when a message cannot be sent.
+- Nothing is said when a close, a transfer, a claim, a cancel or the organization's used-up operations ended the list.
+- The team gets a note of what the customer was told. WayAI's message and the template bill nothing more than the list did; the agent's turn bills as a turn.
+
 ### Code sandbox (all LLM connectors)
 
 Lets the agent run code with the sandbox native tools, `bash`, `copy_to_sandbox`, `copy_from_sandbox` and `run_list` (add them under the agent's tools; see [Native Tools › Code Sandbox Tools](native-tools.md#code-sandbox-tools)). With them the agent edits the files customers send (spreadsheets, Word and PowerPoint documents, PDFs and images), and the documents of its Base Toolset, through Python libraries the sandbox already has, with no network needed: WayAI copies each file in and out, and a document goes back through the toolset with its version check. The sandbox is a disposable Linux container: the conversation's, or the agent's own (`sandbox_scope`, below). It starts on the first command, keeps its files between commands, and ends after 10 minutes without use, 60 minutes in all, or when the conversation closes. The next command then starts a new one with the files under `/workspace` from the last save (made at the end of each turn that ran a command, and when a sandbox stops), but nothing that was running (see [Native Tools › bash](native-tools.md#bash) for what is kept).

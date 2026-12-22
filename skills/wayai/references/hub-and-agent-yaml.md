@@ -163,7 +163,7 @@ skills:
 
 For full agent options (settings per connector, `additional_context_template`, `response_format`, file handling, native tool params, custom tool fields, `composed_tools`, placeholders), see [`references/agents/`](agents/).
 
-**Functions** (`functions/<slug>.yaml` + `.md`, and an agent's `tools.functions`) are not available yet: see [`references/functions.md`](functions.md).
+**Functions** (`functions/<slug>.yaml` + `.md`, and an agent's `tools.functions`): see [`references/functions.md`](functions.md).
 
 **Evaluation variables** — `conversation_evaluator` / `message_evaluator` agents carry an `evaluation_variables` list (the structured fields they emit per conversation/message, which become `data.variables.*` in Analytics), round-tripped via pull/push. See [`references/agents/roles-and-settings.md`](agents/roles-and-settings.md#evaluation-variables). A `monitor` declares the fields its `flag_conditions` and `rules` read in the same list; those feed its conditions only, never Analytics ([Monitor Configuration](agents/roles-and-settings.md#monitor-configuration-monitor-only)).
 

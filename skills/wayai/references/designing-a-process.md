@@ -54,6 +54,7 @@ When the script can write each call's arguments, let the platform send them: the
 3. **Key each row** by the item's stable id (step 3 below), never a line number.
 4. **Prove the result** as above: the answer says what the tool accepted, not what was saved.
 5. **Keep the success close for a finished list:** [`check_lists_before_close`](agents/roles-and-settings.md#closing-with-open-list-rows-all-llm-connectors) with your success outcome in `check_lists_guarded_outcomes` refuses that close while rows are unknown or not sent.
+6. **Choose who tells the customer** of a list that goes on after its turn: WayAI's own message by default, or the agent's turn with [`list_end_turn`](agents/roles-and-settings.md#when-a-list-ends-after-its-turn-all-llm-connectors); on WhatsApp, a `list_end_template_id` for an end after the 24-hour window.
 
 ```yaml
 # hub.yaml

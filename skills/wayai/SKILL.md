@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.835
+version: 7.0.840
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -112,10 +112,6 @@ End with a three-line report, with no file location and no word about commits, a
 | Voice calls — Realtime connection, `pilot_voice` agent, `call_utterance` steering monitor | CLI (`wayai push`) or UI — see [`references/calls.md`](references/calls.md) |
 | Call evals — call-mode text runs, scored machine calls | CLI (`wayai run-eval --call-mode`, `wayai eval call`) — see [`references/evals.md`](references/evals.md#call-evals-voice-calls) |
 | List eval scenarios / raw SQL over eval results | CLI (`wayai evals`, `wayai evals sql`) |
-| Capture production conversation as eval | CLI (`wayai eval capture <conversation_id>`) |
-| Capture production conversation as a journey (full multi-turn transcript) | CLI (`wayai eval journey capture <conversation_id>`) |
-| Stop a running eval session | CLI (`wayai eval session stop <session_id>`) |
-| Delete eval session(s) / run history | CLI (`wayai eval session delete <session_id>`, or `--all` for every session on the hub) |
 | Bug reporting | CLI (`wayai report create`) |
 | Workspace discovery | CLI (`wayai list`) |
 | Communities — list an organization's, read / rotate / turn off a join link, read the stats, the access list (whom an invite-only community admits) and the tiers each entry gives, in any community | CLI (`wayai communities`, browser sign-in only) or UI — see [`references/communities.md`](references/communities.md) |
@@ -534,6 +530,7 @@ One reference per domain, in hub navigation order; when to open one: [How to use
 | **Agents** | [`references/agents/tool-principles.md`](references/agents/tool-principles.md) | Designing a tool surface a fallible agent calls reliably — surface curation > validation > prompt, one-tool-one-intent, fail-loud, guarded atomic ops |
 | **Agents** | [`references/agents/instructions.md`](references/agents/instructions.md) | Placeholder syntax (`{{now()}}`, `{{state()}}`, etc.) for `agents/<slug>.md` |
 | **Agents** | [`references/agents/prompt-principles.md`](references/agents/prompt-principles.md) | Placing & structuring context for reliable execution — context-to-slot-lifetime, cache hygiene, state vs tool-history, flow-before-style, positive framing, voice as its own section |
+| **Functions** | [`references/functions.md`](references/functions.md) | Files, grants, each `outcome`, the hub's Functions tab |
 | **Kanban** | [`references/kanban.md`](references/kanban.md) | Kanban field specs: flags, transitions, followups, additional-context schema/instructions, lanes, constraint matrix, warnings |
 | **States** | [`references/states.md`](references/states.md) | State JSON Schemas, scope, agent read/write, initial values |
 | **Skills** | [`references/skills.md`](references/skills.md) | Skills (`skills:`, `skills/<skill_name>/`), agent linkage, converting a folder pulled before skills, provider sync (`wayai sync-skills`) |
