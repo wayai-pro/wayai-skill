@@ -133,6 +133,11 @@ tools:
     - type: team
       tool: transfer_to_team
       target: Tier 2 Support
+    # Ask a team a question; its answer is information, never an approval (agents/native-tools.md#ask_team).
+    - type: team
+      tool: ask_team
+      target: Finance
+      options: [Approve, Decline]   # optional; also deadline_hours, end_turn
     # Hub-as-agent: hand a self-contained request to ANOTHER hub in this org.
     # `target` is a PRODUCTION (published) hub name. context_boundary is required
     # reading — see references/agents/native-tools.md#delegate_to_hub.

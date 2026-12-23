@@ -112,6 +112,31 @@ The target hub and the context boundary are **admin configuration on the tool**,
 - Usable **only inside a consult thread** — the thread is where the answer is delivered. Delivery is idempotent (a redelivered result is posted once), and a result arriving after the conversation closed is dropped, with the thread recorded as `cancelled_at_close`.
 - **v1 is config-as-code**: the Platform UI's tool "Add" grid omits this tool (it cannot yet collect a target hub or a `context_boundary`); assign it with `wayai push`. An already-assigned instance still shows and toggles in the UI.
 
+### ask_team
+
+Ask a team of this hub a question, and read its answer. **Asynchronous:** the tool returns as soon as the team is asked; the agent tells the person it is checking and ends its turn. Its answer is **information, never an approval of a call**: a tool that must not run without a person's yes is held by an [approval rule](../approvals.md). The question waits on the team's Approvals page as an approval request does, answered by a member of the team who was on it before it was asked, never by the conversation's customer.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `question` | string | To ask | The question, at most 2,000 characters |
+| `options` | string[] | No | Up to 6 short answers, each named once (at most 200 characters). Ignored when the tool fixes its own |
+| `approval_request_id` | string | To read | Alone, reads the answer of a question this conversation asked |
+
+The team and the question's settings are **yours, on the tool**, not the model's. In YAML:
+
+```yaml
+- type: team
+  tool: ask_team
+  target: Finance            # a team of this hub
+  options: [Approve, Decline] # optional: the only answers (2 to 6); omit to take the agent's, or a written answer
+  deadline_hours: 24         # optional: default the platform's (48), at most its maximum
+  end_turn: true             # optional: the answer, or its deadline passing, gives the agent one turn
+```
+
+- Assign it to a **pilot-track** agent (`pilot`, `pilot_specialist`); a push refuses it on any other role, on `type:` other than `team`, and refuses `options`, `deadline_hours` or `end_turn` on any other tool. The Platform UI's "Add" grid omits it; assign it with `wayai push`.
+- **The answer comes back** as a team note in the conversation and, when it comes, in the next turn's notice naming the `approval_request_id`; the agent reads it with `ask_team` sending only that id. With `end_turn: true` the answer, or the deadline, gives the agent one turn while it still holds the conversation; without it, a later turn is told.
+- **Refused, nothing asked:** in a conversation another hub delegated, outside a turn, while Approvals is not on for the hub, past the limits on requests waiting in a conversation, for a customer or on a hub, or when no one on the team could answer it (`no_decider`: its only members are the conversation's customer, are disabled, or joined after it was asked), so put on the team someone who decides. In an evaluation run it asks nothing and says so (`not_asked_in_eval`).
+
 ### start_consult_thread
 
 Ask the **consultant configured on the tool** a question, in a consult thread the support team can see. The target is admin configuration — the model supplies only the question.
@@ -436,11 +461,11 @@ Copy a file out of the sandbox into the conversation, so what commands produced 
 
 Call one of the agent's own tools once for each row of a file in the sandbox, instead of the model typing each call. The agent writes the file with `bash` (a JSON array, or one JSON object per line), each row exactly the arguments it would pass to the tool, and names the tool, the file, the field that names each row's record, and how many rows it expects. Use it when an agent must send tens or hundreds of items a script prepared: the platform sends them, and counts what came back.
 
-**Which tools.** Only a [custom tool](custom-tools.md) or an [MCP tool](#mcp-tools) of the agent's that you opened to lists: `run_over_list: true` in its YAML, or the **Run over a list** switch in its form or on its card. Never a native tool, a tool with `irreversible: true`, or a custom tool with `composed_tools`. A tool turned off, or closed to lists, is not run over a list again: a list already sending goes on until it ends, and one a restart cut stops.
+**Which tools.** Only a [custom tool](custom-tools.md) or an [MCP tool](#mcp-tools) of the agent's that you opened to lists: `run_over_list: true` in its YAML, or the **Run over a list** switch in its form or on its card. A [function](../functions.md#over-a-list) given with `run_over_list: true`, where function lists are on. Never a native tool, a tool with `irreversible: true`, or a custom tool with `composed_tools`. A tool turned off, or closed to lists, is not run over a list again: a list already sending goes on until it ends, and one a restart cut stops.
 
 **Before anything is sent**, the whole list is checked: at most 300 rows and 1 MB, as many rows as `expected_rows` says, each row's key present and different from every other row's, and each row's arguments valid for the tool's parameters (a tool that does not describe its parameters cannot run over a list). One wrong row refuses the whole list, and the answer names the rows at fault. The list must also fit in the time the turn has left, at the tool's pace; if it doesn't, nothing is sent, the agent is told to send fewer or leave the list for a later turn, and the list counts as refused.
 
-**While it runs**, rows go one at a time, in order. A web or MCP tool's rows go no faster than its connection's [`calls_per_minute`](../connections.md#rest-api) (60 when unset), counted in each conversation. A system that answers it is busy is waited for, as long as it asks when it says, and the list stops when it asks for longer than the list may wait. The list stops after a row whose outcome is unknown, and when the conversation closes or moves to another agent or team.
+**While it runs**, rows go one at a time, in order (a function's six at a time: see [Over a list](../functions.md#over-a-list)). A web or MCP tool's rows go no faster than its connection's [`calls_per_minute`](../connections.md#rest-api) (60 when unset), counted in each conversation. A system that answers it is busy is waited for, as long as it asks when it says, and the list stops when it asks for longer than the list may wait. The list stops after a row whose outcome is unknown, and when the conversation closes or moves to another agent or team.
 
 **Sending again is safe.** Before the first row goes, each row is compared with this conversation's earlier calls of the tool (one by one or in a list, by any agent) that name the same record by the same `key`. A row whose same call took effect is not sent again, so the agent can call `run_list` with the same file after a stop. A row whose earlier call's outcome is unknown is not sent, and the other rows go on. A row whose key was sent with other values refuses the whole list. `resend: true` sends both of those, and the answer tells the agent when it may set it.
 
@@ -729,7 +754,7 @@ hub → **Connections** → set up the MCP Server connection → **Sync MCP tool
 
 | Module | Tools |
 |--------|-------|
-| Conversation | `transfer_to_agent`, `transfer_to_team`, `consult_agent`, `delegate_to_hub`, `start_consult_thread`, `close_conversation`, `update_kanban_status`, `schedule_followup`, `open_page` (pilot track only), `insert_note` (monitor only), `run_monitor` (monitor only) |
+| Conversation | `transfer_to_agent`, `transfer_to_team`, `consult_agent`, `delegate_to_hub`, `ask_team` (pilot track only), `start_consult_thread`, `close_conversation`, `update_kanban_status`, `schedule_followup`, `open_page` (pilot track only), `insert_note` (monitor only), `run_monitor` (monitor only) |
 | State | `get_state`, `update_state`, `set_state_path`, `reset_state` |
 | Skill & File | `list_files`, `read_file`, `write_file`, `edit_file`, `send_files` |
 | Code Sandbox | `bash`, `copy_to_sandbox`, `copy_from_sandbox`, `run_list` (need `code_execution_enabled`) |

@@ -669,6 +669,8 @@ Your own system talks to the hub over HTTPS: it posts a message, and the hub's r
 
 The answer is `202` with `conversation_id` and `message_id`; replies arrive only by webhook. An unknown hub, or a channel that is not this hub's enabled API channel, answers `404`.
 
+The hub's [`non_app_permission`](hub-and-agent-yaml.md#hub-settings) gates this channel as it gates every channel but the app. With `not_allowed`, every send answers `400` with `details.reason: "channel_not_allowed"` and a message naming the setting, and nothing is stored: set it to `everyone` to use the channel. `require_permission` holds none of the API channel's senders, because the integration's are approved, but a contact someone blocked stays blocked.
+
 **Webhooks:** each delivery is a JSON `POST` of `event_id`, `event_type`, `hub_id`, `channel_id`, `conversation_id`, `external_ref`, `data` (the conversation, and for `message.created` the message), `created_at` and `preview` (`true` from a preview hub). `message.created` fires for each message sent to the user. To verify one, compute HMAC-SHA256 with the signing secret over `<x-wayai-timestamp>:<raw body>` and compare its lowercase hex with `x-wayai-signature` after its `v1=`; the timestamp is the delivery time in Unix seconds. Answer with a 2xx: anything else, a redirect, or no answer within 10 seconds is retried, and repeated failures raise a connection alert ([`wayai alerts`](#troubleshooting-connection-health-wayai-alerts)).
 
 ---

@@ -14,7 +14,7 @@ Only the items that need it go up. If 3 of 300 orders are unclear, a person sees
 
 This is for task hubs. In a chat hub a customer is waiting for an answer, so it is agent, then person. Even there, an exact step goes to a script or an Action, and an automation can send a scheduled message with no agent.
 
-In a task hub an [automation](automations.md) starts the work, and a [gate](automations.md#gates) can stop a run that isn't needed. When the same exact call is made for each item of a list, the automation can make it itself, with no agent: it reads the items from a tool or a webhook's delivery, calls its own tool once for each, counts the outcomes, and leaves what is left as open items for a person ([An Automation That Runs a Tool of Its Own](automations.md#an-automation-that-runs-a-tool-of-its-own)). Work that needs judgment on each item still runs inside an agent's task, with its exact steps (a script, a query Action, a [list run](#many-items-a-list-run)) done by the platform: keep the agent's own part small, report the numbers the platform gives, and hand over what is left.
+In a task hub an [automation](automations.md) starts the work, and a [gate](automations.md#gates) can stop a run that isn't needed. When the same exact call is made for each item of a list, the automation can make it itself, with no agent: it reads the items from a tool or a webhook's delivery, calls its own tool once for each (a web tool, or a base's tool that writes the item to a base), counts the outcomes, and leaves what is left as open items for a person, or, with `hand_off`, sends each to a team task, shown `handed_off` and never done when it opens ([An Automation That Runs a Tool of Its Own](automations.md#an-automation-that-runs-a-tool-of-its-own)). Work that needs judgment on each item still runs inside an agent's task, with its exact steps (a script, a query Action, a [list run](#many-items-a-list-run)) done by the platform: keep the agent's own part small, report the numbers the platform gives, and hand over what is left.
 
 ## 1. Give each step to the right part
 
@@ -23,8 +23,8 @@ Write the process as numbered steps in plain words, from what starts it to what 
 | The step is | Give it to |
 |---|---|
 | An exact rule (limits, dates, totals, formats, duplicates) | Over a file: a **script** in a [skill](skills.md), run in the [code sandbox](agents/native-tools.md#code-sandbox-tools). Over saved records: a [query Action](bases/toolsets.md#query-actions). On every record, whoever writes it: the record type's [field constraints](bases/records.md#field-constraints) |
-| A choice between fixed options | Before an automation runs: a [gate](automations.md#gates) on a decisions model. On a customer's message: a `user_message` [monitor](agents/roles-and-settings.md) on one. Inside the agent's work: the agent, through a field with an `enum`, so no other answer can be saved |
-| Reading or writing free text | The agent's model |
+| A choice between fixed options | Before an automation runs: a [gate](automations.md#gates) on a decisions model. On a customer's message: a `user_message` [monitor](agents/roles-and-settings.md) on one. Inside the agent's work: the agent, through a field with an `enum`, so no other answer can be saved. For many items: a decision [function over a list](functions.md#over-a-list) |
+| Reading or writing free text | The agent's model. For many items: an llm [function over a list](functions.md#over-a-list) |
 | An exception the rules don't cover | The agent, with instructions for the cases you know |
 | Risk or doubt (money, law, a promise, an unclear case) | A person: `transfer_to_team`, with the facts and the question. For one tool's call (a refund past a limit, a payment), an [approval rule](approvals.md) holds the call itself until a team member says yes |
 
@@ -49,7 +49,7 @@ The reply, the board status and the agent's own count are claims; the comparison
 
 When the script can write each call's arguments, let the platform send them: the script writes one row per item to a file in the sandbox, and the agent calls [`run_list`](agents/native-tools.md#run_list) with the tool, the file, the field that names each item, and the count the script printed. Up to 300 rows a list and 900 a turn. The whole list is checked before the first row goes, rows already saved by this conversation are not sent again, and the answer counts the rows, so the model types no call and counts nothing.
 
-1. **Open the tool to lists:** `run_over_list: true` on that tool (a [custom tool](agents/custom-tools.md) or an [MCP tool](agents/native-tools.md#mcp-tools)), only one that is safe to call many times in a row. A tool marked `irreversible: true` never runs over a list.
+1. **Open the tool to lists:** `run_over_list: true` on that tool (a [custom tool](agents/custom-tools.md) or an [MCP tool](agents/native-tools.md#mcp-tools)), only one that is safe to call many times in a row. For a choice or a reading on each item, the tool can be a decision or llm function the agent was given with `run_over_list: true` in `tools.functions`: each row asks it once ([Over a list](functions.md#over-a-list)). A tool marked `irreversible: true` never runs over a list.
 2. **Set the pace** below the other system's limit: its connection's [`calls_per_minute`](connections.md#rest-api), 60 when unset. At 60, 300 rows take five minutes, which must fit in the turn.
 3. **Key each row** by the item's stable id (step 3 below), never a line number.
 4. **Prove the result** as above: the answer says what the tool accepted, not what was saved.

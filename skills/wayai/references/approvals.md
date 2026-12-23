@@ -2,7 +2,11 @@
 
 An **approval rule** holds one tool of a hub until a person of a team you name says yes. The call waits, with the arguments the agent gave it; a team member approves or rejects it, and only an approved call runs. Use one for a step that is a [person's](designing-a-process.md#1-give-each-step-to-the-right-part) to decide: a refund past a limit, a payment, a message that makes a promise.
 
-**Not available yet.** Approvals are being rolled out. Until they are on for your hub, a call a rule holds is **refused**, never run unheld, and `wayai push` and `wayai diff` say so for each rule. Write a rule only for a tool that may stop working until then.
+## What happens to a held call
+
+- **It waits, and nothing is sent.** The agent is told the call waits for a team's answer. The request has a deadline (`deadline_hours`).
+- **A member of the rule's team decides it**, in Approvals: see [Who decides, and where](#who-decides-and-where). Never the customer whose conversation asked it.
+- **Approved:** the call runs once, with the arguments it was frozen with; the agent's next turn is told how it ended. **Declined:** nothing runs, the customer hears neutral words, and the conversation goes to the team. **Past its deadline:** it expires, and is never approved. **Closed:** a person's close of the conversation ends every request waiting in it (the close dialog counts them); the agent's own close is refused while one waits.
 
 ## In `hub.yaml`
 
@@ -40,10 +44,15 @@ A refused rule is not written, and the rule the hub already holds for that tool 
 
 ## What a push warns of
 
+- Approvals **not on for the hub** yet: every call a rule holds is refused, never run unheld, until they are;
 - a team with **no member**: every call the rule holds is refused until one is added;
 - a tool an organization app's page may call (a base's tool, or one on an organization connection): a page's call is not held yet;
 - a tool an agent may call from a list (`run_over_list`): a list that reaches it is refused for now;
 - a limit no schema here can be checked against (a base's tool): a call whose value is not a number waits for approval.
+
+## Who decides, and where
+
+A member of the rule's team decides each request, in **Approvals** in the WayAI web app and in the mobile app (from its Support tab): the card shows the tool and its arguments exactly as they were held, and the deadline. A person who asked for the call does not decide it, nor does one who joined the team after it was asked. Approving a call takes a two-step verification code where the person or their organization has two-step verification on. A team member who has not opened a request is emailed about it, and pushed on a phone whose app opens the card; each is reminded once before its deadline.
 
 ## Publishing
 
@@ -52,3 +61,11 @@ A publish or sync copies the rules to production with the tools they hold, each 
 ## Without the CLI
 
 The WayAI API reads and writes a hub's rules with the same refusals and warnings: `GET /api/setup/hubs/{hub_id}/approval-rules`, and on a preview hub `POST` (a new rule), `PUT …/approval-rules/{rule_id}` and `DELETE …/approval-rules/{rule_id}`. A rule's body names its team and connection by id (`hub_team_id`, `target_kind: connection`, `target_id`).
+
+## Asking a team a question
+
+A question asks a team of the hub something and brings its answer back. Its answer is **information, never an approval of a call**: anything that must not run without a person's yes is a held tool (above). The same team members answer it, where and as they decide a held call ([Who decides, and where](#who-decides-and-where)), with no two-step code.
+
+- **The agent asks**, with the native tool [`ask_team`](agents/native-tools.md#ask_team): you name the team and may fix its answers, its deadline and whether the answer gives the agent a turn; the agent writes the question.
+- **A support user asks** from a Support conversation (**Ask for approval**): they write the question, pick the team, and either fix the answers as Approve and Decline, give up to six of their own, or let the team write one. A member who asked answers it only as any member of the team may. A team no one could answer (its only members are the conversation's customer, are disabled, or joined after it was asked) is refused, and nothing is asked.
+- **The answer comes back** as a team note in the conversation (never part of the agent's history); an agent that asked reads it with `ask_team`, and is never told of a team member's question. A waiting question keeps no close off: closing the conversation ends it. An evaluation's run asks nothing.
