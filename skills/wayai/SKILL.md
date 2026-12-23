@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.840
+version: 7.0.848
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -84,7 +84,7 @@ End with a three-line report, with no file location and no word about commits, a
 | Entity | How |
 |--------|-----|
 | A hub that runs a process (work with steps, rules and an end) | Design it first: read [`references/designing-a-process.md`](references/designing-a-process.md) before any file |
-| Hub settings, agents, agent instructions, tools, kanban, states, skills, evals, journeys, automations, custom tools | CLI (`wayai push`); an automation is paused from the app |
+| Hub settings, agents, agent instructions, tools, kanban, states, skills, evals, journeys, automations, custom tools | CLI (`wayai push`); an automation is paused and resumed in the app or with `wayai automations pause`/`resume` |
 | Contacts and org lists (the organization's contact book, which automations target) | UI (organization settings → Contacts) or API (`/api/contact-book`) — never `hub.yaml`. See [Automations](#automations) |
 | Hub lists (a hub's own filters over the contact book, which its automations target) | CLI (`hub.yaml` `contact_lists:`, `wayai push`) or UI (hub → Automations → Lists) |
 | Eval journeys (hub-as-code) — `journeys/<slug>.yaml`, flat folder | CLI (`wayai push` / `wayai pull`; pull after first create to sync step ids) |
@@ -269,7 +269,7 @@ Read [`references/evals.md`](references/evals.md) before writing or running eval
 
 ## Automations
 
-An **automation** starts work on its own: a **trigger** (a schedule; on a task hub also a hub event or a webhook) fires for a **target** (a contact list; on a task hub also none), and an **action** runs for each contact: send a message (chat hubs) or run an agent on written instructions.
+An **automation** starts work on its own: a **trigger** (a schedule; on a task hub also a hub event or a webhook) fires for a **target** (a contact list; on a task hub also none), and an **action** runs for each contact: send a message (chat hubs), run an agent on written instructions, or call its own tool per item (task hubs).
 
 Decide first:
 
@@ -314,7 +314,7 @@ Each closed conversation is recorded for analysis: platform metrics, the variabl
 
 People are managed in the app (the hub's Users tab), never in files: **hub users** talk to the AI, **team members** handle conversations in Support, in teams an AI handoff names, and **hub admins** configure the hub. An organization admin is not a hub admin. Which records each person reaches: [access values](references/bases/access.md).
 
-A team's own settings, not its members, are also in `hub.yaml` `teams:`. `teams: []` deletes every team and its members; leaving the key out changes nothing; a list that leaves a team out keeps it and warns.
+A team's own settings, not its members, are also in `hub.yaml` `teams:`. `teams: []` deletes every team and its members but one an [approval rule](references/approvals.md) names; leaving the key out changes nothing; a list that leaves a team out keeps it and warns.
 
 Read [`references/hub-and-agent-yaml.md`](references/hub-and-agent-yaml.md#teams) before editing `teams:` or linking a team.
 
@@ -480,7 +480,7 @@ Preview hub folders use `hub-slug--<preview_label>` or `hub-slug--<hub_id_prefix
 
 ## `hub.yaml` and `agents/<slug>.yaml` Shapes
 
-A hub folder holds `hub.yaml` (the hub's settings, kanban statuses, states and connections, plus its `skills:`, `automations:` and `contact_lists:` blocks) and, per agent, `agents/<slug>.yaml` with its instructions in `agents/<slug>.md`.
+A hub folder holds `hub.yaml` (the hub's settings, kanban statuses, states and connections, plus its `skills:`, `automations:`, `contact_lists:` and `approval_rules:` blocks) and, per agent, `agents/<slug>.yaml` with its instructions in `agents/<slug>.md`.
 Read [`references/hub-and-agent-yaml.md`](references/hub-and-agent-yaml.md) before writing or editing a `hub.yaml` or an agent's YAML: it holds both annotated shapes and points to each block's full reference.
 
 ## Key Rules
@@ -531,12 +531,13 @@ One reference per domain, in hub navigation order; when to open one: [How to use
 | **Agents** | [`references/agents/instructions.md`](references/agents/instructions.md) | Placeholder syntax (`{{now()}}`, `{{state()}}`, etc.) for `agents/<slug>.md` |
 | **Agents** | [`references/agents/prompt-principles.md`](references/agents/prompt-principles.md) | Placing & structuring context for reliable execution — context-to-slot-lifetime, cache hygiene, state vs tool-history, flow-before-style, positive framing, voice as its own section |
 | **Functions** | [`references/functions.md`](references/functions.md) | Files, grants, each `outcome`, the hub's Functions tab |
+| **Approvals** | [`references/approvals.md`](references/approvals.md) | Holding a tool for a team's yes (`approval_rules:`): limits, deadlines, what a push refuses and warns of, publishing, the API |
 | **Kanban** | [`references/kanban.md`](references/kanban.md) | Kanban field specs: flags, transitions, followups, additional-context schema/instructions, lanes, constraint matrix, warnings |
 | **States** | [`references/states.md`](references/states.md) | State JSON Schemas, scope, agent read/write, initial values |
 | **Skills** | [`references/skills.md`](references/skills.md) | Skills (`skills:`, `skills/<skill_name>/`), agent linkage, converting a folder pulled before skills, provider sync (`wayai sync-skills`) |
 | **Voice calls** | [`references/calls.md`](references/calls.md) | Setting up a hub for live AI voice calls: the Realtime connection, the `pilot_voice` agent, the web call and its opening (the AI notice, WayAI's or your own), who the AI may answer, hand-offs, spoken confirmation, endings, what the team sees, recording calls, billing, limits |
 | **Evals** | [`references/evals.md`](references/evals.md) | Eval scenario YAML, scenario sets, journeys-as-code, seed fixtures + variables, `wayai eval capture` / `wayai eval journey capture`, run pacing, call evals (`run-eval --call-mode`, `wayai eval call`), authoring & interpreting principles |
-| **Automations** | [`references/automations.md`](references/automations.md) | Automations (schedule, event or webhook trigger, contact-list or no target, `send_message` / `run_agent`), webhook deliveries (signing, the secret, rotation), valid combinations per hub type, task-hub tasks, gates, absent-key vs `[]`, enabling, pausing and run now, message templates, limits, hub lists (`contact_lists:`), the organization's contact book (contacts, visibility, org lists, CSV import) |
+| **Automations** | [`references/automations.md`](references/automations.md) | Automations (schedule, event or webhook trigger, contact-list or no target, `send_message` / `run_agent` / `run_tool`), webhook deliveries (signing, the secret, rotation), valid combinations per hub type, task-hub tasks, gates, absent-key vs `[]`, enabling, pausing and run now, message templates, limits, hub lists (`contact_lists:`), the organization's contact book (contacts, visibility, org lists, CSV import) |
 | **Pages** | [`references/pages.md`](references/pages.md) | Writing a team or user page: the folder layout, the manifest (`audience`, `team_writes`, `teams`, `user_writes`, `show_in_conversation`, `allow_messages`, `pickers` (`wayai/pick-person`), `link_hosts` (`ui/open-link`), `design`, `params`, `tools`, `notify`), who sees a team page, user pages (Hub Users, whose records each call reaches, blocked people, the customer-facing toolset rule, opt-in writes, the `external_id` warning, their limits), page cards (`open_page`: who is offered which pages, params, each surface's fallback), push / pull / diff / publish (the `pages/` folder as the desired set, the checks against production), checking a page after a push (`wayai page check`), apps (`wayai app`), the messages a page may send and those refused, putting text in the person's message box (`allow_messages`, `ui/message`: it never sends), linking to another page and keeping the view in the URL (`wayai/open-page`, `wayai/replace-params`), the host's confirmation of deletes and composite Actions, the viewer's level, who uses the page (`wayai.viewer`: name, a team page's person id) and the hub's time zone (`wayai.hub.timeZone`), reading a tool's input schema (`tools/list`: a user page's read tools only), loading a whole catalogue (one non-cursor `list` call, at most 1000 rows), showing a long list (a cursor-paged `list` tool, a page per scroll, its worst case and call budget), saving a file for the person (`ui/download-file`: CSV, text, PDF, xlsx; a base's PDF or image: `wayai/save-file`; confirmed, 5 MiB, 10 per 10 min), showing a base's PDF (`wayai/open-file`: on Android it asks, then another app opens it), printing the page's view (`wayai/print`: web only, runs no script, 5 MiB, 10 per 10 min), live refresh (`wayai.refresh`: a lossy hint on team pages; the person's return on user pages, on web and in the mobile app), designing a page (`wayai page new`, the tokens and base classes, the design warnings), the sandbox's rules, limits |
 | **Communities** | [`references/communities.md`](references/communities.md) | `wayai communities`: listing an organization's communities, reading, rotating or turning off a join link, source tags, stats, the access list and its entries' tiers (`access add --tier`, `access set-tiers`); reading rooms and posting messages, forum posts, replies and announcements with an image (`rooms`, `read`, `send`); a member reading a community's courses and lessons (`courses`); who may run it (owners and admins, members for `courses`; browser sign-in only) and its errors. Tiers: what a tier gates, entry and direct tiers, linking an entry to a member, giving tiers from a webhook with the `community_tiers` tool. Communities as code: `community.yaml` (its `admission`, `tier_managers`, `tiers` and the tiers each room names), `rules.md` and courses (`course.yaml` with its `tiers`, lesson files), room keys, names and revs, list order, how pull and push decide, conflicts, limits, `--dry-run` / `--theirs`. The web console's sections; moderation (ranks, appointing moderators, remove vs ban, reports, the log); what members see (joining and its refusals, rooms, send limits, courses, notifications and muting) |
 | **Cases** | [`references/cases.md`](references/cases.md) | A space administrator's case type folders (`type create` / `pull` / `diff` / `push`, or `cases/<space>/<type>` in the workspace), a type the CLI creates starting inactive until a person turns it on in the web app, the organization skills a type links (`type skills`) and the web app's draft review, where a draft publishes as a version or a package revision reaching new or open cases; what only a person does in the web app and the package's confidentiality. Working one case is the operator skill, `wayai-cases` ([full text](https://github.com/wayai-pro/wayai-skill/blob/main/skills/wayai-cases/SKILL.md)), installed in the case's clone |

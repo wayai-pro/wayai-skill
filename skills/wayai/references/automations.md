@@ -10,6 +10,7 @@ An automation starts work in a hub on its own: on a schedule, for every contact 
 - [Task Hubs](#task-hubs)
 - [Event Triggers](#event-triggers)
 - [Webhook Triggers](#webhook-triggers)
+- [An Automation That Runs a Tool of Its Own](#an-automation-that-runs-a-tool-of-its-own)
 - [Gates](#gates)
 - [References](#references)
 - [Pushing `automations:`](#pushing-automations)
@@ -75,6 +76,7 @@ Every save — a push, the app, a hub-type change, a publish — is validated, a
 | `chat` | `contact_list` | `run_agent` | `app` | `agent` + `instructions` |
 | `task` | `none` — one task per run | `run_agent` | none | `agent` + `instructions` |
 | `task` | `contact_list` — one task per contact | `run_agent` | none | `agent` + `instructions` |
+| `task` | `none` | `run_tool` | none | `items` + `tools` beside the action, and `key` + `tool` + `map` in it ([An Automation That Runs a Tool of Its Own](#an-automation-that-runs-a-tool-of-its-own)) |
 
 - **Trigger:** `schedule`, with a valid 5-field `cron` and an IANA `timezone` (default `UTC`) — or, on a task hub, `event`, naming one `event` (`conversation.flagged` or `conversation.closed`) and no `cron` or `timezone`, with the `none` target ([Event Triggers](#event-triggers)), and optionally a `source_hub`: the id of another production hub whose events it runs on ([Another Hub's Events](#another-hubs-events)) — or, on a task hub, `webhook`, with an `auth` of `hmac` or `static_header` (the latter naming its `header`) and no `cron` or `timezone` ([Webhook Triggers](#webhook-triggers)). An `event` trigger is refused on a chat hub, and with a `contact_list` target; a `source_hub` on another trigger, or naming this hub, is refused. A webhook trigger is refused on a chat hub, and a hub-type change that would leave one on a chat hub is refused, naming it.
 - **Target:** `contact_list`, naming exactly one list — `list` (one of the hub's own lists) or `org_list` (an org list), never both. Either is a list name: lowercase letters, digits and hyphens, at most 64 characters. A `list` must name one of the hub's lists at save — on a push, one of the lists the push leaves ([Hub Lists](#hub-lists)). An `org_list` is not looked up at save: a fire that finds no list of that name records `list_not_found` ([What Each Fire Does](#what-each-fire-does)). On a task hub the target may also be `none` (`target: { type: none }`, naming no list): each run opens one task. `none` is refused on a chat hub.
@@ -357,6 +359,44 @@ automations:
 
 ---
 
+## An Automation That Runs a Tool of Its Own
+
+On a task hub, an automation can do the work itself, with no agent: it reads a list of **items**, and calls one of its own tools once for each. Use it when the same exact call is made for each item of a list (send each approved invoice, each new order, each match a base query finds) and a person should see only what is left.
+
+```yaml
+# hub.yaml
+automations:
+  - name: Send approved invoices
+    enabled: true
+    trigger: { type: schedule, cron: "0 9 * * 1-5", timezone: America/Sao_Paulo }   # or { type: webhook, auth: hmac }
+    target: { type: none }
+    items: { from: list_approved, path: data.items }   # the Source; on a webhook, from: delivery reads the delivery's body
+    action:
+      type: run_tool
+      key: [invoice_id]                 # the fields that name an item: an item of the same key is handled once
+      tool: send_invoice                # the Step: the tool called for each item
+      map: { invoice_id: invoice_id, amount_cents: amount_cents }   # the tool's argument ← the item's field
+      answers: { already_done: [409], refused: [422] }               # optional: what a status says about the item
+      on_change: hold                   # a done item that comes back with other values: hold (default) or send
+      items_per_run: 500
+    tools:                              # its own tools, in an agent's tool format
+      custom:
+        - { name: list_approved, connection: Finance API, method: GET, path: /invoices?status=approved }
+        - { name: send_invoice, connection: Billing API, method: POST, path: /invoices, idempotency_header: Idempotency-Key, config: { parameters: { ... } } }
+    access_values: { region: { read: [BR], write: [BR] } }   # what its base calls reach; unset, every base call is refused
+```
+
+- **What it takes:** a task hub, a `schedule` or `webhook` trigger, the `none` target, no gate. The Source is one of its tools that only reads (a web `GET`, or a base's tool that only reads), or `delivery`. The Step is a web tool; a base's tool is a Source or a look-up only. A save names what does not fit: run `wayai push` and read its refusal.
+- **Its tools are its own.** It names no agent, and reaches nothing an agent holds. Changing `access_values` takes a hub admin.
+- **Each item is sent once.** The whole list is read and checked before the first call. An item whose call was answered is never sent again under the same values; a web tool with an `idempotency_header` is sent the item's own key, so a call made again is the same request to the other system. An item whose outcome is **unknown** (the answer was lost) is never sent again by a scheduled or webhook run: a look-up the tool declares (`list_lookup`) settles it, or a person does.
+- **What a person looks at:** the automation's page in the **Automations** tab shows each run's counts and what it billed, and the **open items**: refused, unknown, not started, invalid or changed, with their values for hub admins. **Run open items again** sends a refused item as a new attempt and one not started; an unknown one only by its look-up, by a tool safe to repeat, or under the same idempotency key, values and version within 24 hours of its first send. A person can say whether an unknown item happened (in the app only), or erase an item's data. The CLI reads the same: `wayai automations record|runs|run|items|open-items <id>`, and acts with `run-open-items` and `release`.
+- **A test run** (`wayai automations test-run <id>`, or **Test run** in the app; a webhook's takes the body to test with `--body <file>`) reads the items and shows what each would send, and sends nothing.
+- **It holds, and tells you.** When the other system refuses its credentials (401, 402, or a 403; on its Step, a 403 not named in `answers`) on its Source or its Step, when the organization has used its operations, or after three unknown items in a row, it stops sending: one **Automation held** alert appears in the hub's **Status** tab, linking to its page, and its deliveries are kept and answered 202 (up to 1,000). **Release** on its page (`wayai automations release <id>`) lets it go on and clears the alert; a quota hold lets go at the quota's reset.
+- **Cost:** one operation per run, plus one per extra 10 seconds of its calls' own time, the Source's read and look-ups included. Each call counts at least a minimum the platform sets, a run is capped at a number of operations the platform sets, and waiting (its own pace, or a `Retry-After` the other system asked for) is free. A test run and "Run open items again" are one run each. A run that sent nothing because the automation was disabled or no longer checks costs nothing.
+- **Preview sends for real**, as every automation does. The same items sent from a preview and from production with one credential are sent twice: each keeps its own record. On production it waits for a hub admin's approval of each version ([Enabling, Pausing and Run Now](#enabling-pausing-and-run-now)).
+
+---
+
 ## Gates
 
 A gate is a decisions monitor that answers its own questions and lets its rules decide. An automation names one gate, of one of two kinds, set by its monitor's trigger:
@@ -499,12 +539,12 @@ The old `outbound_schedules:` key is no longer read — the CLI warns and pushes
 An automation runs on its schedule — or, with an event trigger, on each of its events ([Event Triggers](#event-triggers)) — while it is **enabled, not paused, and able to run** — in every hub, preview or production (one that runs on another hub's events runs in production only: [Another Hub's Events](#another-hubs-events)). Whatever changes one of those — a push, a save in the app, the enable toggle, a publish, pause or resume — reschedules it at once, so `enabled:` in `hub.yaml` means what it says.
 
 - **Enabled** is config: `enabled:` in `hub.yaml` or the toggle in the hub's **Automations** tab. An automation created in the app starts disabled. Disabling it cancels its next run.
-- **Paused** is not config: **Pause** in the Automations tab stops an automation at once, and **Resume** lets it run again. Publishing never changes it, so a production automation stays paused through later publishes.
+- **Paused** is not config: **Pause** in the Automations tab (or `wayai automations pause <id>`) stops an automation at once, and **Resume** (`wayai automations resume <id>`) lets it run again. Publishing never changes it, so a production automation stays paused through later publishes.
 - A **webhook** automation has no schedule: while it is enabled, not paused and able to run, it takes deliveries ([Webhook Triggers](#webhook-triggers)); disabling or pausing it refuses them at once.
 - **Able to run** means it still passes the rules it was saved under — its agent, connection and template exist, a `run_agent` automation's agent is enabled and still a `pilot` or `pilot_specialist`, and its gate's monitor can still decide ([Gates](#gates)). One that is enabled and not paused but cannot run is skipped at each scheduled run (a webhook automation refuses each delivery instead): the Automations tab shows why, and the hub's **Status** tab shows an alert until it runs again, or is paused, disabled or fixed. Its list — a hub list or an org list — is read at each run instead: a run that finds none of that name records `list_not_found` and raises its own hub alert.
 - **Run now** runs the automation once, immediately, whether or not it is enabled. It is refused while the automation is paused, while a run of it is still in progress, and when it cannot run (the reason is in the refusal).
 - **Production** hubs change only by publishing: there an automation is read-only in the app, except **Pause**, **Resume**, **Run now** and a webhook automation's **Rotate secret**, which need a hub admin. Publishing copies automations as written, `list` and `org_list` included, with the hub's lists beside them — an enabled one starts running on production on its own schedule, reaching the members of that list production sees — and never copies a preview's pause, next run or run history. A publish naming a hub list the preview does not hold is refused, naming the automation.
-- **An automation that runs a tool of its own** (not available yet) waits on production for a hub admin to approve its version, and again after any change to its tools, their connection's address or key, its data access, its settings or its trigger type; a change to its name, schedule or `enabled` keeps the approval. While it waits it sends nothing: its scheduled runs are skipped, with one alert in the **Status** tab, and the approval shows how many it missed; and a webhook's deliveries are kept and answered 202, to run once it is approved — up to 1,000 waiting, past which a delivery is answered 429 for the sender to retry. **Pause** still stops it. A preview never waits. Each such automation keeps a record of what it has sent, so nothing is sent twice. The record belongs to the tool's connection and address and to the key: a rename keeps it; a change to the key, the connection or the address starts a new one (on production the approval may go on with the old one if only the connection or address changed); after a delete, a new automation with the same connection, address and key goes on with it for 89 days. On a preview you can start a new record to test again.
+- **An automation that runs a tool of its own** ([An Automation That Runs a Tool of Its Own](#an-automation-that-runs-a-tool-of-its-own)) is refused, on a push or a save, while an [approval rule](approvals.md) holds one of its tools: its call cannot wait for approval yet. It waits on production for a hub admin to approve its version, and again after any change to its tools, their connection's address or key, its data access, its settings or its trigger type; a change to its name, schedule or `enabled` keeps the approval. While it waits it sends nothing: its scheduled runs are skipped, with one alert in the **Status** tab, and the approval shows how many it missed; and a webhook's deliveries are kept and answered 202, to run once it is approved — up to 1,000 waiting, past which a delivery is answered 429 for the sender to retry. **Pause** still stops it. A preview never waits. Each such automation keeps a record of what it has sent, so nothing is sent twice. The record belongs to the tool's connection and address and to the key: a rename keeps it; a change to the key, the connection or the address starts a new one (on production the approval may go on with the old one if only the connection or address changed); after a delete, a new automation with the same connection, address and key goes on with it for 89 days. On a preview you can start a new record to test again.
 - A preview hub's automation delivers for real — to the contacts of its list that the preview hub sees: only those whose environment is `preview` or `all` ([Visibility](#visibility)).
 - A preview automation whose connections — its own, or its agent's tools' — hold the same credential as production shows a warning in the Automations tab: a run from that preview reaches the same systems production does.
 - Deleting an automation cancels its next run.

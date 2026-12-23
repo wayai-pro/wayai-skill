@@ -310,7 +310,7 @@ Notes:
 
 | Setting | Values | Default | Effect |
 |---|---|---|---|
-| `max_tool_rounds` | whole number, `1` to `50` | `10` | How many rounds of tool calls the agent may make in one turn. |
+| `max_tool_rounds` | whole number, `1` to `50` | `10`; `25` for an agent offered [`run_script`](native-tools.md#run_script), which happens only on a hub where scripts run | How many rounds of tool calls the agent may make in one turn. |
 
 Notes:
 - A **round** is one step of the model that calls tools, whatever number it calls at once: three tools called together are one round, three called one after another are three.

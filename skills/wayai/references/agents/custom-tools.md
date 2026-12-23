@@ -290,6 +290,8 @@ one turn, such as a status the agent checks until it changes, is taken for a rep
 
 - `bash` and `copy_from_sandbox`: the same call after one that took effect is sent, since the files may have changed.
 - `transfer_to_agent`, `transfer_to_team` and `run_list`: a repeat is always a new call.
+- `run_script`: a repeat is always a new script. Each call the script makes is judged by these rules on its own, as a call
+  of the agent's, and two identical writes in one script count against each other ([see run_script](native-tools.md#run_script)).
 - `schedule_followup`, `close_conversation`, `open_page`, `consult_agent` and a `performance` call that writes: a repeat of a
   call whose outcome is unknown runs, and does only what the first had not done. It is not refused and needs no
   `confirm_repeat`.

@@ -14,7 +14,7 @@ Only the items that need it go up. If 3 of 300 orders are unclear, a person sees
 
 This is for task hubs. In a chat hub a customer is waiting for an answer, so it is agent, then person. Even there, an exact step goes to a script or an Action, and an automation can send a scheduled message with no agent.
 
-Today an [automation](automations.md) in a task hub starts the work, and a [gate](automations.md#gates) can stop a run that isn't needed. It doesn't call a tool by itself: the exact steps (a script, a query Action, a [list run](#many-items-a-list-run)) run inside the agent's task. So keep the agent's own part small: run them, report the numbers the platform gives, and hand over what is left.
+In a task hub an [automation](automations.md) starts the work, and a [gate](automations.md#gates) can stop a run that isn't needed. When the same exact call is made for each item of a list, the automation can make it itself, with no agent: it reads the items from a tool or a webhook's delivery, calls its own tool once for each, counts the outcomes, and leaves what is left as open items for a person ([An Automation That Runs a Tool of Its Own](automations.md#an-automation-that-runs-a-tool-of-its-own)). Work that needs judgment on each item still runs inside an agent's task, with its exact steps (a script, a query Action, a [list run](#many-items-a-list-run)) done by the platform: keep the agent's own part small, report the numbers the platform gives, and hand over what is left.
 
 ## 1. Give each step to the right part
 
@@ -26,7 +26,7 @@ Write the process as numbered steps in plain words, from what starts it to what 
 | A choice between fixed options | Before an automation runs: a [gate](automations.md#gates) on a decisions model. On a customer's message: a `user_message` [monitor](agents/roles-and-settings.md) on one. Inside the agent's work: the agent, through a field with an `enum`, so no other answer can be saved |
 | Reading or writing free text | The agent's model |
 | An exception the rules don't cover | The agent, with instructions for the cases you know |
-| Risk or doubt (money, law, a promise, an unclear case) | A person: `transfer_to_team`, with the facts and the question |
+| Risk or doubt (money, law, a promise, an unclear case) | A person: `transfer_to_team`, with the facts and the question. For one tool's call (a refund past a limit, a payment), an [approval rule](approvals.md) holds the call itself until a team member says yes |
 
 **Keep the script where its agent can run it.** A sandbox that agents share has only the skills all of them have: link the skill to each, or set [`sandbox_scope: agent`](agents/roles-and-settings.md#code-sandbox-all-llm-connectors) on its agent. `wayai push` warns when a skill with a script (a file under its `scripts/` folder) is left out.
 
@@ -40,7 +40,7 @@ Write the process as numbered steps in plain words, from what starts it to what 
 
 The reply, the board status and the agent's own count are claims; the comparison is the proof. It proves only what it compares, so compare the ids and totals that matter: a name copied wrong still passes a count.
 
-**How many items one task suits.** The agent that works a task is a pilot, and a pilot saves one record per call: it can't hold a toolset's [`batch`](connections.md#base-toolset). It may send several calls in a round, for at most 50 rounds a turn ([`max_tool_rounds`](agents/roles-and-settings.md#tool-rounds-per-turn-all-llm-connectors), 10 by default). Typed call by call, plan for tens of items, not hundreds, and prove the count whatever the number. For more:
+**How many items one task suits.** The agent that works a task is a pilot, and a pilot saves one record per call: it can't hold a toolset's [`batch`](connections.md#base-toolset). It may send several calls in a round, for at most 50 rounds a turn ([`max_tool_rounds`](agents/roles-and-settings.md#tool-rounds-per-turn-all-llm-connectors), 10 by default, 25 for an agent offered `run_script` on a hub where scripts run). Typed call by call, plan for tens of items, not hundreds, and prove the count whatever the number. For more:
 - **A list run**, when a script can write every call: [below](#many-items-a-list-run).
 - **One task per item**, when the source can send items apart: a [webhook trigger](automations.md#webhook-triggers), or the [API channel](connections.md#api-channel) with an `external_ref` per item.
 - **No agent**, for a large file that needs no judgment: a person or a job runs [`wayai bases import run`](bases/records.md#bulk-import).
@@ -99,6 +99,7 @@ Write the order and the limit of attempts in the instructions. The platform hand
 
 **Plan how the person's decision ends the work.** Simplest is that the person finishes it: saves what they approve (a [page](pages.md) over the same Actions) and closes the task. Handing the task back ([Transfer to Agent](support-inbox.md#transferring)) starts no turn by itself: the agent goes on at the next message.
 
+- **A call that must not run without a person's yes** is held by an [approval rule](approvals.md), not by instructions: the platform holds it, whatever the agent does.
 - **Never change data just to pass a refusal.** A refused value is an answer about the input. Send it to a person or back to the sender.
 - **An unknown outcome** (a timeout, an interrupted call) is not a failure: the write may have happened. Look the item up by its id first, and repeat only what is missing. Set `irreversible: true` on a [custom tool](agents/custom-tools.md#if-a-call-is-interrupted) that must never repeat, such as a payment, so that an interrupted call goes to your team.
 

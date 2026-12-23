@@ -95,7 +95,7 @@ connections:
       modelId: eleven_multilingual_v2
 ```
 
-`hub.yaml` also holds `skills:`, `automations:` and `contact_lists:` blocks. See the per-domain references for full schemas.
+`hub.yaml` also holds `skills:`, `automations:`, `contact_lists:` and `approval_rules:` blocks. See the per-domain references for full schemas ([approvals.md](approvals.md) for `approval_rules:`).
 
 ## `agents/<slug>.yaml` Shape
 
@@ -117,7 +117,7 @@ settings:
   # temperature (only sampling knob): Sonnet 5+ / Haiku 5.5 / Opus 4.7+ / Fable strip a non-default value — set it only on Opus 4.6 / Sonnet 4.6 & older
   # reasoning per provider: Anthropic thinking_enabled + effort · OpenAI/OpenRouter/xAI reasoning_effort · Gemini reasoning_level (see roles-and-settings.md)
   # file_handling_mode: no longer changes what the model receives (earlier files are always announced by path, never re-attached); metadata_only still auto-enables read_file, unless the agent holds it disabled. max_attachment_size_mb is inert (see roles-and-settings.md#file-handling-all-llm-connectors)
-  # max_tool_rounds: 10              # default; rounds of tool calls one turn may make, 1 to 50 (see roles-and-settings.md#tool-rounds-per-turn-all-llm-connectors)
+  # max_tool_rounds: 10              # default (25 where run_script is offered); rounds of tool calls one turn may make, 1 to 50 (see roles-and-settings.md#tool-rounds-per-turn-all-llm-connectors)
   # allowed_providers: [deepinfra]   # OpenRouter only; which of its providers may serve the agent, beside ignored_providers, deny_data_collection and zdr (see roles-and-settings.md#openrouter-providers-openrouter-only)
   # deliver_preamble: true           # default; pre-tool "let me check…" text is delivered as its own message (voice: own TTS clip; ignored on email). false = only the final reply (see roles-and-settings.md#pre-tool-preamble-delivery-all-llm-connectors)
   # copilot_trigger: every_message   # copilot-track only; on_demand suppresses the automatic per-message suggestion — the team pulls one via the "Suggest reply" button (cost/noise lever; see roles-and-settings.md)
@@ -125,7 +125,7 @@ tools:
   native:
     - update_kanban_status
     - get_state
-    - update_state
+    - { name: update_state, callable_from_code: true }   # a script (run_script) may call it: agents/native-tools.md#who-may-call-a-tool-from-code
   delegation:
     - type: agent
       tool: transfer_to_agent
@@ -193,7 +193,7 @@ Each is a key under `hub:` in `hub.yaml`.
 
 ## Teams
 
-People entities (hub users, team members, hub admins) are managed in the app, on the hub's Users tab, never in YAML. A team's own settings, not its members, also appear in `hub.yaml` under `teams:`, which `wayai pull` writes. A file with no `teams:` key (or a key with no value) leaves the hub's teams and their members as they are. `teams: []` deletes every team and everyone's membership, and the hub gets a new, empty Support team, again on each push of it. `wayai diff` and `wayai push` list a team the list adds, changes or deletes, by name, and a change to the list alone is pushed. A push never deletes a team a list of entries leaves out: it keeps it and its members and warns, naming it — remove a single team in the Users tab. A team renamed in the file keeps its row only when its entry carries the team's `id`, as `wayai pull` writes it; renamed with no `id`, the push creates a team of the new name and keeps the old one.
+People entities (hub users, team members, hub admins) are managed in the app, on the hub's Users tab, never in YAML. A team's own settings, not its members, also appear in `hub.yaml` under `teams:`, which `wayai pull` writes. A file with no `teams:` key (or a key with no value) leaves the hub's teams and their members as they are. `teams: []` deletes every team and everyone's membership, except a team an [approval rule](approvals.md) the push keeps names, which is not deleted, and the push says so (point the rule at another team, or remove it, in the same push); when no team is left, the hub gets a new, empty Support team, again on each push of it. `wayai diff` and `wayai push` list a team the list adds, changes or deletes, by name, and a change to the list alone is pushed. A push never deletes a team a list of entries leaves out: it keeps it and its members and warns, naming it — remove a single team in the Users tab. A team renamed in the file keeps its row only when its entry carries the team's `id`, as `wayai pull` writes it; renamed with no `id`, the push creates a team of the new name and keeps the old one.
 
 Team members are grouped into **Teams** (e.g. "Tier 2 Support") that `transfer_to_team` targets by name, and an AI handoff reaches only that team — a push is refused when `target` names a team neither the hub nor the file's `teams:` holds.
 

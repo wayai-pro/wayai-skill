@@ -9,7 +9,7 @@ All tools belong to the **Wayai** connector (auto-created and enabled with every
 - [Conversation Tools](#conversation-tools)
 - [State Tools](#state-tools)
 - [Skill & File Tools](#skill--file-tools)
-- [Code Sandbox Tools](#code-sandbox-tools)
+- [Code Sandbox Tools](#code-sandbox-tools) (and `run_script`)
 - [Repository Tools](#repository-tools)
 - [Community Tools](#community-tools)
 - [Performance Tools](#performance-tools)
@@ -42,6 +42,7 @@ tools:
 | `keep_in_history` | catalog default | When set, controls whether this tool's call/result remain in agent history. Omit to leave the existing value untouched (no diff). |
 | `expose_schema_to_llm` | `true` | When `false`, the tool's schema is excluded from the agent's inline tool list (token optimization). Reachable via `execute_tool`. The value is `true` or `false`, and a push refuses anything else. Omit to leave untouched. |
 | `enabled` | `true` for a new tool | `false` turns the tool off, `true` turns it back on. Omit to leave untouched. See [A disabled tool does not run](#usage-requirements). |
+| `callable_from_code` | no choice | `true` lets a script ([`run_script`](#run_script)) call the tool, `false` keeps it to the agent. Unlike the fields above, an entry without it, the plain name form included, returns the tool to no choice. See [Who may call a tool from code](#who-may-call-a-tool-from-code). |
 
 Other native fields (schema, instructions, operation) come from the platform catalog and are not round-trippable via YAML.
 
@@ -477,6 +478,40 @@ list_lookup:
 | `expected_rows` | integer | Yes | How many rows there should be, counted from the source |
 | `resend` | boolean | No | Send again rows already sent with other values or with an unknown outcome. Only when an answer says so |
 
+### run_script
+
+Run a short JavaScript script that calls the agent's own tools, instead of the model calling them one by one: loops, joins, filters and large results that then never enter the model's context. **Not yet open to hubs:** WayAI turns it on for preview hubs only, and never runs it on a production hub; until then an agent given it is not offered it. Held by an agent on the pilot or copilot track. Where it is offered, an agent that sets no `max_tool_rounds` may make 25 rounds a turn; elsewhere the default stays 10.
+
+**What runs.** The script is the body of an async function, run apart from everything else, with no network, no file system and no packages, and a time limit. It calls a tool with `await fns.name(args)`, which returns the tool's result, or `await fns.name.try(args)`, which returns `{ status, result, error }` and goes on. The tool's description lists the tools the script may call, each with its arguments, and with the shape of its result for WayAI's own reads and state tools (any other's result is declared as unknown). A refusal before a call is sent (a tool not open to code, arguments that are not an object) throws with `fns.name(args)` and is a `refused` status with `.try`.
+
+**Which tools.** Only WayAI's own tools and a Base Toolset's tools, each only as far as the agent may call it. A tool that only reads is open to code unless its hub closed it; a tool that writes only once its hub opened it. **A web (custom) tool, an MCP tool, a function and a tool run with a person's own account cannot be called from code.** Their credentials are held by WayAI's vault, which places them in the request and never returns them, so WayAI has no value to compare a result against and cannot promise that a credential the other system echoes back never reaches the script. WayAI's own and a Base Toolset's tools take no such credential, and a WayAI token in their results is masked. Neither can `run_list`, `execute_tool` or `run_script` itself be called from code. A read whose answer is a file for the model to see (`read_file` of an image or a PDF) is refused in code, since a script cannot pass the file on: the agent reads it directly. A text file reads as usual.
+
+**Each call is a call of the agent's.** It is checked, recorded and billed as if the model had made it. A write that took effect is never sent again: a second identical write in the same turn stops the script. A call whose outcome is unknown stops the script too (with `.try`, it answers `unknown` and goes on), and the script is never run again by itself: the agent looks the call up before it makes it again. Writes from code are limited per turn, lower in a turn that answers a person.
+
+**The answer** says how the script ended (it returned, it faulted, or WayAI stopped it, and why), counts the calls (done, already done, refused, unknown, not made), lists the first calls with their outcome, and carries what the script returned. A WayAI token in a result is replaced with `[secret]` before the script is given it, and the answer counts how many were.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `script` | string | Yes | The body of the async function to run |
+
+#### Who may call a tool from code
+
+Each tool the agent has carries one choice: **off**, **agent only**, or **agent and code**. Off is the tool's `enabled`. The other two are its `callable_from_code`: `true` lets a script call it, `false` keeps it to the agent. With no choice made, a tool known only to read is open to code and any other is agent only; a Base Toolset's tool counts as one that only reads while its base says so, judged at each call. The choice is read at every call from code, so a change counts at a running script's next call.
+
+- **In the console**, the tool's card on the agent shows the three choices, only on a tool where the choice does something: WayAI's own tools that code may call and a Base Toolset's tools. A production hub's card shows them and changes nothing.
+- **In `hub.yaml`**, `callable_from_code: true` or `false` on a `tools.native` or `tools.mcp` entry. Unlike `keep_in_history` and `enabled`, an entry without the key, the plain name form included, returns the tool to no choice, and `wayai pull` writes the key wherever it is set, so deleting the line undoes it. `wayai diff` and `wayai push` refuse `true` on a tool code may never call, with the reason, and warn when `true` is set where code cannot call the tool yet (an MCP server's tool, another module's native tool): the choice is kept, and counts once code can call that kind. Push to a preview and publish, as for any change.
+
+```yaml
+tools:
+  native:
+    - { name: get_state, callable_from_code: false }   # a read kept to the agent
+    - { name: update_state, callable_from_code: true } # a write opened to code
+  mcp:
+    - { name: save_order, connection: Orders, callable_from_code: true }  # a Base Toolset's tool
+```
+
+**The limits** on a script (its time, its size, its answer's size, and how many calls and writes a turn may make from code) are WayAI's, and may change without a release. A script that reaches one is stopped, and its answer names what stopped it: read it there rather than plan around a number.
+
 ## Repository Tools
 
 For a hosted agent that works on a GitHub repository: an agent on a [Claude Agent (Managed)](../connections.md#claude-agent-managed) connection with a **Repository URL** (`repo_url`) and the connection's GitHub App set. See the [repository agent template](../repository-agent/README.md).
@@ -670,6 +705,7 @@ tools:
 
 - **`kind: read`** marks the tool as one that only reads, the "Only reads" switch on its card. An agent may then [repeat the same call](custom-tools.md#if-the-agent-repeats-a-call) of it freely. On a connection each person signs in to it is also the one way an agent may call the tool, with the person's own account, in that person's own conversation. Mark only a tool that reads and changes nothing, since the call is made as the person. The server's own label can still refuse it: when the server says the tool can change things, agents do not use it as a person, and `wayai push` and `wayai diff` warn. That label is read when the organization's connection syncs its tools, and until a sync has read it the tool is refused as well, so on a connection made from a hub's own, or last synced before WayAI kept the label, an organization admin syncs its tools first. `read` is the only value, and `write` or any other is refused. Unlike `keep_in_history`, an entry without `kind` clears the mark, and `wayai pull` writes it back, so a pull and a push keep it.
 - **`run_over_list`** opens the tool to [`run_list`](#run_list): `true` lets an agent call it once for each row of a file. It is the **Run over a list** switch on the tool's card. An entry without it turns it off, and `wayai pull` writes it back when it is on. An MCP Server connection's [`calls_per_minute`](../connections.md#mcp-server) sets how fast the rows go; a Base Toolset's tools share the organization's own pace for its bases.
+- **`callable_from_code`** says whether a script ([`run_script`](#run_script)) may call the tool: `true` or `false`. An entry without it returns the tool to no choice, and `wayai pull` writes it back where it is set. It counts only on a Base Toolset's tools for now: see [Who may call a tool from code](#who-may-call-a-tool-from-code).
 - **`list_lookup`** names a tool of the agent that only reads, which WayAI calls to settle a call whose answer was lost: a list's row (see [`run_list`](#run_list)) or the agent's own call of the tool ([see custom tools](custom-tools.md#a-look-up-of-a-lost-answer)). An entry without it clears it, and `wayai pull` writes it back. It has no field on the tool's card: set it in YAML.
 - **`keep_in_history`** is the history toggle on the tool's card, for an MCP Server or a Base Toolset tool. A new entry without the key creates the tool with it off, so write `true` unless one of the exceptions in [State vs tool-history](prompt-principles.md) applies. `true` keeps the tool's calls and results in the agent's history for later turns, and `false` stops that. On a tool already assigned, leaving the key out leaves it as it is, so deleting the line does not turn it off.
 - **`wayai push` discovers + assigns in one run.** If the named tool isn't in the hub's discovered catalog yet, push runs discovery against the server (equivalent to the UI's "Sync MCP tools" action), then assigns it — so a single push can create the connection (declared in `hub.yaml`) and assign its tools when the server needs no token. A server that needs one is reached only once its token is set on the connection: push the connection first, set its token, then add its tools, as [Keys entered on the connection](../connections.md#keys-entered-on-the-connection-rest-api-external-resources-mcp-server) describes. **The MCP server must be reachable**; if it isn't, push fails with a clear, retryable error.
@@ -677,7 +713,7 @@ tools:
 - **Drift is now surfaced, not silent (you no longer have to already know to run `sync-mcp`).** `wayai push` re-verifies every referenced MCP connection whose tools were all already catalogued and **warns** when the cached schema is behind the server (naming the connection and the changed/removed tools) — best-effort, so a slow/unreachable server never blocks the push. And **`wayai sync-mcp --connection <name> --check`** (alias `--dry-run`) reports that drift **without writing anything**, exiting non-zero when the catalog is behind — run it in CI to gate on a stale catalog. `--check` is read-only and works against production hubs too.
 - **One tool per name on an agent.** A call by a name runs only one of the agent's tools, so `wayai push` and `wayai diff` refuse an MCP tool added beside another tool the agent goes by that name (a native, custom or MCP tool, on another connection too), naming the tool and the agent, and write the rest of the push. Of two MCP tools of one name added in one push, the later entry is refused. A tool already assigned is never refused, so a pulled file pushes back unchanged.
 - **Omitted vs present:** when the `mcp` key is **omitted**, existing MCP tool rows are left untouched (tools assigned in the Platform UI survive). When **present** (even `[]`), the list is **authoritative** — unlisted MCP tools are removed. (This differs from `native`/`custom`, whose absence deletes them, because MCP tools are dual-origin: UI + GitOps. Same rule as `evaluation_variables`.)
-- **`wayai pull`** emits a `tools.mcp` block for the agent's MCP tools (`id` / `connection_id` included for stable round-trips, `keep_in_history: true` on a tool that has it on, `kind: read` on a tool marked so, `run_over_list: true` on a tool open to lists, and `enabled: false` on a tool that is off: see [A disabled tool does not run](#usage-requirements)). The tool schema and description stay derived from the connection's discovered catalog — they are not round-tripped.
+- **`wayai pull`** emits a `tools.mcp` block for the agent's MCP tools (`id` / `connection_id` included for stable round-trips, `keep_in_history: true` on a tool that has it on, `kind: read` on a tool marked so, `run_over_list: true` on a tool open to lists, `callable_from_code` where it is set ([run_script](#who-may-call-a-tool-from-code)), and `enabled: false` on a tool that is off: see [A disabled tool does not run](#usage-requirements)). The tool schema and description stay derived from the connection's discovered catalog — they are not round-tripped.
 
 ### Assigning MCP tools via the Platform UI
 
@@ -697,6 +733,7 @@ hub → **Connections** → set up the MCP Server connection → **Sync MCP tool
 | State | `get_state`, `update_state`, `set_state_path`, `reset_state` |
 | Skill & File | `list_files`, `read_file`, `write_file`, `edit_file`, `send_files` |
 | Code Sandbox | `bash`, `copy_to_sandbox`, `copy_from_sandbox`, `run_list` (need `code_execution_enabled`) |
+| Code | `run_script` (pilot or copilot track; preview hubs only, once WayAI turns it on) |
 | Repository | `open_pull_request` (a hosted repository agent's) |
 | Community | `community_tiers` (pilot track, in a production task hub's automation task only) |
 | Performance | `performance` (pilot track, in a production task hub's automation task only) |
