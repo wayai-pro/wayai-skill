@@ -384,8 +384,7 @@ synced:                        # the courses' order as of the last sync, by id: 
   that room back, and push changes the room to match the entry. A key pull gave to a room made in
   the web console carries no such link — reusing it makes a new room.
 - **`id`, `rev` and `synced:`** are written by pull and push. A `rev` records the server state the
-  entry was last synced from, and `synced:` the orders; leave them alone, and commit them with the
-  rest of the file.
+  entry was last synced from, and `synced:` the orders; leave them alone.
 - **Tiers** ([Tiers](#tiers)) are named by their `key` everywhere in the files: a room's and a
   course's `tiers:`, and a tier manager's. Pull picks a tier's key from its name, as for a room;
   keep it through renames. A new tier entry (no `id`) named as a tier the server holds and the files
@@ -792,8 +791,8 @@ deleted in the web console likewise stops a push until pulled; pull removes the 
 module's entry with its lesson files, or the lesson's file — unless the files changed it, or anything it
 holds, since (a lesson whose `video_file` bytes, a caption file or an attachment's file are not in the
 files counts as changed: pull cannot compare it), a conflict `--theirs` resolves. A lesson's file goes with its caption
-files named `<lesson>.<language>.vtt`, the name pull writes, whoever wrote them: commit them first to keep
-a copy. A lesson the deleted module lists that the course still holds elsewhere moves to its module
+files named `<lesson>.<language>.vtt`, the name pull writes, whoever wrote them: copy them elsewhere first to
+keep them. A lesson the deleted module lists that the course still holds elsewhere moves to its module
 there; other files in a course folder (a lesson's video, a caption file under another name) stay.
 
 A list's order is compared against its `synced:` list — the ids in the server's order as of the last
@@ -849,7 +848,7 @@ either side.
 - **The files are rewritten** in a fixed layout: by pull, and by push for each file a change it
   applies records something new in — an id, a rev, a `synced:` order, or the rules as the server
   saved them. Comments in a rewritten file are not kept; a file push records nothing new in stays
-  as it is. Commit after a push — the files then record the ids and revs it wrote.
+  as it is. When you commit, do it after a push — the files then record the ids and revs it wrote.
 - **A push stopped part way** (an error, Ctrl-C) keeps what it applied, recorded in the files.
   Fix the cause and push again: it continues from there, and a room, course, module or lesson it
   already created is not created twice. On Ctrl-C push first finishes the write in flight and records

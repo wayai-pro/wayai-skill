@@ -386,6 +386,7 @@ LLM providers for AI functionality. **At least one Agent connection required bef
 | OpenRouter | `4d7e9f23-1a2b-4c3d-9e8f-5a6b7c8d9e0f` | API Key | Multi-provider LLM gateway with access to OpenAI, Anthropic, Google, xAI, DeepSeek, MiniMax, Kimi, GLM, Qwen, and Xiaomi models. |
 | xAI | `59b0864f-55ec-4284-9af3-62ebd82e33ce` | API Key | LLM provider for xAI Grok models. |
 | TypeSafe | `0da558b0-e4b6-43f4-b945-aeaf432965e2` | API Key | Decisions models from TypeSafe (Jev) for closed-set monitors and automation gates. |
+| Your own AI plan | `bbf939c5-d28c-4dd3-adff-ff07d9ed1caf` | None | Each hub admin is answered on their own Claude plan (Beta), on their own computer. |
 
 ### OpenAI
 
@@ -491,6 +492,10 @@ A turn whose repository the App is not installed on, or whose connection has no 
 **Tools.** The platform runs the custom tools ([custom-tools.md](agents/custom-tools.md#hosted-agents)), [Base Toolset](#base-toolset) tools and MCP tools a hosted agent is assigned, with their credentials kept in WayAI, as it runs a model-connection agent's: no connection's credential is written to Anthropic. The one exception is an MCP server whose connection has the vendor call it directly ([MCP Server](#mcp-server), *Called by the vendor directly*), which holds no credential.
 
 For a ready-made agent that works on a repository (it reads the repository's `AGENTS.md` first, pushes only a branch of its own and opens its pull request), copy the [repository agent template](repository-agent/README.md).
+
+### Your own AI plan
+
+An agent connection (Beta) that answers each hub admin on that person's own Claude plan, with Claude Code on their own computer. It takes no key, and only an admin of the organization adds it, in the app or by a push. Setup, limits and the `wayai runner` command: [own-ai-plan.md](own-ai-plan.md).
 
 ---
 
@@ -1069,6 +1074,7 @@ connections:
 | OpenRouter | `4d7e9f23-1a2b-4c3d-9e8f-5a6b7c8d9e0f` | Agent | API Key |
 | xAI | `59b0864f-55ec-4284-9af3-62ebd82e33ce` | Agent | API Key |
 | TypeSafe | `0da558b0-e4b6-43f4-b945-aeaf432965e2` | Agent | API Key |
+| Your own AI plan | `bbf939c5-d28c-4dd3-adff-ff07d9ed1caf` | Agent | None |
 | WhatsApp | `5fb214cb-aaa8-4b3d-8c65-c9370b3e7c85` | Channel | OAuth |
 | Instagram | `f9e8d7c6-5b4a-3210-9876-543210fedcba` | Channel | OAuth |
 | Resend | `a1b2c3d4-e5f6-4a89-b012-3e5e0d000001` | Channel | API Key |

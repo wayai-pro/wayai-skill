@@ -47,4 +47,4 @@ Rows 1–1c, the install and the every-session check for updates, are in [SKILL.
 - User handoffs get one URL, one action, one return signal.
 - Never invent URLs outside the table above. Never instruct "go to Settings → …" — always a deeplink. For non-onboarding URLs see [`references/navigation.md`](navigation.md).
 - Hub scoping: infer the goal, channel and LLM provider from the request and what already exists; ask only for what is missing and blocking ([Decide vs ask](../SKILL.md#decide-vs-ask)).
-- Do not commit anything created during onboarding unless the user asks; no question about it at the end.
+- Do not commit anything created during onboarding unless the user asks. The question about [saving work](saving-work.md) waits for the first change after it.

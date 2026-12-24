@@ -184,8 +184,8 @@ wayai files push policies --base crm                 # the diff, a question, the
   writes previews only. Name the same `--folder` (and `--dir`, if you gave one) on every pull and
   push of a folder.
 - **Pull records what it saw.** `.wayai-files.json`, at the folder's root, names the base, file
-  type and folder, and each file's version and content hash. Commit it with the files: push checks
-  against it from any checkout, and refuses a folder pulled from another base, file type or folder.
+  type and folder, and each file's version and content hash. It belongs with the files, in
+  every copy of them: push checks against it from any checkout, and refuses a folder pulled from another base, file type or folder.
 - **A change on the base is a conflict, not an overwrite.** A file the base changed, deleted or gained
   since your pull — an agent's edit, say — is a **conflict**: listed, and not written. Each update
   and delete also carries `If-Match` with the content hash your pull recorded, so one the base
@@ -194,8 +194,8 @@ wayai files push policies --base crm                 # the diff, a question, the
 - **A new file is created, never replaced.** Push uploads a file new in your folder as create-only
   (`If-None-Match: *`), so a file created at the same path after your pull — even in the moment
   between push's listing and its upload — is a conflict, not overwritten.
-- **Resolving a conflict.** Commit your copy, `wayai files pull … --overwrite` to take the base's,
-  merge the two with git, and push again.
+- **Resolving a conflict.** Copy your file outside the folder, `wayai files pull … --overwrite` to take
+  the base's, merge the two, and push again.
 - **Pull keeps your local changes.** It takes the base's changes over files you have not changed,
   removes files the base deleted that you have not changed, and keeps every file you changed or
   deleted, at the version you pulled, so a later push of it is still checked — an edit made while

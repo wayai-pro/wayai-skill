@@ -1,0 +1,209 @@
+# Your own AI plan
+
+An agent connection (Beta) that answers each hub admin on that person's own Claude plan. The agent runs Claude Code on that person's computer, and their Claude sign-in never reaches WayAI.
+
+## Table of Contents
+- [Who it answers](#who-it-answers)
+- [Adding it to a hub](#adding-it-to-a-hub)
+- [Connecting your computer](#connecting-your-computer)
+- [Linking repos](#linking-repos)
+- [Permissions](#permissions)
+- [Auto mode](#auto-mode)
+- [Stopping, and what stays on the computer](#stopping-and-what-stays-on-the-computer)
+- [An always-on machine](#an-always-on-machine)
+- [Tools and limits](#tools-and-limits)
+- [Billing](#billing)
+- [Evals](#evals)
+
+## Who it answers
+
+- Only a hub admin, for a message they wrote themselves in the WayAI app. An organization admin adds themselves to the hub first.
+- Only while nobody else has written in the conversation. After that, start a new one.
+- Never a customer channel, a call, an automation, a follow-up or Copilot.
+
+If the computer is off, signed out or at its plan's limit, a card says so. No other model answers and nothing is queued: fix it, then send the message again.
+
+## Adding it to a hub
+
+Only an organization admin can add it. The organization's data, linked code included, then goes to Anthropic, or the provider set in Claude Code, under each person's plan, not an agreement of the organization.
+
+**In the app:** the hub's Connections tab → **Add Connection** → **Your own AI plan**, then choose it as the agent's connection.
+
+**As code:** a push by an organization admin creates it, with no credential.
+
+```yaml
+# hub.yaml
+connections:
+  - name: Own plan
+    type: Agent
+    service: Your own AI plan
+```
+
+```yaml
+# agents/<slug>.yaml
+role: pilot                    # or pilot_specialist; no other role
+connection: Own plan
+settings:
+  model: claude-sonnet-5       # the default
+  max_turn_minutes: 15         # the default; 1 to 60
+own_plan_evals:                # see Evals
+  connection: anthropic
+```
+
+Refused: a customer channel in the hub, app access for a channel's users (`channel_user_app_access`), an experiment that moves an agent onto or off this connection, and turning an existing connection into this one or back.
+
+## Connecting your computer
+
+On macOS or Linux (on Windows, inside WSL), as your own user:
+
+1. Install the `wayai` CLI and Claude Code 2.1.318 or later.
+2. Sign in to both with your own accounts. An API token does not work in place of `wayai login`.
+3. Run `wayai runner` and leave it running.
+4. In [Account › Your AI plan](https://app.wayai.pro/settings/account/ai-plan), confirm the computer and connect your organizations.
+
+`wayai runner doctor` says what to fix; `wayai runner --help` lists the flags.
+
+Before you connect:
+
+- Your plan's terms with Anthropic apply ([consumer terms](https://www.anthropic.com/legal/consumer-terms), [Claude Code terms](https://code.claude.com/docs/en/legal-and-compliance)). Anthropic has not approved this use and can limit your account. Only you may use that account.
+- Other hub admins can change what the agent does on your computer.
+- Conversations that run at the same time share your plan's limit.
+- One computer answers for each organization. **Use this computer** moves an organization to another.
+- Confirm the computer again when its Claude sign-in changes.
+
+A coding agent never does steps 3 and 4 for a person.
+
+**Who can see what:**
+
+| WayAI gets | Who sees it |
+|------------|-------------|
+| Replies, calls of WayAI tools, notices (which may name the computer, or say when your plan's limit resets) | The hub's admins and team, and organization admins |
+| The computer's name, your Claude account's email and organization, linked repos' names and branches, how close your plan's limit is, facts of the setup | You |
+| Step labels, and the whole input of each permission request, a file edit's text included | You. Deleted when the reply ends |
+
+**If another provider answers:** a key, token, address or provider set in Claude Code's settings, or a provider variable in the shell, is used in place of your plan, at its own prices. The runner, `doctor` and the account page say so. To go back, remove it and sign in to Claude Code with your Claude account.
+
+## Linking repos
+
+```bash
+wayai runner link <hub id> ~/code/shop                 # once per repo; `wayai list` prints the id
+wayai runner link <hub id> ~/code/shop --base develop  # not the remote's default branch
+wayai runner links
+wayai runner unlink <hub id> ~/code/shop               # without a folder: all of the hub's
+```
+
+- Each new conversation gets its own worktree and `wayai/…` branch. Your checkout is not touched.
+- Uncommitted changes and ignored files (`.env`, installed packages) are not in it.
+- A link holds for the hub's production and previews; `--preview-only` limits it to one preview.
+- The repo's `CLAUDE.md` or `AGENTS.md`, skills, and `deny` and `ask` rules apply. Its hooks, `allow` rules and `.mcp.json` do not.
+- `git` and `gh` use your own sign-in.
+- A conversation keeps the repos it began with until it closes or you clear its sessions.
+- If a linked repo was moved or deleted, new conversations do not start: link it again, or unlink it.
+
+## Permissions
+
+A card shows what the agent wants to run: **Allow once**, **Don't allow** or **Always allow in this conversation**. After 10 minutes with no answer, the agent goes on without it.
+
+- **Not asked:** reading in the conversation's folder; `git` commands that only look at a linked repo's own branch or base (`git status`, `git log`, `git diff`); a few `gh` and `wayai` commands (`gh pr view`, `wayai pull`).
+- **Asked each time:** reading elsewhere, and other `git`, `gh` and `wayai` commands. Looking at another branch, the stash or a subfolder of a repo asks too.
+- **"Always" is offered for** test, build and lint commands, edits in the conversation's folder, web pages and web searches. It is asked again when the agent's setup changes, or auto mode is turned on or off.
+- **Your own Claude Code `allow` rules apply.** If they allow every Bash command, only `git push`, `gh` and `wayai` commands and a linked repo's `ask` rules still ask.
+- **Always refused:** `wayai admin`, and opening the sign-in and settings files of Claude Code and the runner. A wildcard or a script can get around this: do not allow one that reads `~/.wayai/config.json`, which can hold your WayAI sign-in.
+
+## Auto mode
+
+With `wayai runner --auto`, on macOS or Linux, Claude Code decides what to run without asking. Linux needs `bubblewrap` (`sudo apt install bubblewrap`, or `sudo dnf install bubblewrap`); where that is not enough, as on Ubuntu 24.04, `wayai runner --auto` gives the command.
+
+- **It still asks** before `git commit`, `git push`, `gh` and `wayai` commands (except those few), what a linked repo's `ask` rules name, and after repeated blocks. One inside a script may run unasked.
+- **Without asking, it can read any other file on your computer**, and change a linked repo's git settings and hooks, which your checkout shares. The system closes to it only your other conversations and `~/.wayai/config.json`, which can hold your WayAI sign-in; on Linux, also your own Claude Code sessions and other programs' processes. That guards against mistakes, not against an agent that means to get out.
+- `sudo`, and on Linux snap programs (`gh` may be one), do not start, and `wayai` commands say they are not logged in. A program with its own sandbox (`swift build`, headless Chrome) must be told to go without it.
+- It does not start while Claude Code's own sandbox is on (`sandbox.enabled`).
+- If the model, the Claude Code version or a setting does not allow auto mode, you are asked in the chat, and "always" lasts one message.
+
+## Stopping, and what stays on the computer
+
+**Stop** in the chat ends an answer. **Ctrl+C** ends the runner and its answers. On a Mac, some programs left in the background go on: end them yourself.
+
+| Under `~/.wayai/runner/` | Kept until |
+|------|-------|
+| Session, and its transcript in Claude Code's own folder | The conversation closes, you clear, disconnect or remove, or 30 days without use |
+| Files the agent made | 30 days after the conversation closes |
+| A worktree with uncommitted work | You delete it |
+| `wayai/…` branches, in your repo | Always |
+
+**Clear sessions** and **Remove computer**, in Account › Your AI plan, take effect when the runner next connects. `wayai runner doctor` lists the kept folders. Do not delete `~/.wayai/runner/` by hand: the transcripts would stay.
+
+## An always-on machine
+
+A computer that is asleep answers nothing. To be answered at any hour, use a Linux machine with at least 4 GB of memory and a user that is yours alone, not root:
+
+1. Install Node.js and Claude Code, then the CLI without `sudo`, or `wayai update` fails:
+
+   ```bash
+   npm config set prefix ~/.local
+   npm install -g @wayai/cli
+   ```
+
+   Sign in to the machine again if `wayai` or `claude` is not found.
+2. Run `claude auth login`: open its link on your own computer and paste the code back.
+3. Connect with `ssh -L 3829:127.0.0.1:3829 <machine>`, run `wayai login`, and open its link on your own computer. On a server the sign-in is kept in `~/.wayai/config.json`, which only your user can read, and outlives a restart.
+4. Run `wayai runner doctor` until it finds nothing to fix.
+5. Save this as `~/.config/systemd/user/wayai-runner.service`, with your own paths:
+
+   ```ini
+   [Unit]
+   Description=WayAI runner
+
+   [Service]
+   Environment=PATH=/home/me/.local/bin:/usr/local/bin:/usr/bin:/bin
+   ExecStart=/home/me/.local/bin/wayai runner
+   Restart=on-failure
+   RestartSec=60
+   SuccessExitStatus=143
+   KillMode=mixed
+
+   [Install]
+   WantedBy=default.target
+   ```
+
+6. Start it, then confirm the machine in Account › Your AI plan:
+
+   ```bash
+   systemctl --user daemon-reload
+   systemctl --user enable --now wayai-runner
+   sudo loginctl enable-linger "$USER"      # keeps it running while you are logged out
+   journalctl --user -u wayai-runner -f     # its log
+   ```
+
+- If it crashes, it starts again within about a minute. Send the message again.
+- If it is signed out of WayAI, run `wayai login`: it goes on by itself.
+- After `wayai update`, run `systemctl --user restart wayai-runner`.
+- For auto mode, end the `ExecStart` line with `--auto`.
+- Keep `on-failure`, not `always`: two runners would keep taking each other's place.
+
+On a Mac, run it in a window of your own session, not over SSH or as a service.
+
+## Tools and limits
+
+Of WayAI's [own tools](agents/native-tools.md), the agent gets only: hand-over to the team, or to another agent on this connection; closing the conversation; kanban status; states; reading conversations; files; and reading skills.
+
+It gets the custom, [Base Toolset](connections.md#base-toolset) and MCP tools you assign, but not [functions](functions.md), nor a tool that:
+
+- deletes (a Base Toolset tool), uses the DELETE method (HTTP) or is marked destructive (MCP; an unmarked one is given);
+- is on a connection each person signs in to;
+- has `close_conversation` or `update_kanban_status` in its `composed_tools`;
+- has `expose_schema_to_llm: false`;
+- has a name with anything but letters, digits, `_` and `-`.
+
+One answer has at most 50 calls of WayAI tools, 100 permission requests and 10 attached files (25 MB together).
+
+## Billing
+
+The model runs on your plan. WayAI bills 1 operation for each message you send, answered or not, plus the time its own tools take to run.
+
+## Evals
+
+Evals never run on a person's plan. Choose an **eval connection** in the agent's settings, or as `own_plan_evals`: a text-model connection of the same hub, used with the hub's own key. Without one they fail with `no_eval_connection`.
+
+- `own_plan_evals: { connection: <name>, settings: { model: … } }` is replaced whole. Leaving it out keeps what is set; `null` clears it. Only a hub admin sets it.
+- They test the instructions and WayAI tools, not Claude Code.

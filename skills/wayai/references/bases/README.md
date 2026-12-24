@@ -101,7 +101,6 @@ content belongs in Files.
 - Once the config spans more than a couple of entities, prefer config-as-code
   (`wayai pull bases/<base>` / `wayai push bases/<base>`) over one-off commands, so changes are
   reviewable files. See [config-as-code.md](config-as-code.md).
-- Do not commit unless the user asks, and never end a loop with a question about it.
 - `wayai <command> --help` is the authoritative flag list at runtime. If a command, flag, or URL
   appears in neither these references nor `--help`, assume it does not exist — never guess one.
 

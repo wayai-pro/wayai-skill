@@ -303,7 +303,7 @@ Flow:
 1. CLI calls `POST /api/evals/scenarios/from-conversation`
 2. Platform reconstructs the conversation as a scenario (history + input + expected response)
 3. CLI materializes it as `evals/<set>/<slug>.yaml` (or `evals/<slug>.yaml` if `--set` is omitted)
-4. The scenario is **already on the platform** — review the local file, edit if needed, commit, then push
+4. The scenario is **already on the platform** — review the local file, edit if needed, then push
 
 This is the fastest way to grow eval coverage from real production behavior. Capture once, then refine `evaluator_instructions` to match your acceptance criteria.
 
@@ -398,6 +398,8 @@ A run session targets **exactly one scenario set**. With no flag the hub's sole 
 Each run executes the scenario `runs` times (default 1, configurable per scenario, capped at 100), passes the result to the hub's `message_evaluator` agent, and records the score.
 
 A launch fixes the list of scenarios and repetitions it will run when you start it. If one of them stops being runnable while the session is starting — disabled, deleted, or its `runs` lowered below a repetition already planned — the launch is **refused** (`scenario_selection_invalid`, naming what changed), and the session stays in `draft` with its seed fixture released. Start a new session; a session that scored less than you asked for would report coverage it never had. A scenario you enable after the launch started is not added to it — the launch runs the list it fixed.
+
+An agent on the [Your own AI plan](own-ai-plan.md#evals) connection needs an eval connection: without one its evals fail with `no_eval_connection`.
 
 ### Running part of a set
 

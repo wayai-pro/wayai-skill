@@ -173,8 +173,8 @@ a merge, and comes before any network call and before any file write.
   file you keep another owning link before deleting its old ones.
 - **Push prints advisory tool-design warnings** for the toolsets it applies (see
   [toolsets.md](toolsets.md)). They go to stderr and never block a push.
-- **Record base context in `AGENTS.md`.** The CLI does **not** seed one for a base folder — create
-  `wayai-ws/bases/<base>/AGENTS.md` yourself and keep it current. See [`../agents-md-template.md`](../agents-md-template.md).
+- **A preview base's memory is the `AGENTS.md` in its folder**, which the CLI does not seed: see
+  [Workspace Memory](../../SKILL.md#workspace-memory).
 
 ## Environments: preview, production, promote
 

@@ -1,13 +1,13 @@
 # The old root `AGENTS.md`
 
-What to do with a repo-root `AGENTS.md` an older CLI seeded. Hub- and base-folder `AGENTS.md` files are memory: [agents-md-template.md](agents-md-template.md).
+What to do with a repo-root `AGENTS.md` an older CLI seeded. Every `AGENTS.md` under `wayai-ws/` is memory: [Workspace Memory](../SKILL.md#workspace-memory).
 
 ## Table of Contents
 - [Retiring the old root `AGENTS.md`](#retiring-the-old-root-agentsmd)
 
 ## Retiring the old root `AGENTS.md`
 
-Older CLIs seeded a **repo-root** `AGENTS.md` (plus a `CLAUDE.md` holding `@AGENTS.md`) as a session bootstrap: get current, then load this skill. Nothing writes or refreshes it any more, so what it says is frozen at whatever release seeded it while the real procedure keeps moving — a copy that still names an install command or a startup step this skill has since changed will quietly send you down the wrong one. Its content is also entirely redundant now: everything in it is stated in this skill. Offer to retire it the first time you work in a repo that still has one — this is about the **repo root** only; hub- and base-folder `AGENTS.md` are memory and stay.
+Older CLIs seeded a **repo-root** `AGENTS.md` (plus a `CLAUDE.md` holding `@AGENTS.md`) as a session bootstrap: get current, then load this skill. Nothing writes or refreshes it any more, so what it says is frozen at whatever release seeded it while the real procedure keeps moving — a copy that still names an install command or a startup step this skill has since changed will quietly send you down the wrong one. Its content is also entirely redundant now: everything in it is stated in this skill. Offer to retire it the first time you work in a repo that still has one — this is about the **repo root** only.
 
 Identify it: the seeded file is titled `# Working with WayAI`, and its whole body is a "check for updates, then load the WayAI skill" bootstrap plus a few lines on talking to the user — no project-specific content. (A copy from an older release may instead describe **two** skills to install and load; the WayAI and Data surfaces merged into this one skill, so that one is doubly out of date.) Then:
 

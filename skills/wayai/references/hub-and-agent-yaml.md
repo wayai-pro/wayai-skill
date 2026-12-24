@@ -104,6 +104,7 @@ id: "agent-uuid-123"               # set by pull
 name: Pilot Agent
 role: pilot
 connection: anthropic              # connection display name
+# own_plan_evals:                  # only on a "Your own AI plan" connection: {connection, settings}, what its evals run on (see references/own-ai-plan.md#evals)
 # instructions resolved by convention from agents/<slug>.md
 # additional_context_template:     # per-turn context, emitted as an <additional_context> tag on the last user message (same {{...}} syntax as instructions). Put high-churn placeholders ({{now()}}, {{state()}}) HERE, not in instructions, to keep the system prompt cache-stable (see references/agents/instructions.md#additional-context-cache-friendly)
 # response_format:                 # {schema_name, schema_json} — force structured JSON output instead of free text (see references/agents/roles-and-settings.md#response-format-structured-output)

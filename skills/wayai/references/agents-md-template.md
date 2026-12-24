@@ -1,28 +1,38 @@
 # `AGENTS.md` memory files
 
-A workspace folder's `AGENTS.md` is **memory** — the context its config files
-can't capture. Two of them, same shape, different owner:
+What goes in which file: [Workspace Memory](../SKILL.md#workspace-memory). This page has the shape, decisions, cleanup and copies.
 
-- **Per-hub `wayai-ws/hubs/<hub>/AGENTS.md`** — seeded as a scaffold on
-  `wayai pull` / `wayai push`, and **absence-guarded**: a file you already have is never overwritten. See
-  [Hub-Folder Memory](../SKILL.md#hub-folder-memory) for what belongs in it.
-- **Per-base `wayai-ws/bases/<base>/AGENTS.md`** — the same pattern, yours to
-  create. See [Base folders](#base-folders) below.
+## Shape
+```markdown
+# <name>
+<one or two sentences: what it is for, who it serves>
+Shared facts: `../../AGENTS.md` · Base: `../../bases/<base>/AGENTS.md`
 
-Neither is ever synced to the platform. A **repo-root** `AGENTS.md` is a
-different thing and is not part of this pattern — if one is present it is an
-older CLI's bootstrap; see
-[Retiring the old root `AGENTS.md`](retiring-root-agents-md.md#retiring-the-old-root-agentsmd).
+## Before you change anything
+- <the few rules that cause harm if missed; dated deadlines; a temporary dangerous state and what ends it>
 
-## Base folders
+## Rules
+- <rule>, <why in a few words> ([more](decisions/<topic>.md))
 
-A base folder deserves the same memory a hub folder gets, but **the CLI does not
-seed it** — `wayai pull bases/<base>` writes only `base.yaml` and the entity
-files. When you work in `wayai-ws/bases/<base>/`, create `AGENTS.md` yourself
-if it is missing, in the same shape as the per-hub one.
+## Open
+- [ ] <item> (<who it waits for>)
 
-Use it for what the base's config files can't capture: the base's purpose, key
-decisions and *why*, the business rules and terminology behind the schema,
-integration quirks. Keep it about *why / what is different* — surface mechanics
-live in the skill. Details:
-[`references/bases/config-as-code.md`](bases/config-as-code.md).
+## Read when
+- `references/<topic>.md`: <when it matters>
+```
+From an app's folder those two paths start with `../../../`. Keep the lines the CLI seeds under the title, and drop the headings you don't need. An older `CLAUDE.md` holding `@AGENTS.md` beside a file stays.
+
+## Decisions
+Most reasons fit in the rule's own line. When one needs more, `decisions/<topic>.md`, one page at most: the choice in force as the title, the date and who decided (or "not recorded"), why, what was rejected and why, when to revisit. To reverse it, edit the same file: the new choice on top, the old one and why it fell in one line. In the same change, update the rule's line in `AGENTS.md` and correct or delete what any other memory or reference file still says of the old choice: a later session may open that file first. A new decision by the person replaces a recorded rule.
+
+## Someone else's document
+A copy of a vendor's or client's document in `references/` keeps their words. What you found out goes beside it, marked as yours.
+
+## Cleaning up a long file
+Its own task, offered once, as an outcome ("My notes on this assistant are long and partly outdated; want me to tidy them?"). Make sure git holds the file as it is, or copy it, first. Go section by section. Delete change log, test results and superseded text without asking; ask, in the person's words, only when a business rule or an approval would go. Check that every rule you shorten still says the same thing and that no open item is lost. Before moving a reference file, search for its path and fix what cites it.
+
+## Copies and other folders
+- After `wayai replicate`, replace the new folder's seeded text with the source preview's `AGENTS.md`, and link to that folder's `references/` and `decisions/`; don't copy them. When a preview is finished, merge what still holds into the one that stays.
+- Never create a folder only to hold memory: in a repo still on the old `workspace/` layout, a new `wayai-ws/hubs/` or `wayai-ws/org/` hides its hubs.
+- In a hub, base or app folder, memory is only `AGENTS.md`, `decisions/` and `references/`. Never put it in a folder the CLI syncs (`agents/`, `functions/`, `attachments/`, `pages/` and the rest): the CLI may delete, upload or refuse it.
+- Case types and communities: use `wayai-ws/AGENTS.md`.

@@ -42,7 +42,7 @@ hubs/<hub-folder>/
 - **The folder's name is the page's slug**: lowercase letters, digits and single hyphens between them (`swim-results`), at most 64 characters. You can leave `slug:` out of `page.yaml`; if you write it, it must match the folder's name.
 - **A slug never changes.** Relabel a page through `title`. Renaming the folder makes a new page and deletes the old one.
 - **A page is both files.** The CLI refuses a page folder with only one of them, a `page.yaml` that is not a YAML object, a slug other than the folder's name, or HTML that is empty or over the size cap. It never skips such a folder, because a skipped page would be deleted on push.
-- **Your other files are left alone.** The CLI ignores any folder in `pages/` that holds neither file, and any loose file in `pages/`. Pull writes only `page.yaml` and `index.html`. When a page is deleted, pull removes only those two files, so you can keep sources or notes beside a page.
+- **Your other files are left alone.** The CLI ignores any folder in `pages/` that holds neither file, and any loose file in `pages/`. Pull writes only `page.yaml` and `index.html`. When a page is deleted, pull removes only those two files, so you can keep a page's sources beside it.
 
 ## The Manifest
 
@@ -321,6 +321,7 @@ org/apps/<app-folder>/
 - **`app.yaml`** holds `app_id` (the preview side's id), and, as the last pull read them, `name`, `production_app_id` and `declared_hub_ids` (the hubs it reads). A push sends only `pages/`: `wayai app rename` changes the name, Settings › Apps the hubs.
 - **The `pages/` folder is the app's whole list.** A push sends every page folder in it, so removing a page's folder deletes that page, and an app folder with no `pages/` (or an empty one) deletes every page. Each page folder follows a hub's rules ([Folder Layout](#folder-layout)): both files, the folder named by the slug, your other files left alone.
 - **A first pull names the folder after the app** (`Finance dashboards` → `finance-dashboards`), and refuses when a folder of that name holds anything else. Rename the folder freely afterwards: `app.yaml` names the app.
+- **What the files can't say about an app and its pages** (who it is for, rules its pages keep) goes in an `AGENTS.md` beside `app.yaml`, written after the first pull: see [Workspace Memory](../SKILL.md#workspace-memory). A push sends none of it.
 
 **The commands.** Each reads the organization this repo is scoped to (`wayai init`).
 

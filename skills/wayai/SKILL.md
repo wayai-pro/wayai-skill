@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.869
+version: 7.0.873
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -35,7 +35,7 @@ WayAI is where AI agents and people work together — serving your customers and
 - Hub config flows through files + the `wayai` CLI; one-time setup (orgs, OAuth) goes through the platform UI. Publishing preview → production is now CLI-capable (`wayai publish`) or UI
 - Always `wayai pull -y` before editing — catches out-of-band changes
 - Always `wayai push -y` immediately after editing — editing and pushing are a single action. Except a community: its push edits the LIVE community (no preview), so show its changes (`wayai push communities/<folder> --dry-run`) and push only when the user says so
-- Do not commit unless the user asks, and never end a loop with a question about it
+- Commit nothing until the person chooses, asked once, whether you save and send to GitHub: [Saving work](references/saving-work.md)
 
 ## Checking for updates
 
@@ -77,7 +77,7 @@ Speak in outcomes, not mechanics: what the assistant now does, not which files o
 | organization, workspace | your account; this project |
 | `ai_mode` | whether the AI answers or your team does |
 
-End with a three-line report, with no file location and no word about commits, and no question: **what it does now**; **how to try it** (the test message and its reply); **what is still needed from you** ("nothing" when nothing is).
+End with a three-line report, with no file location, no word about commits and no question, save the one line [Saving work](references/saving-work.md) allows: **what it does now**; **how to try it** (the test message and its reply); **what is still needed from you** ("nothing" when nothing is).
 
 ## Quick Decision: What Can I Do?
 
@@ -352,12 +352,12 @@ Read [`references/first-time-setup.md`](references/first-time-setup.md) before s
 
 ### Existing hub
 1. **[Check for updates](#checking-for-updates)** (CLI not installed yet: state-machine row 1)
-2. **Pull** — `wayai pull -y` (sync local files from platform; catches out-of-band changes)
-3. **Read context** — read `wayai-ws/hubs/<hub>/AGENTS.md` for this hub's notes (purpose, decisions, ongoing work); if you're also working a base, read `wayai-ws/bases/<base>/AGENTS.md` too. **Offer to retire an obsolete root bootstrap while you're here** — see [Retiring the old root `AGENTS.md`](#retiring-the-old-root-agentsmd)
+2. **Pull** — look at [git first](references/saving-work.md#before-you-edit), then `wayai pull -y` (catches out-of-band changes)
+3. **Read context** — read the memory of what you will touch: the hub's `AGENTS.md`, `wayai-ws/AGENTS.md`, and each base's and app's ([Workspace Memory](#workspace-memory)). Your harness may not load them. **Offer to retire an obsolete root bootstrap while you're here** — see [Retiring the old root `AGENTS.md`](#retiring-the-old-root-agentsmd)
 4. **Edit** — modify `hub.yaml`, `agents/*.yaml`, `agents/*.md`; before reshaping a process, read [its guide](references/designing-a-process.md)
 5. **Push** — `wayai push -y --json` (apply to preview hub; auto-pulls server-assigned IDs back). Read the outcome from the document: [Reading a result](references/cli-commands.md#reading-a-result) holds the `--json` contract and the minimum CLI version
 6. **Test** — `wayai send-message --json "Hello"`; read its `status` and `agent_reply`, and on a bad reply fix and test again ([Decide vs ask](#decide-vs-ask))
-7. **Report** — the three-line report ([How to talk to the user](#how-to-talk-to-the-user)). Do not commit unless the user asks
+7. **Save, then report** — [save the work](references/saving-work.md) as the person chose; then the [three-line report](#how-to-talk-to-the-user)
 8. **Go live** — `wayai publish` (or the platform UI), only when the user asks, after a push
 
 ### New hub (from scratch)
@@ -370,26 +370,34 @@ Read [`references/first-time-setup.md`](references/first-time-setup.md) before s
 
 After the hub exists, follow the existing-hub workflow.
 
-### Hub-Folder Memory
+### Workspace Memory
 
-`wayai-ws/hubs/<hub>/AGENTS.md` is the **hub-specific memory** for this hub — the contextual information the config files (`hub.yaml`, `agents/`) can't capture: purpose, key decisions and *why*, ongoing work, business rules that only apply here, terminology, integration quirks. Read it at the start of every hub-related task. `wayai pull`/`push` seed a placeholder `AGENTS.md` if the folder has none. Not every harness loads it for you: if the hub's `AGENTS.md` is not already among your loaded instructions, read it yourself. Older CLIs also seeded a one-line `CLAUDE.md` holding `@AGENTS.md` beside it; it is harmless, so leave it.
+An `AGENTS.md` holds what the config can't show, as it is **now**: purpose, rules and why, open items. It is never synced.
 
-**Maintain it actively:**
-- After significant changes (new agent, new tool, business rule update), update `AGENTS.md` so future sessions inherit the context
-- If a hub folder has no `AGENTS.md` (or only the seeded placeholder), fill it with what you know — purpose, current agents, recent decisions — without asking about it
-- Keep it focused on *why* decisions were made and *what* makes this hub different. Don't restate platform mechanics — those live in this skill
-- Record agreed scope in an optional `## Build plan` section — that exact heading, an optional `Goal: <one sentence>` under it, then GitHub task-list items (`- [ ]` / `- [x]`), nested at most one level. Keep it under ~30 items; past that, split into phases and archive completed ones into prose above the list. Tick items as they land — an item is done when it's pushed and working, not when the YAML exists. Like the rest of `AGENTS.md`, it is never synced to the platform
-- **Bases get the same treatment.** If you're also working with a base, record the context its settings can't capture in the base folder's `AGENTS.md` under `wayai-ws/bases/<base-id>/` (create it if missing)
+Start with the hub's file (pull/push seed it). Create another only when a fact doesn't belong to one hub, and put each fact in one file:
 
-**Overflow content goes into `wayai-ws/hubs/<hub>/references/`:**
-- When `AGENTS.md` grows past ~200 lines or starts mixing topics, extract the deeper material into focused files there
-- Examples: `references/business-rules.md`, `references/integrations.md`, `references/glossary.md`, `references/<api-name>-spec.md`, `references/<persona>-tone.md`
-- Keep `AGENTS.md` as the always-on entry point with a short pointer to each reference file: e.g., "Detailed pricing rules: `references/pricing-rules.md`"
-- Hub-folder `references/` are **not synced** to the platform — agent context only, like `AGENTS.md`
+| File | Holds |
+|---|---|
+| `wayai-ws/hubs/<hub>/AGENTS.md` | This hub |
+| `wayai-ws/bases/<base>/AGENTS.md` | What the schema can't say, integration quirks, what several hubs rely on from it |
+| `wayai-ws/org/apps/<app>/AGENTS.md` | The app and all its pages |
+| `wayai-ws/AGENTS.md` | What several of these share: each client by name, who approves what, vocabulary |
+
+Use preview folders, never a production mirror (git ignores a base's); with no preview, use `wayai-ws/AGENTS.md`. A repo-root `AGENTS.md` with the person's own notes stays: read it, don't repeat it.
+
+Keep it current without asking:
+- Write only what would mislead the next session if missing and neither the config nor an agent's instructions say. No change log, versions or test results.
+- When a line stops being true, edit or delete it; never add one that overrides it. If the file has uncommitted changes, move a deleted rule or reason to `references/` first.
+- Give the reason in the rule's own line. Longer than about three lines: `decisions/<topic>.md` beside the file. Long material: `references/<topic>.md`. Link each on one line that says the rule or when to read it.
+- Config disagrees with a description: fix the description. Config breaks a rule and the person didn't ask for that: change neither; ask which is right, or add it to `## Open`.
+- Agreed scope, checks still to run and what waits on someone: `- [ ]` items under `## Open`; remove each once pushed and working.
+- Keep each file under 10 KB (10,240 bytes; `wayai push` says when one is over). To make room, prune before you add: first what is no longer true, then detail into `references/`. No secrets or customers' personal data.
+
+Shape, decisions, cleanup and `wayai replicate`: [`references/agents-md-template.md`](references/agents-md-template.md).
 
 ### Retiring the old root `AGENTS.md`
 
-An older CLI seeded a repo-root `AGENTS.md` titled `# Working with WayAI` (often with a `CLAUDE.md` holding `@AGENTS.md`): a frozen bootstrap that may name steps this skill has since changed. When a repo still has one, offer to retire it; delete or rewrite nothing without the person's yes. Hub- and base-folder `AGENTS.md` are memory and stay.
+An older CLI seeded a repo-root `AGENTS.md` titled `# Working with WayAI` (often with a `CLAUDE.md` holding `@AGENTS.md`): a frozen bootstrap that may name steps this skill has since changed. When a repo still has one, offer to retire it; delete or rewrite nothing without the person's yes. Every `AGENTS.md` under `wayai-ws/` is memory and stays.
 Read [`references/retiring-root-agents-md.md`](references/retiring-root-agents-md.md) before asking: whether to delete it or replace it with a pointer depends on how your harness loads skills.
 
 ## Common CLI Commands
@@ -415,7 +423,7 @@ If `push`/`pull` errors with a scope refusal, **stop and ask the user before doi
 AGENTS.md / CLAUDE.md                    # STALE if present — an older CLI's root bootstrap; nothing
                                          #   writes or refreshes these now. Ask before touching it: see
                                          #   "Retiring the old root AGENTS.md".
-                                         #   Hub- and base-folder AGENTS.md are memory and are unaffected.
+                                         #   Every AGENTS.md under wayai-ws/ is memory and is unaffected.
 .claude/skills/wayai/                    # Claude Code skill install (provisioned by `npx skills add wayai-pro/wayai-skill --skill wayai -y`)
 ├── SKILL.md
 └── references/                          # On-demand deep-dive references (see index below)
@@ -471,8 +479,8 @@ wayai-ws/                                # All WayAI config-as-code (init create
         ├── call-openings/               # Voice agents' own call opening audio (synced; `call_openings` in agents/<slug>.yaml)
         ├── skills/<skill_name>/         # Skill files (synced)
         ├── pages/<slug>/                # Pages (synced): page.yaml (manifest) + index.html (the page)
-        ├── AGENTS.md                    # Hub-specific memory — scaffold seeded on pull/push (NOT synced; fill it in)
-        └── references/                  # Hub-specific supporting files (NOT synced)
+        ├── AGENTS.md                    # Memory, seeded on pull/push; decisions/ and references/ beside it (NOT synced)
+        └── references/                  #   Bases, apps and wayai-ws/ may hold the same: see "Workspace Memory"
     └── <hub-slug>/                      # Linked production hub: READ-ONLY mirror (bare slug, no --label). Refreshed each pull; never pushed
 ```
 
@@ -523,6 +531,7 @@ One reference per domain, in hub navigation order; when to open one: [How to use
 | Domain | Reference | When to read |
 |--------|-----------|--------------|
 | **Connections** | [`references/connections.md`](references/connections.md) | Wiring up a channel, agent provider, tool API, or speech connector; credential binding, org tags, production credentials |
+| **Your own AI plan** | [`references/own-ai-plan.md`](references/own-ai-plan.md) | An agent that answers each hub admin on their own Claude plan, on their computer: `wayai runner`, permissions, auto mode |
 | **Process design** | [`references/designing-a-process.md`](references/designing-a-process.md) | Before creating or reshaping a hub that runs a process: who does each step, proof, failures, closing, tests |
 | **Agents** | [`references/agents/roles-and-settings.md`](references/agents/roles-and-settings.md) | Choosing an agent role, delegation flow, connector-specific settings, evaluation variables, response format |
 | **Agents** | [`references/agents/native-tools.md`](references/agents/native-tools.md) | Native tool catalog + parameters, meta tools (`get_tool_schema`, `execute_tool`), MCP tool assignment |
@@ -538,7 +547,7 @@ One reference per domain, in hub navigation order; when to open one: [How to use
 | **Voice calls** | [`references/calls.md`](references/calls.md) | Setting up a hub for live AI voice calls: the Realtime connection, the `pilot_voice` agent, the web call and its opening (the AI notice, WayAI's or your own), who the AI may answer, hand-offs, spoken confirmation, endings, what the team sees, recording calls, billing, limits |
 | **Evals** | [`references/evals.md`](references/evals.md) | Eval scenario YAML, scenario sets, journeys-as-code, seed fixtures + variables, `wayai eval capture` / `wayai eval journey capture`, run pacing, call evals (`run-eval --call-mode`, `wayai eval call`), authoring & interpreting principles |
 | **Automations** | [`references/automations.md`](references/automations.md) | Automations (schedule, event or webhook trigger, contact-list or no target, `send_message` / `run_agent` / `run_tool`), webhook deliveries (signing, the secret, rotation), valid combinations per hub type, task-hub tasks, gates, absent-key vs `[]`, enabling, pausing and run now, message templates, limits, hub lists (`contact_lists:`), the organization's contact book (contacts, visibility, org lists, CSV import) |
-| **Pages** | [`references/pages.md`](references/pages.md) | Writing a team or user page: the folder layout, the manifest (`audience`, `team_writes`, `teams`, `user_writes`, `show_in_conversation`, `allow_messages`, `pickers` (`wayai/pick-person`), `link_hosts` (`ui/open-link`), `design`, `params`, `tools`, `notify`), who sees a team page, user pages (Hub Users, whose records each call reaches, blocked people, the customer-facing toolset rule, opt-in writes, the `external_id` warning, their limits), page cards (`open_page`: who is offered which pages, params, each surface's fallback), push / pull / diff / publish (the `pages/` folder as the desired set, the checks against production), checking a page after a push (`wayai page check`), apps (`wayai app`), the messages a page may send and those refused, putting text in the person's message box (`allow_messages`, `ui/message`: it never sends), linking to another page and keeping the view in the URL (`wayai/open-page`, `wayai/replace-params`), the host's confirmation of deletes and composite Actions, the viewer's level, who uses the page (`wayai.viewer`: name, a team page's person id) and the hub's time zone (`wayai.hub.timeZone`), reading a tool's input schema (`tools/list`: a user page's read tools only), loading a whole catalogue (one non-cursor `list` call, at most 1000 rows), showing a long list (a cursor-paged `list` tool, a page per scroll, its worst case and call budget), saving a file for the person (`ui/download-file`: CSV, text, PDF, xlsx; a base's PDF or image: `wayai/save-file`; confirmed, 5 MiB, 10 per 10 min), showing a base's PDF (`wayai/open-file`: on Android it asks, then another app opens it), printing the page's view (`wayai/print`: web only, runs no script, 5 MiB, 10 per 10 min), live refresh (`wayai.refresh`: a lossy hint on team pages; the person's return on user pages, on web and in the mobile app), designing a page (`wayai page new`, the tokens and base classes, the design warnings), the sandbox's rules, limits |
+| **Pages** | [`references/pages.md`](references/pages.md) | Writing a team or user page: the folder layout, the manifest (`audience`, `team_writes`, `teams`, `user_writes`, `show_in_conversation`, `allow_messages`, `pickers` (`wayai/pick-person`), `link_hosts` (`ui/open-link`), `design`, `params`, `tools`, `notify`), who sees a team page, user pages (Hub Users, whose records each call reaches, blocked people, the customer-facing toolset rule, opt-in writes, the `external_id` warning, their limits), page cards (`open_page`: who is offered which pages, params, each surface's fallback), push / pull / diff / publish (the `pages/` folder as the desired set, the checks against production), checking a page after a push (`wayai page check`), apps (`wayai app`), the messages a page may send and those refused, putting text in the person's message box (`allow_messages`, `ui/message`: it never sends), linking to another page and keeping the view in the URL (`wayai/open-page`, `wayai/replace-params`), the host's confirmation of deletes and composite Actions, the viewer's level, who uses the page (`wayai.viewer`: name, a team page's person id) and the hub's time zone (`wayai.hub.timeZone`), reading a tool's input schema (`tools/list`: a user page's read tools only), loading a whole catalogue, showing a long list (a cursor-paged `list` tool, a page per scroll), saving a file for the person (`ui/download-file`: CSV, text, PDF, xlsx; a base's PDF or image: `wayai/save-file`), showing a base's PDF (`wayai/open-file`), printing the page's view (`wayai/print`: web only), live refresh (`wayai.refresh`: a lossy hint on team pages; the person's return on user pages, on web and in the mobile app), designing a page (`wayai page new`, the design warnings), the sandbox's rules, limits |
 | **Communities** | [`references/communities.md`](references/communities.md) | `wayai communities`: listing an organization's communities, reading, rotating or turning off a join link, source tags, stats, the access list and its entries' tiers (`access add --tier`, `access set-tiers`); reading rooms and posting messages, forum posts, replies and announcements with an image (`rooms`, `read`, `send`); a member reading a community's courses and lessons (`courses`); who may run it (owners and admins, members for `courses`; browser sign-in only) and its errors. Tiers: what a tier gates, entry and direct tiers, linking an entry to a member, giving tiers from a webhook with the `community_tiers` tool. Communities as code: `community.yaml` (its `admission`, `tier_managers`, `tiers` and the tiers each room names), `rules.md` and courses (`course.yaml` with its `tiers`, lesson files), room keys, names and revs, list order, how pull and push decide, conflicts, limits, `--dry-run` / `--theirs`. The web console's sections; moderation (ranks, appointing moderators, remove vs ban, reports, the log); what members see (joining and its refusals, rooms, send limits, courses, notifications and muting) |
 | **Cases** | [`references/cases.md`](references/cases.md) | A space administrator's case type folders (`type create` / `pull` / `diff` / `push`, or `cases/<space>/<type>` in the workspace), a type the CLI creates starting inactive until a person turns it on in the web app, the organization skills a type links (`type skills`) and the web app's draft review, where a draft publishes as a version or a package revision reaching new or open cases; what only a person does in the web app and the package's confidentiality. Working one case is the operator skill, `wayai-cases` ([full text](https://github.com/wayai-pro/wayai-skill/blob/main/skills/wayai-cases/SKILL.md)), installed in the case's clone |
 | **Cases** | [`references/case-type-definition.md`](references/case-type-definition.md) | Writing a case type's `type.json`: every field of the definition (phases, outputs, items, inputs, tasks, agenda groups, party roles, outcomes, case attributes) with its default and rules; how a case runs it (phase dependencies and activation, joint deliveries, input origins and what blocks submit, sign-off, approval and return, skeleton placeholders); the package's files, `tools/` and checks; the definition's, package's and space's limits and `review_too_large` |
@@ -558,7 +567,8 @@ One reference per domain, in hub navigation order; when to open one: [How to use
 | **Using the app** | [`references/using-the-app.md`](references/using-the-app.md) | Answering an end user (a Hub User): the agent list, chat and task agents, writing and attaching, files, when a person answers, their account, communities, notifications, the mobile and desktop apps |
 | **Support inbox** | [`references/support-inbox.md`](references/support-inbox.md) | Answering a support team member or hub admin: the inbox and its tabs, the board, claim / take over, transfer, close, replying and the 24-hour window, Copilot suggestions, consults, contact approval, notifications, Support in the mobile app |
 | **Navigation** | [`references/navigation.md`](references/navigation.md) | App URL surface (`/chat`, `/support`, `/community`, `/join`, `/settings/...`), hub-detail tabs, query-string deep links — any time you hand the user a URL; how links open in the mobile apps, and the desktop app (where to get it, what it adds over a browser, its settings) |
-| **AGENTS.md files** | [`references/agents-md-template.md`](references/agents-md-template.md) | The per-hub / per-base folder memory pattern — what belongs in an `AGENTS.md`, and which of the two the CLI seeds |
+| **AGENTS.md files** | [`references/agents-md-template.md`](references/agents-md-template.md) | Workspace memory: an `AGENTS.md`'s shape, decision files, cleaning up a long one, copies of a hub |
+| **Saving work** | [`references/saving-work.md`](references/saving-work.md) | Commits and GitHub: the one-time question, what to commit, a protected `main`, the reminder |
 | **First-time setup** | [`references/first-time-setup.md`](references/first-time-setup.md) | Setting up from scratch: the state machine past the every-session check for updates (rows 2–10), the handoff phrasing, the onboarding deeplinks and rules |
 | **CLI commands** | [`references/cli-commands.md`](references/cli-commands.md) | An index of every `wayai` command; reading a result (`--json`); the worktree scope (how it fills, what it refuses, changing it); preview and production |
 | **Hub and agent YAML** | [`references/hub-and-agent-yaml.md`](references/hub-and-agent-yaml.md) | The annotated `hub.yaml` and `agents/<slug>.yaml` shapes |
