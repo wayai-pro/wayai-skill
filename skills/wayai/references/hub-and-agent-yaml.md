@@ -174,7 +174,7 @@ For full agent options (settings per connector, `additional_context_template`, `
 
 ## Hub settings
 
-Each is a key under `hub:` in `hub.yaml`.
+Each is a key under `hub:` in `hub.yaml`. Leaving a key out keeps the hub's current value: deleting a line never resets it to its default, so write the default to go back (`non_app_permission: everyone`). `description` is the exception: leaving it out clears it.
 
 | Setting | Values | Default | Description |
 |---------|--------|---------|-------------|

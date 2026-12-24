@@ -125,8 +125,8 @@ A script the agent runs with [`run_script`](agents/native-tools.md#run_script) c
 ## Push, pull and publish
 
 - **`functions/` is the hub's whole set, when the folder exists.** Deleting a function's two files deletes it; an empty folder deletes them all. Without the folder, a push leaves the hub's functions as they are, as an older CLI's does.
-- **`tools.functions` is the agent's whole list, when the key is there.** Leave the key out to change nothing; write `functions: []` to take them all away.
-- **A function an agent has is not deleted.** Take it out of the agent's list in the same push. The same push can also change the agent's role to one that cannot have it.
+- **`tools.functions` is the agent's whole list, when the key is there.** Leave the key out to change nothing; write `functions: []` to take them all away. An agent's entry takes no `day_max_usd`: a push refuses one (an automation's takes it, [automations](automations.md)).
+- **A function an agent or an automation has is not deleted.** Take it out of the agent's list in the same push; take it out of an automation's `tools.functions` in a push before the one that deletes it. The same push can also change the agent's role to one that cannot have it.
 - **Pull also writes `connection_id`, and the id wins** over the name while the hub holds it. To move a function to another connection, change both, or change `connection` and remove `connection_id`.
 - **A connection a function runs on is not deleted either**: move or delete the function first.
 - A publish carries both to production, each function on production's own connection of the same name.
@@ -136,8 +136,8 @@ A script the agent runs with [`run_script`](agents/native-tools.md#run_script) c
 
 A hub's **Functions** tab (`/settings/organizations/<orgId>/hubs/<hubId>/functions`) lists its functions, what each runs on and which agents have it. On a preview hub it also changes its decision functions, and gives or takes away either kind:
 
-- **New decision function** creates one: its slug, description, instructions, input and answer schemas as JSON, one of the hub's model connections and its model. **Edit** changes all but the slug; **Delete** asks first, and is refused while an agent has the function.
-- **Give it to an agent** grants it to an agent that does not have it; each agent that has it has a switch to turn it off or on, **Who may call it** (off, agent only, or agent and code; with no choice it is the agent's alone), and **Take away** removes it. Its `keep_in_history` is set in files only.
+- **New decision function** creates one: its slug, description, instructions, input and answer schemas as JSON, one of the hub's model connections and its model. **Edit** changes all but the slug; **Delete** asks first, and is refused while an agent or an automation has the function, naming them.
+- **Give it to an agent** grants it to an agent that does not have it; each agent that has it has a switch to turn it off or on, **Who may call it** (off, agent only, or agent and code; with no choice it is the agent's alone; none on an llm function that answers text, whose call from a script is refused, [From code](#from-code)), and **Take away** removes it. Its `keep_in_history` is set in files only.
 - The tab refuses what a push refuses (an agent whose role cannot have it, a slug that had the other kind, the limits above) and says why.
 - **Read-only:** an `llm` function's definition, which changes with `wayai push` (who has it changes here too), and every function on a production hub, which changes on its preview hub and reaches production by publish.
 - A change made here is in the hub: `wayai pull` before editing its files.
