@@ -9,6 +9,15 @@ An **approval rule** holds one tool of a hub until a person of a team you name s
 - **Approved:** the call runs once, with the arguments it was frozen with. **Declined:** nothing runs. **Past its deadline:** it expires, and is never approved. **Closed:** a person's close of the conversation ends every request waiting in it (the close dialog counts them); the agent's own close is refused while one waits.
 - **Who tells the customer how it ended.** By default, the agent that made the call, in one follow-up turn that holds the result (approved, declined or expired), billed as a turn. WayAI tells the customer in fixed, neutral words instead when the rule opts out (`end_turn: false`), when another agent holds the conversation by then, when the call's outcome is unknown and no [look-up](agents/custom-tools.md#a-look-up-of-a-lost-answer) settles it, or when the agent already had two such turns in a row. While a person holds the conversation, only the team is told. Where nothing can reach the customer (email; Instagram past its 24-hour window; WhatsApp past it, unless the agent has a `list_end_template_id`, which is sent), nobody tells them. The team gets a note in the conversation each time, and the conversation goes to the team when WayAI told it and the call was not done, when the agent already had two such turns in a row, or when nobody could tell the customer.
 
+## What happens to a held list
+
+A list an agent sends with [`run_list`](agents/native-tools.md#run_list), or a script hands over, whose tool a rule holds waits whole for **one approval**: nothing of it is sent until a member of the rule's team approves it, and the agent is told the list waits.
+
+- **Which rows need it.** Under `always`, every row. Past a limit, the rows' amounts are added up in the list's order on top of the customer's sum; the row that takes it past the limit, and every row after it, need the approval, and the card shows them first. A list within the limit runs without an approval and adds all its rows to the sum as soon as it starts, so another call for the same customer while it sends is judged with them. A list refused or declined adds nothing, and an approved list adds each row it sends: never a row a person removed, or one an earlier call already did. A tool with `irreversible: true` may run over a list only this way: its list is held whole, whatever the limit.
+- **Removing rows.** The person who approves it may take rows out first. A removed row is never sent, and the request records who removed it; a later list of the same row with the same values does not send it either, and its card marks that row as already settled, as it does a row an earlier call already sent. To send none, decline it.
+- **Approved:** the list goes on by itself, sending each row left once, as a [list that goes on after its turn](agents/native-tools.md#run_list) does. **Declined, past its deadline or closed:** nothing is sent.
+- **Its end** is told as a held call's (above): by default, the agent that sent it in one follow-up turn, with the rows done and removed counted.
+
 ## In `hub.yaml`
 
 ```yaml
@@ -48,7 +57,6 @@ A refused rule is not written, and the rule the hub already holds for that tool 
 - Approvals **not on for the hub** yet: every call a rule holds is refused, never run unheld, until they are;
 - a team with **no member**: every call the rule holds is refused until one is added;
 - a tool an organization app's page may call (a base's tool, or one on an organization connection): a page's call is not held yet;
-- a tool an agent may call from a list (`run_over_list`): a list that reaches it is refused for now;
 - a limit no schema here can be checked against (a base's tool): a call whose value is not a number waits for approval.
 
 ## Who decides, and where

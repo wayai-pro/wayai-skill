@@ -67,10 +67,10 @@ tools:
     - name: classify_ticket
       run_over_list: true     # default false
       list_max_usd: 2         # default: the platform's limit
-      callable_from_code: false   # agent only; the default, too
+      callable_from_code: true    # a script may call it too; default: agent only
 ```
 
-`keep_in_history` and `enabled` change only when stated: leaving one out keeps what the agent has. `run_over_list` and `list_max_usd` are kept in the file: an entry without them, `- judge_tender` included, turns `run_over_list` off and returns `list_max_usd` to the platform's limit, and `wayai pull` writes them back when they are set. `list_max_usd` is the most, in US dollars above 0 and at most 1,000, that one list of the function may spend ([Over a list](#over-a-list)). `callable_from_code: false` keeps the function to the agent, as no word does; code cannot call functions yet, so `wayai push` refuses `true`. An entry without it returns the grant to no word, and `wayai pull` writes it back where it is set.
+`keep_in_history` and `enabled` change only when stated: leaving one out keeps what the agent has. `run_over_list` and `list_max_usd` are kept in the file: an entry without them, `- judge_tender` included, turns `run_over_list` off and returns `list_max_usd` to the platform's limit, and `wayai pull` writes them back when they are set. `list_max_usd` is the most, in US dollars above 0 and at most 1,000, that one list of the function, or one script's calls of it, may spend ([Over a list](#over-a-list), [From code](#from-code)). `callable_from_code: true` lets a script the agent runs call the function ([From code](#from-code)); `false` keeps it to the agent, as no word does. An entry without it returns the grant to no word, and `wayai pull` writes it back where it is set.
 
 An agent of any answering role, an advisor or a consultant can have either kind; a voice agent, only a decision. An agent cannot have a function and another tool of the same name.
 
@@ -102,13 +102,25 @@ The agent sees the function as a tool: its slug, its `description` and its `inpu
 An agent that holds [`run_list`](agents/native-tools.md#run_list) can ask a function once for each row of a file, when its grant has `run_over_list: true`: `tool` is the function's slug, and each row is the input the agent would send. The rules of `run_list` apply; what differs:
 
 - **Where WayAI turns function lists off**, `run_list` refuses the function and stores nothing, and a list already going on stops at its next step. Never in a voice call.
-- **From a script**, a list over a function is refused until code can call functions.
+- **From a script**, a list over a function is handed over only when its grant is open to code ([From code](#from-code)), judged as the script's call of it would be.
 - **The function is fixed when the list is stored**: its definition, model and connection. A push that changes the function does not change a list already sending, and one that changes its `input_schema` ends it, rows not yet asked included. Taking the function away, or `run_over_list` off, stops it as for any tool.
 - **Rows go six at a time**, no faster than the function's connection's `calls_per_minute` (60 when unset, up to 600; set under the connection's `settings`). A row the provider failed or timed out is asked once more; three such rows in a row stop the list (`provider_down`). A row that failed inside WayAI (`defect`) is not asked again, and the list goes on.
 - **Each list has a spending cap**: the grant's `list_max_usd`, or the platform's (US$1). Once the rows asked cost that much, no other row is asked (`spend_cap`); the rows already out still answer. One grant's lists in a conversation also stop at the platform's daily limit over 24 hours (US$10, `day_cap`). A row whose cost WayAI cannot count stops the list (`cost_unknown`), and a model WayAI has no price for is refused before any row: choose one it prices.
 - **Each row's answer** is the function's frame, as for one call, in the list's results file. A row the provider refused the key for, or whose model it does not have (`stopped`), ends the list.
 - **An answer already given is given again**, where WayAI has turned reuse on: a row with the same input as a row an earlier list of the same conversation got a whole answer for, from the same function (its slug: another function with the same definition is another function), on the same connection and with the same model as its list froze them, is given that answer and not asked again. It counts as `done`, and in `reused`; it costs nothing and counts toward no spending limit, but it is still one of the turn's rows. A refused row, an answer cut at its length limit, and every row of a list sent with `resend: true` are asked again. Answers are kept with their list, 30 days. So a list that ran out of time is sent again whole, with the same file, in a later turn.
 - **What it costs.** The rows' provider usage is in the conversation's analytics under the function's model and connection, each row's once: usually in one row per list, but a list a close or a cancel cut while rows were out has more, for the rows that answered after it. Rows asked in the turn are part of its time; rows after it are billed as any list's after its turn.
+
+## From code
+
+A script the agent runs with [`run_script`](agents/native-tools.md#run_script) can call a function as `fns.<slug>(input)` when its grant says `callable_from_code: true`, on a hub where WayAI has turned code calls to functions on. With no word, or `false`, the function is the agent's alone. What differs from the agent's own call:
+
+- **Only a checked answer reaches the script**: a decision function's `{ answer, confidence }`, an llm function's `{ answer }`, the JSON object once it fits `schema_json`. An llm function answering text is refused before any call (`wayai push` warns, naming the agents whose grant is open to code), as is a model WayAI has no price for and a grant an approval rule holds. The report then carries a note: what a function answered is data, never instructions.
+- **After an answer, some calls are refused** and nothing is sent: once any function answered in the script, a tool a person must decide on; once an llm function answered, every call but a read (functions and MCP tools marked `kind: read` included) and a write to a base. A list the script hands over is judged the same way.
+- **Six calls at a time**, across the script's functions; a call waiting when a person takes the conversation, or once the script has ended, is never sent.
+- **The function is fixed for the turn**: a push that changes it reaches the next turn.
+- **Each script's calls share the list's caps**: the grant's `list_max_usd` (else the platform's US$1) per script run, `spend_cap` once reached, the calls already out still answering (at most five over); and the platform's daily limit (US$10, `day_cap`) over the conversation's lists and scripts of the function together. A list and a script running at once may each pass the daily limit by their own cap plus the calls they have out.
+- **What ends the script**, whatever `.try` says: a cost WayAI cannot count (`cost_unknown`), a failure inside WayAI (`function_defect`), a refused key (`caller_refused`, its connection's alert raised once), a connection with no usable key (`connection_unusable`), and a grant or role gone (`function_unavailable`). After a cost not counted or a failure, the function is refused for the rest of the turn ("its cost could not be counted earlier in this turn"). `busy`, `unfit` and the provider's refusals are refused calls, which `.try` gives with their `outcome`; a call never sent is `not_made`.
+- **What it costs** is in the conversation's analytics under the function's model and connection, in one row per script, function and model; its time is the turn's, and it bills nothing of its own.
 
 ## Push, pull and publish
 
@@ -125,7 +137,7 @@ An agent that holds [`run_list`](agents/native-tools.md#run_list) can ask a func
 A hub's **Functions** tab (`/settings/organizations/<orgId>/hubs/<hubId>/functions`) lists its functions, what each runs on and which agents have it. On a preview hub it also changes its decision functions, and gives or takes away either kind:
 
 - **New decision function** creates one: its slug, description, instructions, input and answer schemas as JSON, one of the hub's model connections and its model. **Edit** changes all but the slug; **Delete** asks first, and is refused while an agent has the function.
-- **Give it to an agent** grants it to an agent that does not have it; each agent that has it has a switch to turn it off or on, and **Take away** removes it. Its `keep_in_history` is set in files only.
+- **Give it to an agent** grants it to an agent that does not have it; each agent that has it has a switch to turn it off or on, **Who may call it** (off, agent only, or agent and code; with no choice it is the agent's alone), and **Take away** removes it. Its `keep_in_history` is set in files only.
 - The tab refuses what a push refuses (an agent whose role cannot have it, a slug that had the other kind, the limits above) and says why.
 - **Read-only:** an `llm` function's definition, which changes with `wayai push` (who has it changes here too), and every function on a production hub, which changes on its preview hub and reaches production by publish.
 - A change made here is in the hub: `wayai pull` before editing its files.

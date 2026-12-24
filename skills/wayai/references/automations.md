@@ -415,6 +415,28 @@ The Step may be one of a base toolset's tools that writes (create, update, delet
 - **Each run counts one deeper than what started it**, as tasks do, and states its depth to the base: a write that fires a [webhook trigger](#webhook-triggers) calling an automation back runs three deep, then stops (below).
 - Another write tool of the same base is another record: changing the Step to it sends every item to it.
 
+### More than one Step
+
+An item can go through several calls in order: send the invoice, then tell the customer, then close the order. List them under `steps`, Step `main` first: it is the automation's own `tool` and `map`, and each later Step names its tool and where each argument comes from.
+
+```yaml
+    action:
+      type: run_tool
+      key: [order_id]
+      tool: send_order                  # Step main
+      map: { order_id: order_id }
+      steps:
+        - { id: main }
+        - { id: notify, tool: { name: notify_customer, map: { order_id: order_id } } }
+        - { id: close, tool: { name: close_order, map: { order_id: order_id, note: note } } }
+```
+
+- **An item is done only when its last Step is proven.** A run sends Step `main` for every item it reads, then each later Step for the items that came through the one before, each Step under its own idempotency key (the item's, its Step's and its attempt). An item a Step leaves refused or unknown waits there, shown **At a later Step** with the Step and its outcome; the items before it in the run go on.
+- **No Step is sent again once it is proven**, and a Step that failed is sent again at that Step only, never from `main`: a refused Step by "Run open items again", as a new attempt; an unknown one only with the arguments it was first sent with, by its tool's look-up (`list_lookup`, in any run), or by "Run open items again" when its tool is a web tool safe to repeat. An unknown base's write past `main`, or one sent with an idempotency key, waits for a person to settle it. An item whose Source values changed while it waits at a Step is held for a person.
+- **Each Step's arguments are kept with the item's values**, and go when they go: erasing the item, or its values' expiry, lets them go too. An item part-way through its Steps whose values expired cannot go on: it waits for a person to end it.
+- **One run, one bill.** All of a run's Steps are one run: one operation, plus one per extra 10 seconds of every Step's calls together, under the same cap. The run's page shows each later Step's counts under its own.
+- **Not yet:** a Step that waits, or calls a function, is refused at push in its own words, and so is `hand_off` beside `steps`. A test run shows Step `main`'s calls only. An item left open at Step `main` before its automation had later Steps goes on past `main` only when its Source next lists it.
+
 ---
 
 ## Gates
