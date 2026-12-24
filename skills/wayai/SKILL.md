@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.857
+version: 7.0.864
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -314,7 +314,7 @@ Each closed conversation is recorded for analysis: platform metrics, the variabl
 
 People are managed in the app (the hub's Users tab), never in files: **hub users** talk to the AI, **team members** handle conversations in Support, in teams an AI handoff names, and **hub admins** configure the hub. An organization admin is not a hub admin. Which records each person reaches: [access values](references/bases/access.md).
 
-A team's own settings, not its members, are also in `hub.yaml` `teams:`. `teams: []` deletes every team and its members but one an [approval rule](references/approvals.md) names; leaving the key out changes nothing; a list that leaves a team out keeps it and warns.
+A team's own settings, not its members, are in `hub.yaml` `teams:`. `teams: []` deletes every team and its members but one an [approval rule](references/approvals.md) or a `hand_off` names; leaving the key out changes nothing; a list leaving a team out keeps it and warns.
 
 Read [`references/hub-and-agent-yaml.md`](references/hub-and-agent-yaml.md#teams) before editing `teams:` or linking a team.
 

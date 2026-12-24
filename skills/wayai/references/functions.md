@@ -67,9 +67,10 @@ tools:
     - name: classify_ticket
       run_over_list: true     # default false
       list_max_usd: 2         # default: the platform's limit
+      callable_from_code: false   # agent only; the default, too
 ```
 
-`keep_in_history` and `enabled` change only when stated: leaving one out keeps what the agent has. `run_over_list` and `list_max_usd` are kept in the file: an entry without them, `- judge_tender` included, turns `run_over_list` off and returns `list_max_usd` to the platform's limit, and `wayai pull` writes them back when they are set. `list_max_usd` is the most, in US dollars above 0 and at most 1,000, that one list of the function may spend ([Over a list](#over-a-list)).
+`keep_in_history` and `enabled` change only when stated: leaving one out keeps what the agent has. `run_over_list` and `list_max_usd` are kept in the file: an entry without them, `- judge_tender` included, turns `run_over_list` off and returns `list_max_usd` to the platform's limit, and `wayai pull` writes them back when they are set. `list_max_usd` is the most, in US dollars above 0 and at most 1,000, that one list of the function may spend ([Over a list](#over-a-list)). `callable_from_code: false` keeps the function to the agent, as no word does; code cannot call functions yet, so `wayai push` refuses `true`. An entry without it returns the grant to no word, and `wayai pull` writes it back where it is set.
 
 An agent of any answering role, an advisor or a consultant can have either kind; a voice agent, only a decision. An agent cannot have a function and another tool of the same name.
 
@@ -90,6 +91,7 @@ The agent sees the function as a tool: its slug, its `description` and its `inpu
 | `stopped` | The key is refused or missing, the account has no credit, the provider does not have the model (`cause: model_not_found`), or the connection cannot send the model (`not_askable`). When the provider said so, the function's connection shows an alert (`wayai alerts`) | Do not call it again in this conversation |
 | `provider_error` | The provider failed, or the call's fate is unknown | Call once more, or carry on |
 | `timed_out` | No answer within 10 seconds (a decision function) or 30 seconds (an llm function), or before the agent's turn ran out; an llm function leaves the turn's last 90 seconds to the agent | Call once more, or carry on |
+| `defect` | The function failed inside WayAI | Carry on without its answer |
 | `not_run` | The function is gone, or the agent's role can no longer have it | Do not call it again in this conversation |
 
 - **What a call costs** is a row of its own in the conversation's analytics, under the function's model and connection, not the agent's ([Analytics](analytics.md#raw-sql--cost-analysis)), also when the answer did not fit or the model declined. A call is part of the agent's turn: its time counts in the turn's, and it bills nothing of its own.
@@ -100,8 +102,9 @@ The agent sees the function as a tool: its slug, its `description` and its `inpu
 An agent that holds [`run_list`](agents/native-tools.md#run_list) can ask a function once for each row of a file, when its grant has `run_over_list: true`: `tool` is the function's slug, and each row is the input the agent would send. The rules of `run_list` apply; what differs:
 
 - **Where WayAI turns function lists off**, `run_list` refuses the function and stores nothing, and a list already going on stops at its next step. Never in a voice call.
+- **From a script**, a list over a function is refused until code can call functions.
 - **The function is fixed when the list is stored**: its definition, model and connection. A push that changes the function does not change a list already sending, and one that changes its `input_schema` ends it, rows not yet asked included. Taking the function away, or `run_over_list` off, stops it as for any tool.
-- **Rows go six at a time**, no faster than the function's connection's `calls_per_minute` (60 when unset, up to 600; set under the connection's `settings`). A row the provider failed or timed out is asked once more; three such rows in a row stop the list (`provider_down`).
+- **Rows go six at a time**, no faster than the function's connection's `calls_per_minute` (60 when unset, up to 600; set under the connection's `settings`). A row the provider failed or timed out is asked once more; three such rows in a row stop the list (`provider_down`). A row that failed inside WayAI (`defect`) is not asked again, and the list goes on.
 - **Each list has a spending cap**: the grant's `list_max_usd`, or the platform's (US$1). Once the rows asked cost that much, no other row is asked (`spend_cap`); the rows already out still answer. One grant's lists in a conversation also stop at the platform's daily limit over 24 hours (US$10, `day_cap`). A row whose cost WayAI cannot count stops the list (`cost_unknown`), and a model WayAI has no price for is refused before any row: choose one it prices.
 - **Each row's answer** is the function's frame, as for one call, in the list's results file. A row the provider refused the key for, or whose model it does not have (`stopped`), ends the list.
 - **An answer already given is given again**, where WayAI has turned reuse on: a row with the same input as a row an earlier list of the same conversation got a whole answer for, from the same function (its slug: another function with the same definition is another function), on the same connection and with the same model as its list froze them, is given that answer and not asked again. It counts as `done`, and in `reused`; it costs nothing and counts toward no spending limit, but it is still one of the turn's rows. A refused row, an answer cut at its length limit, and every row of a list sent with `resend: true` are asked again. Answers are kept with their list, 30 days. So a list that ran out of time is sent again whole, with the same file, in a later turn.

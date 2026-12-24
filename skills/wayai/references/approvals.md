@@ -6,7 +6,8 @@ An **approval rule** holds one tool of a hub until a person of a team you name s
 
 - **It waits, and nothing is sent.** The agent is told the call waits for a team's answer. The request has a deadline (`deadline_hours`).
 - **A member of the rule's team decides it**, in Approvals: see [Who decides, and where](#who-decides-and-where). Never the customer whose conversation asked it.
-- **Approved:** the call runs once, with the arguments it was frozen with; the agent's next turn is told how it ended. **Declined:** nothing runs, the customer hears neutral words, and the conversation goes to the team. **Past its deadline:** it expires, and is never approved. **Closed:** a person's close of the conversation ends every request waiting in it (the close dialog counts them); the agent's own close is refused while one waits.
+- **Approved:** the call runs once, with the arguments it was frozen with. **Declined:** nothing runs. **Past its deadline:** it expires, and is never approved. **Closed:** a person's close of the conversation ends every request waiting in it (the close dialog counts them); the agent's own close is refused while one waits.
+- **Who tells the customer how it ended.** By default, the agent that made the call, in one follow-up turn that holds the result (approved, declined or expired), billed as a turn. WayAI tells the customer in fixed, neutral words instead when the rule opts out (`end_turn: false`), when another agent holds the conversation by then, when the call's outcome is unknown and no [look-up](agents/custom-tools.md#a-look-up-of-a-lost-answer) settles it, or when the agent already had two such turns in a row. While a person holds the conversation, only the team is told. Where nothing can reach the customer (email; Instagram past its 24-hour window; WhatsApp past it, unless the agent has a `list_end_template_id`, which is sent), nobody tells them. The team gets a note in the conversation each time, and the conversation goes to the team when WayAI told it and the call was not done, when the agent already had two such turns in a row, or when nobody could tell the customer.
 
 ## In `hub.yaml`
 
@@ -21,7 +22,7 @@ approval_rules:
     limit_field: amount         # over_limit only: a number in the call's arguments (a dotted path: order.total)
     limit_value: 300            # over_limit only: calls past it wait
     # deadline_hours: 24        # how long a request waits for an answer; default: the platform's (48), at most the platform's maximum (168)
-    # end_turn: true            # whether the answer starts the agent's next turn; omit to let the agent's own setting decide
+    # end_turn: false           # opt out of the agent's follow-up turn: WayAI tells the customer in fixed words; omit for the turn
     # enabled: false            # keep the rule, hold nothing
     id: 2b7d…                   # set by `wayai pull`
 ```
@@ -66,6 +67,6 @@ The WayAI API reads and writes a hub's rules with the same refusals and warnings
 
 A question asks a team of the hub something and brings its answer back. Its answer is **information, never an approval of a call**: anything that must not run without a person's yes is a held tool (above). The same team members answer it, where and as they decide a held call ([Who decides, and where](#who-decides-and-where)), with no two-step code.
 
-- **The agent asks**, with the native tool [`ask_team`](agents/native-tools.md#ask_team): you name the team and may fix its answers, its deadline and whether the answer gives the agent a turn; the agent writes the question.
+- **The agent asks**, with the native tool [`ask_team`](agents/native-tools.md#ask_team): you name the team and may fix its answers and its deadline; the agent writes the question. Its answer, or its deadline passing, gives the agent that asked one turn while it still holds the conversation, unless the tool opts out (`end_turn: false`).
 - **A support user asks** from a Support conversation (**Ask for approval**): they write the question, pick the team, and either fix the answers as Approve and Decline, give up to six of their own, or let the team write one. A member who asked answers it only as any member of the team may. A team no one could answer (its only members are the conversation's customer, are disabled, or joined after it was asked) is refused, and nothing is asked.
 - **The answer comes back** as a team note in the conversation (never part of the agent's history); an agent that asked reads it with `ask_team`, and is never told of a team member's question. A waiting question keeps no close off: closing the conversation ends it. An evaluation's run asks nothing.

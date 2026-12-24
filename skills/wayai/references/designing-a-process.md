@@ -14,7 +14,7 @@ Only the items that need it go up. If 3 of 300 orders are unclear, a person sees
 
 This is for task hubs. In a chat hub a customer is waiting for an answer, so it is agent, then person. Even there, an exact step goes to a script or an Action, and an automation can send a scheduled message with no agent.
 
-In a task hub an [automation](automations.md) starts the work, and a [gate](automations.md#gates) can stop a run that isn't needed. When the same exact call is made for each item of a list, the automation can make it itself, with no agent: it reads the items from a tool or a webhook's delivery, calls its own tool once for each (a web tool, or a base's tool that writes the item to a base), counts the outcomes, and leaves what is left as open items for a person, or, with `hand_off`, sends each to a team task, shown `handed_off` and never done when it opens ([An Automation That Runs a Tool of Its Own](automations.md#an-automation-that-runs-a-tool-of-its-own)). Work that needs judgment on each item still runs inside an agent's task, with its exact steps (a script, a query Action, a [list run](#many-items-a-list-run)) done by the platform: keep the agent's own part small, report the numbers the platform gives, and hand over what is left.
+In a task hub an [automation](automations.md) starts the work, and a [gate](automations.md#gates) can stop a run that isn't needed. When the same exact call is made for each item of a list, the automation can make it itself, with no agent: it reads the items from a tool or a webhook's delivery, calls its own tool once for each (a web tool, or a base's tool that writes the item to a base), counts the outcomes, and leaves what is left as open items for a person, or, with `hand_off`, sends each to a task of the team it names, shown `handed_off` and never done when it opens ([An Automation That Runs a Tool of Its Own](automations.md#an-automation-that-runs-a-tool-of-its-own)). Work that needs judgment on each item still runs inside an agent's task, with its exact steps (a script, a query Action, a [list run](#many-items-a-list-run)) done by the platform: keep the agent's own part small, report the numbers the platform gives, and hand over what is left.
 
 ## 1. Give each step to the right part
 
@@ -80,6 +80,8 @@ tools:
 ```
 
 The script writes `/workspace/stock.jsonl`, one line a product (`{"sku": "A-100", "quantity": 12}`), and prints the count. After a stop midway (a busy shop, the end of the turn), the agent calls `run_list` again with the same file, in this conversation: the rows that took effect are not sent again, and a row whose outcome is unknown goes again only when the answer tells the agent to set `resend`. Give `update_stock` a [`list_lookup`](agents/native-tools.md#run_list) (a GET of the product's stock) and WayAI settles such a row from that answer itself, sending it again only when the look-up proves it missing.
+
+**When the rows come from the agent's own reads**, a [`run_script`](agents/native-tools.md#run_script) script can hand the list to `run_list` itself, with its rows in place of a file: it reads the records, builds the rows, and calls `fns.run_list({ tool, rows, key, expected_rows })`, once. Open `run_list` to code (`{ name: run_list, callable_from_code: true }`) beside the tool's `run_over_list: true` and `callable_from_code: true`. Such a list is never sent within its turn: it goes on after the turn, so plan for the customer to hear the end later, as step 6 sets ([From a script](agents/native-tools.md#run_list)).
 
 ## 3. Make a second run harmless
 
