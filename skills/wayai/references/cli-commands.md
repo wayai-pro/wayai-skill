@@ -1,6 +1,6 @@
 # CLI commands
 
-An index of the `wayai` commands: what each is for and when to reach for it. Then how to read a result (`--json`), the worktree scope that `pull`, `push`, `publish` and `relabel` check, and a hub's preview and production. Plain paths in it (`references/…`) are from the skill's folder.
+An index of the `wayai` commands: what each is for and when to reach for it. Then how to read a result (`--json`), the worktree scope that `pull`, `push`, `publish`, `relabel` and `open-to-admins` check, and a hub's preview and production. Plain paths in it (`references/…`) are from the skill's folder.
 
 ## Table of Contents
 - [Common CLI Commands](#common-cli-commands)
@@ -37,11 +37,12 @@ An index of the `wayai` commands: what each is for and when to reach for it. The
 
 **Hub config**
 - `wayai pull` · `push` — one verb each, routed by subtree: `hubs/<hub>`, `bases/<base>`, `communities/<community>` ([communities.md](communities.md)), `cases/<space>/<type>` ([cases.md](cases.md)). `wayai pull --help` gives the order a target is found in and what is refused; `wayai push --help` what a push does to each. A hub's push is per entry, not all or nothing: an entry it refuses is listed under Errors and not written, the rest is applied (a team, a connection), and the command exits 1; fix the entry and push again.
-- `wayai create` — a new hub from a folder with no `hub_id`, then its first push; the verb when the workspace has more than one hub folder.
+- `wayai create` — a new hub from a folder with no `hub_id`, then its first push; the verb when the workspace has more than one hub folder. `--personal` makes a hub only you can change ([own-ai-plan.md](own-ai-plan.md#personal-hub)).
 - `wayai diff` — what a push would change, read-only (`--production`: against the live hub). Against the preview, what the push would refuse is listed under Errors, as the push lists it, and the command fails (exit 1); warnings alone do not fail it, nor does anything `--production` finds.
 - `wayai automations` — a hub's automations: `list`, `show <id>`, and `pause`/`resume <id>`, which a production hub takes from its admin, as in the app; defining one stays `hub.yaml`'s ([automations.md](automations.md#enabling-pausing-and-run-now)). For one that runs a tool of its own: `approval`, `record`, `runs`, `run`, `items`, `timeline`, `open-items`, `test-run` (`--sample <n>`: its function Steps ask only the first n items), `run-open-items` and `release` ([automations.md](automations.md#an-automation-that-runs-a-tool-of-its-own)); an approval and a person's word on an unknown item are given in the app only.
 - `wayai publish` (alias `sync`) — make the preview live, only on the person's yes ([Preview and production](#preview-and-production)).
 - `wayai replicate` · `relabel` — clone a hub into a new sibling preview; set or clear a preview's label.
+- `wayai open-to-admins` — let the organization's other admins change your personal hub, for good, only on the person's yes ([own-ai-plan.md](own-ai-plan.md#personal-hub)).
 - `wayai use` · `unbind` — this checkout's worktree scope ([Worktree scope](#worktree-scope)).
 - `wayai page` — write a starter hub page, or check one in the real pages shell ([pages.md](pages.md)); `--app` checks an app's page.
 - `wayai app` — `app list|create|rename|status|pull|diff|push|publish`: the organization's apps, pages that belong to no hub ([pages.md → Apps](pages.md#apps)). Who opens an app, its connections, the hubs it reads, its access values and deleting it are in the web app's Settings › Apps.
@@ -123,7 +124,7 @@ It is a routing tripwire, not a concurrency lock (it does not coordinate concurr
 
 **How it fills up.** Each axis is seeded independently by the first successful pull/push/create into a checkout whose set for that axis is empty. After that it only grows on purpose: an automatic bind never appends to a non-empty set.
 
-**How it is enforced.** `wayai pull`, `wayai push`, `wayai publish` and `wayai relabel` refuse to run against a hub outside a non-empty `hubs` set; `wayai pull bases/<base>` and `wayai push bases/<base>` refuse a base outside a non-empty `bases` set; `wayai pull communities/<x>` and `wayai push communities/<x>` refuse a community outside a non-empty `communities` set; `wayai pull cases/<space>/<type>` and `wayai push cases/<space>/<type>` refuse a case type whose space is outside a non-empty `cases` set. Creating a *new* hub or base in a checkout already scoped on that axis is refused the same way.
+**How it is enforced.** `wayai pull`, `wayai push`, `wayai publish`, `wayai relabel` and `wayai open-to-admins` refuse to run against a hub outside a non-empty `hubs` set; `wayai pull bases/<base>` and `wayai push bases/<base>` refuse a base outside a non-empty `bases` set; `wayai pull communities/<x>` and `wayai push communities/<x>` refuse a community outside a non-empty `communities` set; `wayai pull cases/<space>/<type>` and `wayai push cases/<space>/<type>` refuse a case type whose space is outside a non-empty `cases` set. Creating a *new* hub or base in a checkout already scoped on that axis is refused the same way.
 
 **Changing it.** `wayai use` and `wayai unbind` (their help gives each form). A bare folder name as a selector is looked up in the hubs and bases subtrees (present in both → refused, never guessed; never a community or a case space). `wayai status` shows the current scope; `status --json` carries it as `worktree_scope`.
 

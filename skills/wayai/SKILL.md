@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.881
+version: 7.0.888
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -407,7 +407,7 @@ Before a command you have not used in this session, read its index entry and its
 
 ### Worktree scope
 
-Each checkout carries one scope (hubs, bases, communities, case spaces) that `pull`, `push`, `publish` and `relabel` refuse to leave. Read [CLI commands → Worktree scope](references/cli-commands.md#worktree-scope) before changing it with `wayai use` or `wayai unbind`.
+Each checkout carries one scope (hubs, bases, communities, case spaces) that `pull`, `push`, `publish` and others refuse to leave. Read [CLI commands → Worktree scope](references/cli-commands.md#worktree-scope) before changing it with `wayai use` or `unbind`.
 
 A worktree legitimately scoped to several entities is normal — a base serving several hubs, or delegation wiring hub A to hub B. Widen with `--add` for those; do not clear the tripwire to get past them.
 
@@ -531,7 +531,7 @@ One reference per domain, in hub navigation order; when to open one: [How to use
 | Domain | Reference | When to read |
 |--------|-----------|--------------|
 | **Connections** | [`references/connections.md`](references/connections.md) | Wiring up a channel, agent provider, tool API, or speech connector; credential binding, org tags, production credentials |
-| **Your own AI plan** | [`references/own-ai-plan.md`](references/own-ai-plan.md) | An agent that answers each hub admin on their own Claude plan, on their computer: `wayai runner`, permissions, auto mode |
+| **Your own AI plan** | [`references/own-ai-plan.md`](references/own-ai-plan.md) | An agent that answers each hub admin on their own Claude plan and computer: `wayai runner`, permissions, auto mode, personal hubs |
 | **Process design** | [`references/designing-a-process.md`](references/designing-a-process.md) | Before creating or reshaping a hub that runs a process: who does each step, proof, failures, closing, tests |
 | **Agents** | [`references/agents/roles-and-settings.md`](references/agents/roles-and-settings.md) | Choosing an agent role, delegation flow, connector-specific settings, evaluation variables, response format |
 | **Agents** | [`references/agents/native-tools.md`](references/agents/native-tools.md) | Native tool catalog + parameters, meta tools (`get_tool_schema`, `execute_tool`), MCP tool assignment |

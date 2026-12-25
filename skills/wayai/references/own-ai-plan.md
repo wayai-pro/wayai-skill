@@ -5,6 +5,7 @@ An agent connection (Beta) that answers each hub admin on that person's own Clau
 ## Table of Contents
 - [Who it answers](#who-it-answers)
 - [Adding it to a hub](#adding-it-to-a-hub)
+- [Personal hub](#personal-hub)
 - [Connecting your computer](#connecting-your-computer)
 - [Linking repos](#linking-repos)
 - [Permissions](#permissions)
@@ -52,6 +53,22 @@ own_plan_evals:                # see Evals
 
 Refused: a customer channel in the hub, app access for a channel's users (`channel_user_app_access`), an experiment that moves an agent onto or off this connection, and turning an existing connection into this one or back.
 
+## Personal hub
+
+A hub that only its owner can change. Organization admins can read it and its conversations, and delete it. It is chosen when the hub is created, by the person who will own it: **Personal hub** in the app, or `wayai create --personal`, where WayAI has turned it on. An existing hub cannot become one. Its previews and production hub are personal too.
+
+The owner changes it in the app or with `wayai login`, never with an API token.
+
+**It refuses, the owner included:** an organization skill, connection or key; another admin or team member; an organization team; work from other hubs. Add skills, connections and keys to the hub itself. Others can still talk to its agents as its users.
+
+**The organization keeps:** reading the hub, its cost and its conversations; deleting it; pausing an automation; erasing a person's history; and which of its data the hub reaches.
+
+**When the owner leaves,** it stays locked: the organization can read it, pause its automations or delete it. Until it is deleted, its automations and channels go on with the owner's accounts. Before leaving, delete it, open it or revoke that access. An owner added back to the organization still owns it, and adds themselves as its admin again.
+
+**Opening it:** **Open to other admins** on the hub's Overview, or `wayai open-to-admins`. Every organization admin can then change what its agents do, on the owner's computer and with the owner's accounts. It can't be undone. A coding agent runs it only when the owner asks for it.
+
+**It does not cover:** what the agent reads (a base's records, web pages, outside servers, a linked repo others push to); other hubs, which you accept one by one; WayAI's own staff tools and releases; and whoever controls the owner's account.
+
 ## Connecting your computer
 
 On macOS or Linux (on Windows, inside WSL), as your own user:
@@ -67,7 +84,7 @@ On macOS or Linux (on Windows, inside WSL), as your own user:
 Before you say yes:
 
 - Your plan's terms with Anthropic apply ([consumer terms](https://www.anthropic.com/legal/consumer-terms), [Claude Code terms](https://code.claude.com/docs/en/legal-and-compliance)). Anthropic has not approved this use and can limit your account. Only you may use that account.
-- Other hub and organization admins can change what the agent does on your computer.
+- Other hub and organization admins can change what the agent does on your computer, except on a [personal hub](#personal-hub).
 - Conversations that run at the same time share your plan's limit.
 - For auto mode, or a hub with other admins, use a separate machine, such as a VM.
 - Each hub asks on its own, a preview and its production hub too, and one computer answers it. In Account › Your AI plan, stop a hub or move it to another computer.
