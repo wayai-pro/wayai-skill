@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.873
+version: 7.0.881
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -488,7 +488,7 @@ Preview hub folders use `hub-slug--<preview_label>` or `hub-slug--<hub_id_prefix
 
 ## `hub.yaml` and `agents/<slug>.yaml` Shapes
 
-A hub folder holds `hub.yaml` (the hub's settings, kanban statuses, states and connections, plus its `skills:`, `automations:`, `contact_lists:` and `approval_rules:` blocks) and, per agent, `agents/<slug>.yaml` with its instructions in `agents/<slug>.md`.
+A hub folder holds `hub.yaml` (the hub's settings, kanban statuses, states and connections, plus `skills:`, `automations:` and the other blocks the reference below lists) and, per agent, `agents/<slug>.yaml` with its instructions in `agents/<slug>.md`.
 Read [`references/hub-and-agent-yaml.md`](references/hub-and-agent-yaml.md) before writing or editing a `hub.yaml` or an agent's YAML: it holds both annotated shapes and points to each block's full reference.
 
 ## Key Rules

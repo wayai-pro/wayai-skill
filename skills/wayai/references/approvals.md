@@ -1,20 +1,20 @@
 # Approvals: holding a tool for a person's yes
 
-An **approval rule** holds one tool of a hub until a person of a team you name says yes. The call waits, with the arguments the agent gave it; a team member approves or rejects it, and only an approved call runs. Use one for a step that is a [person's](designing-a-process.md#1-give-each-step-to-the-right-part) to decide: a refund past a limit, a payment, a message that makes a promise.
+An **approval rule** holds one tool of a hub until a person of a team you name says yes (or, with [`steps:`](#steps-more-than-one-approval-or-more-than-one-team), as many people of each team as you name, step after step). The call waits, with the arguments the agent gave it; a team member approves or rejects it, and only an approved call runs. Use one for a step that is a [person's](designing-a-process.md#1-give-each-step-to-the-right-part) to decide: a refund past a limit, a payment, a message that makes a promise.
 
 ## What happens to a held call
 
 - **It waits, and nothing is sent.** The agent is told the call waits for a team's answer. The request has a deadline (`deadline_hours`).
-- **A member of the rule's team decides it**, in Approvals: see [Who decides, and where](#who-decides-and-where). Never the customer whose conversation asked it.
+- **A member of the rule's team decides it** (with [`steps:`](#steps-more-than-one-approval-or-more-than-one-team), each step's teams in turn, as many approvals as each counts), in Approvals: see [Who decides, and where](#who-decides-and-where). Never the customer whose conversation asked it.
 - **Approved:** the call runs once, with the arguments it was frozen with. **Declined:** nothing runs. **Past its deadline:** it expires, and is never approved. **Closed:** a person's close of the conversation ends every request waiting in it (the close dialog counts them); the agent's own close is refused while one waits.
 - **Who tells the customer how it ended.** By default, the agent that made the call, in one follow-up turn that holds the result (approved, declined or expired), billed as a turn. WayAI tells the customer in fixed, neutral words instead when the rule opts out (`end_turn: false`), when another agent holds the conversation by then, when the call's outcome is unknown and no [look-up](agents/custom-tools.md#a-look-up-of-a-lost-answer) settles it, or when the agent already had two such turns in a row. While a person holds the conversation, only the team is told. Where nothing can reach the customer (email; Instagram past its 24-hour window; WhatsApp past it, unless the agent has a `list_end_template_id`, which is sent), nobody tells them. The team gets a note in the conversation each time, and the conversation goes to the team when WayAI told it and the call was not done, when the agent already had two such turns in a row, or when nobody could tell the customer.
 
 ## What happens to a held list
 
-A list an agent sends with [`run_list`](agents/native-tools.md#run_list), or a script hands over, whose tool a rule holds waits whole for **one approval**: nothing of it is sent until a member of the rule's team approves it, and the agent is told the list waits.
+A list an agent sends with [`run_list`](agents/native-tools.md#run_list), or a script hands over, whose tool a rule holds waits whole for **one approval** (with `steps:`, every step's): nothing of it is sent until the rule's team approves it, and the agent is told the list waits.
 
 - **Which rows need it.** Under `always`, every row. Past a limit, the rows' amounts are added up in the list's order on top of the customer's sum; the row that takes it past the limit, and every row after it, need the approval, and the card shows them first. A list within the limit runs without an approval and adds all its rows to the sum as soon as it starts, so another call for the same customer while it sends is judged with them. A list refused or declined adds nothing, and an approved list adds each row it sends: never a row a person removed, or one an earlier call already did. A tool with `irreversible: true` may run over a list only this way: its list is held whole, whatever the limit.
-- **Removing rows.** The person who approves it may take rows out first. A removed row is never sent, and the request records who removed it; a later list of the same row with the same values does not send it either, and its card marks that row as already settled, as it does a row an earlier call already sent. To send none, decline it.
+- **Removing rows.** A person who approves it (with `steps:`, at any step) may take rows out first. A removed row is never sent, and the request records who removed it; a later list of the same row with the same values does not send it either, and its card marks that row as already settled, as it does a row an earlier call already sent. To send none, decline it.
 - **Approved:** the list goes on by itself, sending each row left once, as a [list that goes on after its turn](agents/native-tools.md#run_list) does. **Declined, past its deadline or closed:** nothing is sent.
 - **Its end** is told as a held call's (above): by default, the agent that sent it in one follow-up turn, with the rows done and removed counted.
 
@@ -26,7 +26,7 @@ approval_rules:
     connection: Payments        # the connection it runs on, by name — or, for a base's tool:
     # base: 0f3c…               #   the base's id
     # toolset: finance          #   and its toolset
-    team: Finance               # who approves: a team of this hub, by name
+    team: Finance               # who approves: a team of this hub, by name — or `steps:` (below), not both
     mode: over_limit            # always | over_limit
     limit_field: amount         # over_limit only: a number in the call's arguments (a dotted path: order.total)
     limit_value: 300            # over_limit only: calls past it wait
@@ -36,6 +36,44 @@ approval_rules:
     id: 2b7d…                   # set by `wayai pull`
 ```
 
+### Steps: more than one approval, or more than one team
+
+Instead of `team:`, `steps:` names who decides, in order. Each step names one to four teams that decide at once, each with how many of its members must approve (`count`, 1 to 5; 1 when left out). A step ends when every team in it has its approvals; the call runs after the last step.
+
+```yaml
+    steps:                                  # instead of team:
+      - teams: [{ team: Support }]          # step 1: one person of Support
+      - teams: [{ team: Finance, count: 2 }]  # step 2: two people of Finance
+    # four-eyes on one team:  steps: [{ teams: [{ team: Finance, count: 2 }] }]
+```
+
+- At most 4 steps, 4 teams a step, and 10 approvals in all. A team is named once a step and may come back in a later one.
+- **A person counts once in a request**, across its steps too: someone on Support and Finance who approves at step 1 is not counted again at step 2. A person who asked for the call never decides it.
+- A decline by any member of a team at the current step ends the request: nothing runs.
+- One step of one team counting 1 is `team:`: a pull writes `team:` for it.
+- **Not on everywhere yet.** Until approvals in steps are on for the hub, a push (and a save in the API) that adds, changes or removes a rule's steps is refused, saying so, and nothing of that rule is written; a rule of one team, and a card, still go. A publish or sync that would add, change or remove a rule's steps where they are not on is refused before anything is written (`approval_steps_not_open`).
+
+### The card: what the person deciding reads
+
+`card:` sets how a held call's card reads in Approvals. Every slot is optional; without a card, the card shows the tool and its arguments as before.
+
+```yaml
+    card:
+      title: "Refund of order {order_id}"   # the request's title in lists and on the card
+      fields:                               # labeled lines, in this order
+        - { argument: order_id, label: Order }
+        - { argument: amount, label: Amount, format: { currency: BRL } }
+        - { argument: delivery.date, label: Delivery, format: date }
+      context: [customer_name, channel, subject]   # the conversation's facts, as labeled lines
+      note: "Check the address in the ERP before approving."
+```
+
+- **`title`** (up to 120 characters) names call arguments as `{argument}` (a dotted path for a nested one; `{{` writes a brace). It may name only numbers, booleans, and strings the tool's input bounds: an enum, a pattern (one valid as a Unicode regular expression), a `date`, `date-time`, `time`, `uuid` or `email` format, or, for a string with no other `format`, a `maxLength` of 60 or less. A free-text string is the agent's words: show it in a labeled field instead. A title rendered blank, or reading like WayAI's own ("A call of …"), falls back to WayAI's title.
+- **`fields`** (up to 12, each label up to 60 characters) show arguments by label; `format` is `date`, `{ currency: <ISO 4217 code> }` or `{ unit: <unit> }`, and applies only to a value of that kind (a number for a currency or unit, an ISO date string for a date): anything else is shown as it is, never rounded. Every argument no field labels is still shown, under "Other arguments", and the exact values are a tap away.
+- **`context`** shows the customer's name, the channel and the conversation's subject as they were when the call was held: the rule's approver teams see exactly these, and no other part of the conversation.
+- **`note`** (up to 280 characters) is a fixed line for the person deciding.
+- The card is taken where the rule is written; no switch gates it. An automation's tool is never held (see below), so no card is shown for an automation's call.
+
 - **Absent key, `[]`.** A file with no `approval_rules:` key leaves the hub's rules as they are (so an older CLI never lifts a hold). `approval_rules: []` deletes every rule. A list is the set the hub keeps.
 - **One rule per tool.** An entry is matched to the stored rule holding the same tool, else to the one its `id` names (a rule moved to another tool). A refused entry never lifts a hold: every stored rule it may mean (by its `id`, or by its tool's name) stays where it is.
 - **A team a rule names is kept.** `teams: []` does not delete a team a kept rule names: the push says so for that team. Point the rule at another team, or remove it, in the same push.
@@ -43,7 +81,9 @@ approval_rules:
 
 ## What a push refuses
 
-- a `team` that is not a team of this hub (or of this file's `teams:`);
+- a `team`, or a team in `steps:`, that is not a team of this hub (or of this file's `teams:`); both `team:` and `steps:`, or neither;
+- steps past their limits (above), or a team twice in one step; steps added, changed or removed while approvals in steps are not on for the hub;
+- a card's title that names an argument the tool does not take, a free-text string, an object or a list, or that starts like WayAI's own title ("A call of …", "A list of …"); a field naming an argument the tool does not take; for a base's tool, any argument (its input is the base's); a hidden or control character (a direction override, a zero-width space) in any of the card's texts;
 - a `deadline_hours` past the platform's maximum;
 - a `limit_field` the tool does not take, or one that is not a number in the tool's input;
 - a tool **each person signs in to** themselves, or one on a **vendor-direct** MCP connection: WayAI never makes that call, so it cannot hold it;
@@ -57,19 +97,22 @@ A refused rule is not written, and the rule the hub already holds for that tool 
 - Approvals **not on for the hub** yet: every call a rule holds is refused, never run unheld, until they are;
 - a team with **no member**: every call the rule holds is refused until one is added;
 - a tool an organization app's page may call (a base's tool, or one on an organization connection): a page's call is not held yet;
-- a limit no schema here can be checked against (a base's tool): a call whose value is not a number waits for approval.
+- a limit no schema here can be checked against (a base's tool): a call whose value is not a number waits for approval;
+- a team in `steps:` with no member, one that counts more approvals than it has members, or steps no set of the hub's people could fill, a person counting once: every call the rule holds is refused until they can;
+- a card field's `format` the argument's type does not take: its value is shown as it is;
+- a card argument the stored rule already names that the tool no longer takes: kept, so a pulled file always pushes, and shown as "—".
 
 ## Who decides, and where
 
-A member of the rule's team decides each request, in **Approvals** in the WayAI web app and in the mobile app (from its Support tab): the card shows the tool and its arguments exactly as they were held, and the deadline. A person who asked for the call does not decide it, nor does one who joined the team after it was asked. Approving a call takes a two-step verification code where the person or their organization has two-step verification on. A team member who has not opened a request is emailed about it, and pushed on a phone whose app opens the card; each is reminded once before its deadline.
+A member of the rule's team decides each request (with `steps:`, the teams of the step it is at, until every step has its approvals), in **Approvals** in the WayAI web app and in the mobile app (from its Support tab): the card shows the tool and its arguments exactly as they were held (under the rule's `card:` where it has one), and the deadline. A person who asked for the call does not decide it, nor does one who joined the team after it was asked. Approving a call takes a two-step verification code where the person or their organization has two-step verification on. A team member who has not opened a request is emailed about it, and pushed on a phone whose app opens the card; each is reminded once before its deadline.
 
 ## Publishing
 
-A publish or sync copies the rules to production with the tools they hold, each naming production's own connection and team, before any tool; a sync removes a rule the preview no longer holds after the tools. A rule whose team production deleted stops the sync, naming it, so its tool never reaches production unheld.
+A publish or sync copies the rules to production with the tools they hold, each naming production's own connection and teams (its steps' too) and keeping its card, before any tool; a sync removes a rule the preview no longer holds after the tools. A rule whose team production deleted stops the sync, naming it, so its tool never reaches production unheld.
 
 ## Without the CLI
 
-The WayAI API reads and writes a hub's rules with the same refusals and warnings: `GET /api/setup/hubs/{hub_id}/approval-rules`, and on a preview hub `POST` (a new rule), `PUT …/approval-rules/{rule_id}` and `DELETE …/approval-rules/{rule_id}`. A rule's body names its team and connection by id (`hub_team_id`, `target_kind: connection`, `target_id`).
+The WayAI API reads and writes a hub's rules with the same refusals and warnings: `GET /api/setup/hubs/{hub_id}/approval-rules`, and on a preview hub `POST` (a new rule), `PUT …/approval-rules/{rule_id}` and `DELETE …/approval-rules/{rule_id}`. A rule's body names its team and connection by id (`hub_team_id`, `target_kind: connection`, `target_id`); its `steps` name each team by id (`{ teams: [{ hub_team_id, count }] }`), with `hub_team_id` the smallest id among the first step's teams, and its `card` is as in `hub.yaml`.
 
 ## Asking a team a question
 

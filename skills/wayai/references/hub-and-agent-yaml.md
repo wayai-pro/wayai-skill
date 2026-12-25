@@ -95,7 +95,7 @@ connections:
       modelId: eleven_multilingual_v2
 ```
 
-`hub.yaml` also holds `skills:`, `automations:`, `contact_lists:` and `approval_rules:` blocks. See the per-domain references for full schemas ([approvals.md](approvals.md) for `approval_rules:`).
+`hub.yaml` also holds `skills:`, `automations:`, `contact_lists:`, `approval_rules:` and, on a task hub, `route_accepts:` blocks. See the per-domain references for full schemas ([approvals.md](approvals.md) for `approval_rules:`, [automations.md](automations.md#accepting-another-hubs-automations-route_accepts) for `route_accepts:`).
 
 ## `agents/<slug>.yaml` Shape
 
@@ -187,7 +187,7 @@ Each is a key under `hub:` in `hub.yaml`. Leaving a key out keeps the hub's curr
 | `display_names` | map of `en` / `pt` / `es` → string (≤120 chars) | — | The hub's name as its end users see it, per app language. Team and admin views keep `name` |
 | `welcome_messages` | map of `en` / `pt` / `es` → string (≤1000 chars) | — | The greeting an end user sees before their first message, per app language |
 | `starter_questions` | map of `en` / `pt` / `es` → list of up to 4 strings (≤120 chars each) | — | Suggested first messages an end user can tap to send, per app language |
-| `auto_close_inactive_days` | `1`–`180` | `7` | Days of inactivity (no user/team message) before a conversation is force-closed. Every hub has one |
+| `auto_close_inactive_days` | `1`–`180` | `7` | Days of inactivity (no user/team message) before a conversation is force-closed. Every hub has one. A task an automation opened for an item it handed to a team (`hand_off`, [automations](automations.md)) is never force-closed |
 | `conversation_retention_days` | `1`–`30` | `7` | Days an ended conversation is kept for post-hoc `annotate` — and an eval call's page ([evals.md → Call evals](evals.md#call-evals-voice-calls)) — before cleanup (archival still happens at close) |
 | `ended_index_retention_days` | `1`–`730` | `365` | Days an ended conversation stays in the Ended tab, and how far back `{{previous_conversations(N)}}` reaches. Past it, the conversation is listed under Archived while its archive is kept |
 | `eval_retention_days` | `0`–`3650`, or `null` | platform default (90) | Days a finished eval session (its runs, results and eval conversations) is kept before retirement. `0` keeps sessions forever. **Omitting the field leaves the current value unchanged** — write `eval_retention_days: null` to clear an override and go back to the platform default. Retirement deletes transcripts permanently — eval scores in Analytics are kept until the hub's storage retention ends |

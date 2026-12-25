@@ -59,19 +59,21 @@ On macOS or Linux (on Windows, inside WSL), as your own user:
 1. Install the `wayai` CLI and Claude Code 2.1.318 or later.
 2. Sign in to both with your own accounts. An API token does not work in place of `wayai login`.
 3. Run `wayai runner` and leave it running.
-4. In [Account › Your AI plan](https://app.wayai.pro/settings/account/ai-plan), confirm the computer and connect your organizations.
+4. In [Account › Your AI plan](https://app.wayai.pro/settings/account/ai-plan), confirm the computer.
+5. Write to the hub. WayAI asks once whether your computer may answer it.
 
 `wayai runner doctor` says what to fix; `wayai runner --help` lists the flags.
 
-Before you connect:
+Before you say yes:
 
 - Your plan's terms with Anthropic apply ([consumer terms](https://www.anthropic.com/legal/consumer-terms), [Claude Code terms](https://code.claude.com/docs/en/legal-and-compliance)). Anthropic has not approved this use and can limit your account. Only you may use that account.
-- Other hub admins can change what the agent does on your computer.
+- Other hub and organization admins can change what the agent does on your computer.
 - Conversations that run at the same time share your plan's limit.
-- One computer answers for each organization. **Use this computer** moves an organization to another.
+- For auto mode, or a hub with other admins, use a separate machine, such as a VM.
+- Each hub asks on its own, a preview and its production hub too, and one computer answers it. In Account › Your AI plan, stop a hub or move it to another computer.
 - Confirm the computer again when its Claude sign-in changes.
 
-A coding agent never does steps 3 and 4 for a person.
+A coding agent never does steps 3 to 5 for a person.
 
 **Who can see what:**
 
@@ -126,7 +128,7 @@ With `wayai runner --auto`, on macOS or Linux, Claude Code decides what to run w
 
 | Under `~/.wayai/runner/` | Kept until |
 |------|-------|
-| Session, and its transcript in Claude Code's own folder | The conversation closes, you clear, disconnect or remove, or 30 days without use |
+| Session, and its transcript in Claude Code's own folder | The conversation closes, you clear or remove, or 30 days without use |
 | Files the agent made | 30 days after the conversation closes |
 | A worktree with uncommitted work | You delete it |
 | `wayai/…` branches, in your repo | Always |
@@ -146,7 +148,7 @@ A computer that is asleep answers nothing. To be answered at any hour, use a Lin
 
    Sign in to the machine again if `wayai` or `claude` is not found.
 2. Run `claude auth login`: open its link on your own computer and paste the code back.
-3. Connect with `ssh -L 3829:127.0.0.1:3829 <machine>`, run `wayai login`, and open its link on your own computer. On a server the sign-in is kept in `~/.wayai/config.json`, which only your user can read, and outlives a restart.
+3. Run `wayai login`: open its link on your own computer and paste the code back. On a server the sign-in is kept in `~/.wayai/config.json`, which only your user can read, and outlives a restart.
 4. Run `wayai runner doctor` until it finds nothing to fix.
 5. Save this as `~/.config/systemd/user/wayai-runner.service`, with your own paths:
 

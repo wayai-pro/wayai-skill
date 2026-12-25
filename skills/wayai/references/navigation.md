@@ -152,7 +152,7 @@ Reached via the avatar menu (bottom of sidebar) → User Settings, or the ACCOUN
 | `/settings/account/profile` | Name, email, avatar, theme, language; inside the desktop app, its settings for that computer; in a browser on a Mac or Windows computer, **Open links in the desktop app** ([Desktop app](#desktop-app)) |
 | `/settings/account/api-tokens` | Personal `way_` API tokens for the `wayai` CLI and direct API calls |
 | `/settings/account/connections` | Your connections: the person's own accounts in the MCP servers their organizations marked as ones each person signs in to. Connect, sign in again, let pages use an account or not, disconnect ([connections.md](connections.md#referencing-an-organization-connection)) |
-| `/settings/account/ai-plan` | Your AI plan: the person's own computers and the organizations each answers for. Listed in the sidebar for an admin of a hub with such an agent, and for someone with a computer there ([own-ai-plan.md](own-ai-plan.md)) |
+| `/settings/account/ai-plan` | Your AI plan: the person's own computers and the hubs each answers. Listed in the sidebar for an admin of a hub with such an agent, and for someone with a computer there ([own-ai-plan.md](own-ai-plan.md)) |
 
 Legacy `/user/*` paths 308-redirect to the equivalent `/settings/account/*` URL — bookmarks and external links stay valid for one release cycle.
 
