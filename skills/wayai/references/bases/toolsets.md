@@ -508,7 +508,7 @@ wayai toolsets upsert invoicing-agent --base my-base \
   --action get_invoice --action list_invoices \
   --action create_payment --action list_payments \
   --relationship "invoice_payment:list" \
-  --batch "invoices:create,update" --batch "payments:create" --batch "invoice_payment:create"
+  --batch "invoices:create" --batch "payments:create,delete" --batch "invoice_payment:create"
 
 wayai toolsets list   --base my-base
 wayai toolsets get    invoicing-agent --base my-base [--resolved]   # --resolved inlines record-type schemas
@@ -520,7 +520,7 @@ wayai toolsets url    invoicing-agent
 |------|--------|
 | `--action` | `<action_id>`, or `<action_id>=<surface_name>` to rename it in this toolset (repeatable) |
 | `--relationship` | `rel_type:op1,op2` — operations `create`, `list`, `delete` (repeatable) |
-| `--batch` | `record_type_or_rel:op1,op2` (repeatable); the key names a relationship type when the toolset has a relationship tool for it, and a record type otherwise |
+| `--batch` | `record_type_or_rel:op1,op2` (repeatable) — operations `create` and `delete` ([What a `batch` entry takes](#toolsets)); the key names a relationship type when the toolset has a relationship tool for it, and a record type otherwise |
 
 For advanced control use `--config` with full JSON (or `--config @toolset.json`):
 
@@ -547,9 +547,11 @@ wayai toolsets upsert invoicing-agent --base my-base --config '{
 
 A toolset `actions[]` entry accepts **only** `action`, `action_name`, and `description_override`, whatever kind of Action it references (single-op, [composite](#composite-actions), or [query](#query-actions)). Any other key — a stray `record_type`, `operations`, `filterable_fields` — is rejected at config write: the shaping config lives on the Action, not on the reference.
 
-Relationship tools and `batch` are declared inline on the toolset because they are not first-class Actions. A relationship entry is `{ rel_type, operations, name?, names?, description_override? }`; `batch` is `{ "enabled": true, "operations": { "invoices": ["create","update"] } }`.
+Relationship tools and `batch` are declared inline on the toolset because they are not first-class Actions. A relationship entry is `{ rel_type, operations, name?, names?, description_override? }`; `batch` is `{ "enabled": true, "operations": { "invoices": ["create","delete"] } }`.
 
 **What a `batch` key names.** A key names a relationship type when the toolset also has a relationship tool for that type (`--relationship`, any operation), and a record type otherwise, whatever the base defines by that id. Its operations are then only that kind's: `upsert_relationship` and `delete_relationship` on a relationship type's key, `upsert_record` and `delete_record` on a record type's. Any other operation on the key is refused (400) and the batch writes nothing. So to write links of a type through `batch`, give the toolset a relationship tool for it too, as `invoice_payment` has above. A [bound token](#api-tokens) is minted with `write:relationships` for such a key and `write:records` for the others, so what `batch` runs is what the token may call.
+
+**What a `batch` entry takes.** An entry's `create` lets a call send its kind's upsert (`upsert_record`, or `upsert_relationship` on a relationship type's key), which also writes over the record or link its `external_id` names (a record whole, or only the fields its `data` carries with `"merge": true`); its `delete` lets the kind's delete (`delete_record`, `delete_relationship`). No other word lets anything: an entry listing only `update` takes no operation. An agent reads the tool's description in those operation types, so it sees exactly what the toolset takes: each entry with its kind and operations, each operation's fields, that an `upsert_record` without `external_id` always creates a new record (sent twice, two records), that the operations run in order, all or nothing, and at most 1,000. Its input types each operation by the entries that take it; a key the tool does not show is read as nothing, as before. A call's refused operation is named by its place, counted from 1, and what it is, before its own refusal: `Operation 2 of 5 (upsert_record on 'invoices', external_id 'inv-2') failed: Precondition not met. The batch wrote nothing.` The REST batch (`wayai bases batch`) keeps its own answer, its `details.operation_index` counted from 0.
 
 ### Relationship `list` tools: one hop
 

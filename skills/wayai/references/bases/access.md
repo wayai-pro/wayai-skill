@@ -825,7 +825,7 @@ record or relationship tool is:
   `id` (to rewrite or delete it), as not found;
 - a write that sets off an `internal_write` trigger into an enforcing type is refused, as above.
 
-One operation refused writes nothing: the batch answers that operation's error, naming its index. Limiting the
+One operation refused writes nothing: the batch answers that operation's error, naming it by its place, counted from 1 ([What a `batch` entry takes](toolsets.md#toolsets)). Limiting the
 toolset's `batch` entries to a `{ shared: true }` type does not lift these checks, since its references, links
 and triggers reach other types. A call carrying no set is refused `batch` on such a base, and a
 [customer-facing call](#customer-facing-calls) is refused it on every base.
@@ -890,7 +890,16 @@ the hub.
   members or [customer-facing](#customer-facing-calls) (held to the audience gate), each person's
   [person set](#person-links-and-the-deny-list) (their person id and the ids they are linked to) or `$person`, and whether the call has **full reach** — every person it is
   for holds `$person`, or, on a turn for no one, the agent does.
-- Person ids are shown only to an organization admin; anyone else sees how many ids each person has.
+- **Whom a call would name on a Postgres base.** Postgres bases are not available yet, so there is nothing
+  to set up. For a person, the last lines show whom a call for their own message in the app would name
+  there: their person id, as a staff member (with the ids of their organization teams) or a customer. It
+  names nobody when they stand under more than one person id, when theirs is on the deny list, or when
+  WayAI cannot confirm they are still a member of the organization (if they are, an organization admin can
+  add them again). A linked id does not count here when it is a contact this hub does not see, or is on the
+  deny list. Someone invited to a hub team by email who has not accepted yet may be named as staff on the
+  call, while explaining them, as anyone but themselves, says customer.
+- Person ids and those team ids are shown only to an organization admin; anyone else sees how many ids
+  each person has.
 - A layer that cannot be read, or a person id that cannot be worked out, answers a retryable error, never a smaller set.
 
 ## Limits

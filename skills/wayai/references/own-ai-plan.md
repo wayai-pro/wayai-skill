@@ -154,51 +154,76 @@ With `wayai runner --auto`, on macOS or Linux, Claude Code decides what to run w
 
 ## An always-on machine
 
-A computer that is asleep answers nothing. To be answered at any hour, use a Linux machine with at least 4 GB of memory and a user that is yours alone, not root:
+A computer that is asleep answers nothing. To be answered at any hour, use a virtual machine. Set it up from a computer, not a phone.
 
-1. Install Node.js and Claude Code, then the CLI without `sudo`, or `wayai update` fails:
+1. At Hetzner, create a machine with **Ubuntu 26.04**, at least 4 GB of memory and no SSH key, in an account only you use: whoever can open the machine can act as you.
+2. Open Terminal (Mac) or PowerShell (Windows) on your computer and run `ssh root@<the machine's address>`, with the password from the email. It has you choose a new password, a long one, and disconnects: run the same line again with the new one.
+3. Paste the script below and press Enter. After a few minutes it shows a link for Claude, then one for WayAI: open each on your own computer and paste the code back. If it stops with an error, or names a WayAI account that is not yours, press Ctrl+C and paste it again.
+4. When it says "Connected", open its link and confirm the computer (its name is what follows `root@` in the terminal). You can then close the terminal.
+5. Write to the hub, and choose this computer when WayAI asks.
 
-   ```bash
-   npm config set prefix ~/.local
-   npm install -g @wayai/cli
-   ```
+```bash
+cat > /root/wayai.sh <<'END'
+set -eu
+export DEBIAN_FRONTEND=noninteractive
+cloud-init status --wait || true
+systemd-run --wait -qp After='apt-daily.service apt-daily-upgrade.service' true
+curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key -o /etc/apt/keyrings/nodesource.asc
+echo 'deb [signed-by=/etc/apt/keyrings/nodesource.asc] https://deb.nodesource.com/node_24.x nodistro main' > /etc/apt/sources.list.d/nodesource.list
+apt-get update
+apt-get -o DPkg::Lock::Timeout=600 install -y nodejs git bubblewrap
+id wayai >/dev/null 2>&1 || useradd -m -s /bin/bash wayai
+sudo -iu wayai sh -c 'npm config set prefix ~/.local && npm install -g @wayai/cli && curl -fsSL https://claude.ai/install.sh -o ~/claude.sh && bash ~/claude.sh'
+cat > /etc/systemd/system/wayai-runner.service <<'UNIT'
+[Unit]
+Description=WayAI runner
+Wants=network-online.target
+After=network-online.target
 
-   Sign in to the machine again if `wayai` or `claude` is not found.
-2. Run `claude auth login`: open its link on your own computer and paste the code back.
-3. Run `wayai login`: open its link on your own computer and paste the code back. On a server the sign-in is kept in `~/.wayai/config.json`, which only your user can read, and outlives a restart.
-4. Run `wayai runner doctor` until it finds nothing to fix.
-5. Save this as `~/.config/systemd/user/wayai-runner.service`, with your own paths:
+[Service]
+User=wayai
+Environment=PATH=/home/wayai/.local/bin:/usr/local/bin:/usr/bin:/bin RUNNER_FLAGS=
+EnvironmentFile=-/etc/default/wayai-runner
+ExecStartPre=-/usr/bin/timeout -k 10 300 /bin/sh -c 'wayai update || npm install -g @wayai/cli@latest'
+ExecStartPre=-/usr/bin/timeout -k 10 300 claude update
+ExecStart=/home/wayai/.local/bin/wayai runner $RUNNER_FLAGS
+TimeoutStartSec=15min
+Restart=on-failure
+RestartSec=60
+SuccessExitStatus=143
+KillMode=mixed
 
-   ```ini
-   [Unit]
-   Description=WayAI runner
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable wayai-runner
+cat > /usr/local/sbin/wayai <<'CMD'
+#!/bin/bash
+case "${0##*/} $*" in
+  *' --help'* | *' -h') ;;
+  'wayai runner' | 'wayai runner --'*)
+    echo "RUNNER_FLAGS=${*:2}" > /etc/default/wayai-runner
+    systemctl --no-block restart wayai-runner
+    exec journalctl -n 0 -fu wayai-runner ;;
+esac
+cd /home/wayai
+exec sudo -Hu wayai bash -lc 'exec "$0" "$@"' "/home/wayai/.local/bin/${0##*/}" "$@"
+CMD
+chmod 700 /usr/local/sbin/wayai
+ln -sf wayai /usr/local/sbin/claude
+claude auth login
+wayai login
+systemctl --no-block restart wayai-runner
+journalctl -n 0 -fu wayai-runner
+END
+bash /root/wayai.sh
+```
 
-   [Service]
-   Environment=PATH=/home/me/.local/bin:/usr/local/bin:/usr/bin:/bin
-   ExecStart=/home/me/.local/bin/wayai runner
-   Restart=on-failure
-   RestartSec=60
-   SuccessExitStatus=143
-   KillMode=mixed
-
-   [Install]
-   WantedBy=default.target
-   ```
-
-6. Start it, then confirm the machine in Account › Your AI plan:
-
-   ```bash
-   systemctl --user daemon-reload
-   systemctl --user enable --now wayai-runner
-   sudo loginctl enable-linger "$USER"      # keeps it running while you are logged out
-   journalctl --user -u wayai-runner -f     # its log
-   ```
-
-- If it crashes, it starts again within about a minute. Send the message again.
-- If it is signed out of WayAI, run `wayai login`: it goes on by itself.
-- After `wayai update`, run `systemctl --user restart wayai-runner`.
-- For auto mode, end the `ExecStart` line with `--auto`.
-- Keep `on-failure`, not `always`: two runners would keep taking each other's place.
+- **When the app asks for a `wayai` command on it,** open its terminal again and run it there. To sign in to Claude again, run `claude auth login`. `wayai runner` there also updates both, and goes on after Ctrl+C or closing the terminal.
+- **Auto mode:** run `wayai runner --auto`. To turn it off, run `wayai runner`.
+- **To link a repo,** run `sudo -iu wayai`, clone and link it there, then `exit`.
+- **Never share or copy the machine.** To stop, remove it in the app, then delete it and its snapshots. If someone else got in, also revoke WayAI CLI in Account › Connected access, and [log out of all devices](https://support.claude.com/en/articles/10310342-how-do-i-log-out-of-all-active-sessions) in your Claude account. That signs you out on all your computers.
 
 On a Mac, run it in a window of your own session, not over SSH or as a service.
 

@@ -98,6 +98,7 @@ A refused rule is not written, and the rule the hub already holds for that tool 
 - a team with **no member**: every call the rule holds is refused until one is added;
 - a tool an organization app's page may call (a base's tool, or one on an organization connection): a page's call is not held yet;
 - a limit no schema here can be checked against (a base's tool): a call whose value is not a number waits for approval;
+- a tool its connection does not have here: the rule holds no call until the connection has it. A warning, not a refusal, so a push that adds an MCP connection does not wait for its tool list to sync;
 - a team in `steps:` with no member, one that counts more approvals than it has members, or steps no set of the hub's people could fill, a person counting once: every call the rule holds is refused until they can;
 - a card field's `format` the argument's type does not take: its value is shown as it is;
 - a card argument the stored rule already names that the tool no longer takes: kept, so a pulled file always pushes, and shown as "—".

@@ -218,6 +218,19 @@ Send the person the conversation is with a **page card**: a message that opens o
 
 **Response.** Listing: `{ pages }`, each page's `audience` being `team` or `users`, or an empty `pages` with a `message` saying why there are none. Sending: `{ message_id, page, params, dropped_params, delivery }`: the params kept, those dropped, and how the card left on the conversation's channel. Which pages a person is offered, and what each surface shows, is in [pages.md → Page Cards](../pages.md#page-cards).
 
+### react_to_message
+
+React with one emoji on the customer's **newest message**, as the business: the reaction a team member would put on, shown the customer and, on WhatsApp, Instagram and Telegram, sent to them as a team member's is (Instagram and Telegram: once that sending reaches your hub; it is being rolled out). A pilot or pilot specialist only; not served to a hosted agent, and refused on a consult and on a copilot's turn to the team. On a voice call it runs once the caller confirms it, as every tool that sends does.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `emoji` | string | Yes | One emoji, such as `👍` or `❤️` |
+
+- **One reaction from the business a message.** A new emoji replaces the agent's own. The customer is shown the business's latest, the team's or the agent's: WhatsApp shows one reaction from a business.
+- **The team comes first.** It is refused while a team member's reaction is on the message, and a team member's reaction, put on or taken off, takes the agent's off; the agent's is not put back.
+- **Response:** `{ message_id, emoji, to_customer, message }`. `to_customer` is `sent` when the customer was shown it, `window_closed` outside WhatsApp's or Instagram's 24-hour window, `failed` when the channel refused it, `unknown` when it was sent and the channel gave no answer WayAI could read, or the same reaction was already on the message and what its earlier send showed is not recorded (the customer may or may not see it), and `not_shown` when it stays on the message for the team only (a channel that shows no reactions, a conversation that moved channel, that channel's sending not yet on for the hub, a send that could not start). The agent should never tell the customer it reacted unless `to_customer` is `sent`, nor that it did not when it is `unknown`.
+- It starts no turn and bills nothing beyond the turn it runs in. A reply gate does not judge it (see [roles-and-settings.md](roles-and-settings.md#rules-and-fallback)).
+
 ### run_monitor
 
 Run another monitor on this hub, and let it act on its own rules. Selected by a monitor's rule — see [rules and fallback](roles-and-settings.md#rules-and-fallback).
@@ -770,7 +783,7 @@ hub → **Connections** → set up the MCP Server connection → **Sync MCP tool
 
 | Module | Tools |
 |--------|-------|
-| Conversation | `transfer_to_agent`, `transfer_to_team`, `consult_agent`, `delegate_to_hub`, `ask_team` (pilot track only), `start_consult_thread`, `close_conversation`, `update_kanban_status`, `schedule_followup`, `open_page` (pilot track only), `insert_note` (monitor only), `run_monitor` (monitor only) |
+| Conversation | `transfer_to_agent`, `transfer_to_team`, `consult_agent`, `delegate_to_hub`, `ask_team` (pilot track only), `start_consult_thread`, `close_conversation`, `update_kanban_status`, `schedule_followup`, `open_page` (pilot track only), `react_to_message` (pilot track only), `insert_note` (monitor only), `run_monitor` (monitor only) |
 | State | `get_state`, `update_state`, `set_state_path`, `reset_state` |
 | Skill & File | `list_files`, `read_file`, `write_file`, `edit_file`, `send_files` |
 | Code Sandbox | `bash`, `copy_to_sandbox`, `copy_from_sandbox`, `run_list` (need `code_execution_enabled`) |

@@ -306,6 +306,8 @@ one turn, such as a status the agent checks until it changes, is taken for a rep
   whose outcome is unknown stays refused.
 - `community_tiers` and `open_pull_request`: a repeat of a call whose outcome is unknown is sent. It changes nothing twice, and
   its answer shows what is there: GitHub refuses a second open pull request for a branch.
+- `react_to_message`: a repeat of a call whose outcome is unknown is sent. On the same message it changes nothing and
+  answers the reaction as it stands; after a newer customer message it reacts on that one.
 
 ### When a turn ends with a write whose outcome is unknown
 
