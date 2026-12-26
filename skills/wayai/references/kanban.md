@@ -104,6 +104,8 @@ Per-status timed messages, listed under `followups:`.
 | `inactivity_after_event` | The post-visit chase: the first step counts silence from the event instant, each later step from the previous nudge |
 | `inactivity_after_before_event` | The linked-reminder chase: the first step counts silence from the moment a **specific** `before_event` in the same status was sent, named by `after_followup_id` |
 
+While a person on your team holds the conversation and no copilot answers there, a followup the agent would write, or a `triggersAgentResponse` turn, sends nothing; the next step is still armed, and a `delivery_mode: direct` followup still goes to the contact. One exception, on a hub in `pilot` or `turned_off` mode with a pilot or copilot enabled: `triggersAgentResponse` instructions that carry [form data](#additional-context-on-transition) submitted with the move still reach your team.
+
 All three of `before_event`, `inactivity_after_event` and `inactivity_after_before_event` are event-relative: each requires the parent status to have `isSchedulingStatus: true`, and none arms unless the conversation has a `scheduled_event_date`.
 
 The three silence types differ in where their first step starts and in what a contact reply does to them; otherwise they behave the same: one pending step at a time, chained on fire.
@@ -136,8 +138,8 @@ A contact message cancels the chase — permanently, it is not rescheduled — o
 - A contact reply **restarts** this chase from its first step, anchored at the reply, or at the end of a hosted agent's turn (unlike `inactivity_after_event`, which ends). Only a chase with a step still pending restarts; one that already delivered its last step stays finished.
 - Moving the card cancels it, and so does rescheduling the event: a reminder armed for the old date never starts a chase against the new one.
 - **The chase only starts if the reminder actually reached the contact.** On a windowed channel (WhatsApp, Instagram) outside its 24-hour window, with no approved template to fall back on, the reminder is not delivered — under the default `outside_window_policy: route_to_team` it hands the conversation to your team instead, and the chase does not arm. Chasing there would nudge someone about a message they never received.
-- The one exception is `outside_window_policy: skip`, which also delivers nothing but hands over to nobody: the chase still arms, because it is then the only follow-up that will happen at all.
-- Who owns the conversation makes no difference. A card a team member has taken over — or every conversation on a `copilot` hub — still starts the chase, as long as the reminder went out.
+- One exception is `outside_window_policy: skip`, which also delivers nothing but hands over to nobody: the chase still arms, because it is then the only follow-up that will happen at all.
+- Who owns the conversation makes no difference. A card a team member has taken over — or every conversation on a `copilot` hub — still starts the chase, even when the reminder sent nothing because a person held the conversation.
 
 ```yaml
 followups:
@@ -178,7 +180,7 @@ Only meaningful when the status has `triggersAgentResponse: true`. Lets a team m
   - `{{path.to.field}}` — dotted access, whitespace-tolerant. Strings/numbers/booleans render verbatim; arrays of primitives render comma-joined; nested objects/arrays of objects render as 2-space-indented JSON.
   - `{{additional_data}}` — full payload dumped as 2-space-indented JSON. Useful when the schema has lots of fields and you want them all in one block without per-field placeholders.
   - Submitted values are data, never template text: a `{{…}}` the team member types reaches the agent unresolved, its paired braces written as `&#123;` / `&#125;`. Other placeholders (`{{now()}}`, `{{state(…)}}`, …) resolve only where you wrote them in `additional_instructions`.
-- The agent receives a single `<system_additional_instructions>` block containing the interpolated prose. The wrapper tag is **always emitted** on a `triggersAgentResponse` transition — empty body when there's no template or submitted data — so the agent turn fires unconditionally.
+- The agent receives a single `<system_additional_instructions>` block containing the interpolated prose. The wrapper tag is **always emitted** on a `triggersAgentResponse` transition — empty body when there's no template or submitted data — so the agent turn needs neither to fire. [Followups](#followups) says what happens instead while a person on your team holds the conversation.
 
 ---
 

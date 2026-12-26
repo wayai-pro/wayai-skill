@@ -28,6 +28,10 @@ An **executor** is a small stateless HTTP service you deploy for work a base can
   - [Worked example: a legacy upstream](#worked-example-a-legacy-upstream)
 - [Inbound webhooks](#inbound-webhooks)
 - [Triggers](#triggers)
+  - [Once per change: `record.entered`](#once-per-change-recordentered)
+  - [Taking and freeing a slot](#taking-and-freeing-a-slot)
+  - [Moving an appointment](#moving-an-appointment)
+  - [Finding double bookings](#finding-double-bookings)
 - [Provider adapters](#provider-adapters)
 
 ---
@@ -344,7 +348,7 @@ On a delivery the base reads the record id from the thin body (`id_path`), calls
 Triggers fire automatically when records or files change. A trigger's action is one of:
 
 - **webhook** — an HTTP POST to an external system (`--url`), signed once it holds a signing secret (see **Delivery** below).
-- **internal_write** — the base updates a *referenced* record for you, with no external service. On a matching write it locates a target record and applies a guarded patch, with an optional compare-and-set `precondition` so the update only lands when the target is still in the expected state. Ideal for "when A changes, update related B" — booking an appointment flips its slot to busy only if it was free. `record.created`/`record.updated` only. Two modes: **`async`** applies the patch just after the triggering write (eventual; a precondition miss is recorded but the triggering write still stands), and **`transactional`** applies it atomically *with* the triggering write — if the `precondition` misses, the whole write is rejected and rolled back. Use `transactional` when the two writes must succeed or fail together.
+- **internal_write** — the base updates a *referenced* record for you, with no external service. On a matching write it locates a target record and applies a guarded patch, with an optional compare-and-set `precondition` so the update only lands when the target is still in the expected state. Ideal for "when A changes, update related B" — booking an appointment flips its slot to busy only if it was free. `record.created`, `record.updated` and `record.entered` only. Two modes: **`async`** applies the patch just after the triggering write (eventual; a precondition miss is recorded but the triggering write still stands), and **`transactional`** applies it atomically *with* the triggering write — if the `precondition` misses, the whole write is rejected and rolled back. Use `transactional` when the two writes must succeed or fail together. A slot needs both directions, taking and freeing: see [Taking and freeing a slot](#taking-and-freeing-a-slot).
 - **external_write** — the base writes the changed record *out* to an external system by reusing an external source's write path (its field translation, endpoint, body shape and auth), with **no executor**. Use it to keep a native record_type mirrored to a legacy API. The action names the source; `record_type` is the record_type that *defines* the source (a native mirror points at a sibling source-backed record_type, and defaults to the triggering record_type if omitted), and `op` defaults from the event (created→create, updated→update, deleted→delete) and is overridable. On a **create**, the base reads the upstream-assigned id from the response and links it back onto the triggering record as its `external_id` — so the native record points at its upstream counterpart and retries don't duplicate; opt out with `"link_external_id": false`. Updates and deletes are dispatched only for records already linked to that source. By default every matching update is pushed upstream; `watched_fields` scopes **update** dispatch to writes that actually changed an upstream-mapped field — `"mapped"` watches exactly the fields the source maps out (so a write touching only a locally-owned field skips the redundant no-op push), or pass an explicit array of data-field names. Creates and deletes always dispatch. Delivery is async, retried and dead-lettered like a webhook. `record.created`/`record.updated`/`record.deleted` only.
 
 ```bash
@@ -353,9 +357,10 @@ wayai triggers create --base <base> --name <name> --events <comma-separated> \
   --url <url> [--secret-stdin | --secret-prompt] \
   [--id <id>] [--record-type-scope <comma-separated>] [--filter <json>] [--skip-cascade-writes <bool>]
 
-# internal_write
-wayai triggers create --base <base> --name slot-busy --events record.created --record-type-scope appointments \
-  --action '{"type":"internal_write","target":"slots","match":{"source_field":"data.slot_id"},"patch":{"status":"busy"},"precondition":{"field":"data.status","op":"eq","value":"free"},"mode":"async"}'
+# internal_write — transactional, so an appointment for a slot already taken is refused
+wayai triggers create --base <base> --name slot-busy --events record.created,record.entered --record-type-scope appointments \
+  --filter '{"or":[{"field":"data.status","op":"is_null"},{"field":"data.status","op":"neq","value":"canceled"}]}' --skip-cascade-writes false \
+  --action '{"type":"internal_write","target":"slots","match":{"source_field":"data.slot_id"},"patch":{"status":"busy"},"precondition":{"field":"data.status","op":"eq","value":"free"},"mode":"transactional"}'
 
 # external_write — mirror a native record_type's writes out through a source's write path
 wayai triggers create --base <base> --name mirror-out --events record.created,record.updated --record-type-scope appointments \
@@ -369,11 +374,128 @@ wayai triggers deliveries --base <base> [--status <pending|delivered|failed|dead
 wayai triggers delete <id> --base <base> [-y]
 ```
 
-`--events` is a **comma-separated list**, not a JSON array. Valid events: `record.created`, `record.updated`, `record.deleted`, `record.cancelled`, `relationship.created`, `relationship.updated`, `relationship.deleted`, `file.created`, `file.updated`, `file.deleted`. Bare names like `create`/`update` silently never match. File events fire when a file is written (created / any content-or-metadata change / deleted); a file trigger's `--record-type-scope` names **file types** and its `--filter` matches the file's metadata (see [files.md](files.md)). File events are **webhook-only** — `internal_write` and `external_write` are record-only. Deleting an owning (`cascade`) link that removes its file — the file's last owning link ([files.md](files.md)) — fires `file.deleted` for that file, as deleting the file does, whether the link is deleted on its own, in a `batch`, or by a composite action's step; so does an upsert that rewrites that link so it no longer owns the file. These removals fire no file event: refreshing a preview's files as a copy of its production base's files; deleting a file type that still holds files; and the files of the owning links removed by deleting their relationship type or the record type at their other end, by a seed fixture's `reset` or `clear`, or by an import `rollback`.
+`--events` is a **comma-separated list**, not a JSON array. Valid events: `record.created`, `record.updated`, `record.entered` (`internal_write` only, [below](#once-per-change-recordentered)), `record.deleted`, `record.cancelled`, `relationship.created`, `relationship.updated`, `relationship.deleted`, `file.created`, `file.updated`, `file.deleted`. Bare names like `create`/`update` silently never match. File events fire when a file is written (created / any content-or-metadata change / deleted); a file trigger's `--record-type-scope` names **file types** and its `--filter` matches the file's metadata (see [files.md](files.md)). File events are **webhook-only** — `internal_write` and `external_write` are record-only. Deleting an owning (`cascade`) link that removes its file — the file's last owning link ([files.md](files.md)) — fires `file.deleted` for that file, as deleting the file does, whether the link is deleted on its own, in a `batch`, or by a composite action's step; so does an upsert that rewrites that link so it no longer owns the file. These removals fire no file event: refreshing a preview's files as a copy of its production base's files; deleting a file type that still holds files; and the files of the owning links removed by deleting their relationship type or the record type at their other end, by a seed fixture's `reset` or `clear`, or by an import `rollback`.
 
 `--record-type-scope` limits firing to specific record_types (omit for all). An `internal_write` target record_type stays available as long as a trigger references it. `match.source_field` is a path on the triggering record (`data.slot_id`, `id`) whose value is looked up in the target's `target_key` (`external_id` by default). When a person-bound call's write sets off an `internal_write` into a person-ruled record type ([Person writes](access.md#person-writes)), it must be a top-level field declaring `x-fk` into the target with that key, or the write is refused. For the example above, the triggering type declares `"slot_id": { "type": "string", "x-fk": { "record_type": "slots" } }`. For `external_write` the referenced source is validated at create time (the named record_type, source, and write endpoint for each op must exist) — and referencing a source from a trigger never turns the triggering record_type into a proxy; it stays native.
 
 `--filter '<json>'` fires only on records matching a condition, using the same Filter DSL queries use, evaluated against the record (or relationship) being written: `--filter '{"field":"data.status","op":"eq","value":"paid"}'`. Combine conditions with `and`/`or` groups. A malformed filter is rejected at create time.
+
+A filter says what a record **is**, never what just changed. A `record.updated` trigger filtered on `status eq canceled` fires when the appointment is canceled, and again on every later edit of that canceled appointment, a note added a week later included.
+
+### Once per change: `record.entered`
+
+`record.entered` fires on an update that brings the record to match the trigger's `--filter`: it did not match before the write, and does after it. A later edit of a record that still matches does not fire it. Use it for whatever must happen once: free a slot, return stock, release a seat.
+
+- **`internal_write` only**, and it needs a `--filter`, over `data.*` fields only.
+- **It fires again when the record names another target.** An update that changes the value `match.source_field` reads, on a record that matches after it, fires for the new target. So a trigger that frees the slot named in `released_slot_id` frees each one in turn.
+- **A new record enters nothing**, nor does a deleted one written back by its id. To fire on those too, list both events: `--events record.created,record.entered`. `record.entered` does not go beside `record.updated`, which fires on every update.
+
+### Taking and freeing a slot
+
+An appointment that takes a slot needs two triggers and one rule:
+
+1. **`slot-busy` ([above](#triggers)) takes the slot** of an appointment that is live, and refuses the write when the slot is not free. It lists both `record.created` and `record.entered`: on `record.created` alone, an appointment brought back from `canceled`, or given its slot later, would take none, and somebody else could book it. An appointment with no `status` counts as live.
+2. **`slot-free` frees it**, once, when the appointment becomes canceled:
+
+   ```bash
+   wayai triggers create --base <base> --name slot-free --events record.entered --record-type-scope appointments \
+     --filter '{"field":"data.status","op":"eq","value":"canceled"}' --skip-cascade-writes false \
+     --action '{"type":"internal_write","target":"slots","match":{"source_field":"data.slot_id"},"patch":{"status":"free"},"mode":"transactional"}'
+   ```
+3. **The appointment names a real slot, and keeps it.** The triggers write to whatever slot `slot_id` names: with none there, nothing is taken, and when a canceled appointment is pointed at another slot, that slot is freed under whoever holds it. So require the field, declare its `x-fk`, and hold it with an [`x-validate` rule](records.md#custom-field-rules-x-validate). Declare `status` with an `enum`, so that no other spelling of `canceled` is stored:
+
+   ```yaml
+   # record-types/appointments.yaml, under json_schema (with slot_id in `required`)
+   status: { type: string, enum: [scheduled, canceled] }   # and your own
+   slot_id:
+     type: string
+     minLength: 1
+     x-fk: { record_type: slots }
+     x-validate:
+       code: |-
+         ({ value, data, previous }) => !previous || (previous.slot_id ?? null) === (value ?? null) || (previous.slot_id == null && data.status !== 'canceled')
+           ? { valid: true }
+           : { valid: false, message: 'slot_id cannot be changed: for another slot, cancel this appointment and create a new one. A canceled appointment with no slot_id gets none: leave it out' }
+   ```
+
+On a base that already holds appointments with no slot, leave `slot_id` out of `required` (and make its type `[string, "null"]` if they store `null`), or they can no longer be edited and the promotion is refused. An appointment written with no slot then holds none.
+
+In config files, push the record types first and the triggers in a second push: a trigger is refused until its target type is on the base.
+
+What to keep in mind:
+
+- **Never free on `record.updated`.** Once the slot is free, somebody else books it. The next edit of the canceled appointment then frees it under them, and a third person books the same time. If a base has such a trigger, replace it: run the command above with `--id <its id>`. Without `--id` the old one stays beside the new one and keeps freeing.
+- **Cancel an appointment by setting its `status` to `canceled`.** Never delete it, and never use the record [`cancel` operation](records.md#cancellation--write-locks): neither frees its slot.
+- **Do not delete a slot an appointment names.** Every later write to that appointment is refused, its cancellation included.
+- **Keep other tools off a taken slot.** A tool that can write `status` on any slot frees a booked one: guard it ([toolsets.md](toolsets.md#curated-write-surface-writable_fields)). A slot deleted and created again is free again too.
+- **`--skip-cascade-writes false`** makes both triggers fire on what another `transactional` trigger writes to an appointment. What an `async` one writes fires neither, so never set an appointment's `status` or `slot_id` from an `async` trigger.
+- **Inbound webhooks skip both triggers by default**, so an appointment that arrives through one takes no slot, and a cancellation frees none. `skip_inbound_webhook_writes: false` in each trigger's config file turns them on. Then an appointment whose slot is taken is refused, though the outside system already made it. Watch for refused ones: a webhook that [hydrates](#inbound-webhooks) keeps them in `wayai inbound-webhooks deliveries --status dead`; any other says so only in its answer to the sender, where a `records` list answers 200 even when items in it were refused. A reschedule that changes `slot_id` is refused by the rule either way.
+- **Imports and seed fixtures fire no triggers**, so their appointments take no slot: see [Bulk import](records.md#bulk-import).
+
+### Moving an appointment
+
+**Cancel it and create the new one**, in one [composite Action](toolsets.md#composite-actions), so both happen or neither does. Its cancel step finds the appointment by `external_id`, so give every appointment one, and guard that step with the precondition `{ "field": "version", "op": "is_not_null" }`, or a wrong key creates a record instead.
+
+**To move it in place instead**, keeping its record, the write must also name the slot it leaves, since a trigger reads the record as it is after the write. Add a field `released_slot_id` (`type: [string, "null"]`, with the same `x-fk`) and a third trigger, which frees that slot:
+
+```bash
+wayai triggers create --base <base> --name slot-free-on-move --events record.entered --record-type-scope appointments \
+  --filter '{"field":"data.released_slot_id","op":"is_not_null"}' --skip-cascade-writes false \
+  --action '{"type":"internal_write","target":"slots","match":{"source_field":"data.released_slot_id"},"patch":{"status":"free"},"mode":"transactional"}'
+```
+
+The caller fills `released_slot_id`, and a wrong one frees somebody else's slot. So replace the rule on `slot_id` with one that checks it against the slot the appointment held before the write:
+
+```js
+({ value, data, previous }) => {
+  const no = (message) => ({ valid: false, message });
+  const released = data.released_slot_id ?? null;
+  if (!previous) return released === null || released !== value ? { valid: true } : no('released_slot_id is only for moving an appointment');
+  const from = previous.slot_id ?? null;
+  if ((value ?? null) !== from) {
+    if (previous.status === 'canceled' || data.status === 'canceled') return no('slot_id cannot be changed on a canceled appointment, nor added to one: leave it as it is. For another slot, create a new appointment');
+    return released === from ? { valid: true } : no('To move this appointment, send its current slot in released_slot_id: ' + from);
+  }
+  return released === null || released === (previous.released_slot_id ?? null) ? { valid: true } : no('released_slot_id changes only together with slot_id');
+}
+```
+
+`released_slot_id` stays on the record after a move. If the old slot is deleted, send `released_slot_id: null` with the next write.
+
+### Finding double bookings
+
+This query lists every slot with two live appointments, and every slot that is `free` though a live appointment holds it. Run it after an import, and on a base whose triggers were set up another way before. It answers nothing when all is well.
+
+```yaml
+# double-booked.yaml
+limit: 200
+query:
+  held:
+    records: appointments
+    where: "data.slot_id != null and (data.status = null or data.status != 'canceled')"
+    group: { slot_id: data.slot_id }
+    columns:
+      appointments: id
+      live: count()
+  free:
+    records: slots
+    where: "data.status = 'free'"
+  answer:
+    from: held
+    columns:
+      slot_id: slot_id
+      slot_free: slot_id in free.external_id
+      appointments: appointments
+    having: live > 1 or slot_free
+```
+
+```bash
+wayai bases query --base <base> --file double-booked.yaml
+```
+
+It is refused past about 20,000 live appointments and free slots together: then narrow `held` and `free`, by date for example.
+
+**To repair one,** cancel the extra appointment, then, in a separate write, set the slot back to `busy`, since the cancellation freed it. Set a `free` slot that a live appointment holds to `busy`. Run the query again until it answers nothing.
 
 **Delivery.** An `external_write` delivery goes out the way its source sends a write: HMAC-signed, when the source declares `signing` (unavailable for now, [above](#other-source-options)), with the same scheme described under [Inbound webhooks](#inbound-webhooks) — a request signature plus a timestamp the receiver checks for freshness and an idempotency key (falling back to the message id) for dedupe — so one signer serves both directions. Verify with the published SDK, never by hand ([executors.md](executors.md)). Failed attempts are retried with backoff and dead-lettered after repeated failure; inspect with `wayai triggers deliveries`.
 

@@ -709,13 +709,28 @@ Ops run **in order inside one transaction**, so the example above creates two re
 in a single atomic call: the link resolves the external ids the earlier ops just wrote, and a
 resolution miss rolls the whole batch back. Add `--json` for the full per-operation payload; the
 default table output prints one summary line per op. A single failing operation rolls the **whole**
-batch back and exits non-zero naming the offending index — no partial writes land.
+batch back and exits non-zero naming the offending index — no partial writes land. A refusal by a
+`transactional` [trigger](integrations.md#triggers) rolls it back too, and names no index.
 
 ## Bulk import
 
 For a historical backfill, import is the purpose-built path: it writes like ordinary upserts but
 **skips trigger fan-out** (no webhooks, no internal/external write cascades fire for backfilled rows),
 which is why it needs the dedicated `write:imports` permission on top of `write:records`.
+
+**What a trigger would have written, the import must carry.** An imported appointment does not take its slot: the
+slot stays `free`, and an agent offers and books the same time. Nor does an import that cancels an appointment free
+its slot, and no later edit of that appointment does. So import the other side too, in its final state (the `slots`
+rows, each `busy` or `free` as the appointments leave it), before anyone books on the base, and then
+[look for double bookings](integrations.md#finding-double-bookings): nothing refuses two imported appointments on one
+slot. The same goes for any status, counter or link your triggers keep.
+
+**Once a base takes bookings, an import can undo them.** An imported row overwrites the record, whatever it says now:
+an older `slots` file sets a slot booked since back to `free`, and an imported appointment lands on a slot somebody
+already holds. Import only the slots the base does not have yet, each as `free`. Then load the appointments it does not
+have yet with [`wayai bases batch`](#batch-atomic), which overwrites existing ones too but fires the triggers: they mark
+the slots `busy`, and refuse the whole batch when one is taken. That refusal does not say which appointment: load in
+small batches, and one by one after a refusal.
 
 ```bash
 wayai bases import run <record_type> --file patients.ndjson --base <base>  # one JSON object per line

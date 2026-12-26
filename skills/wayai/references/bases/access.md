@@ -889,7 +889,9 @@ the hub.
   automation's own), where only the agent's `$person` applies. For each turn: whether the call is for team
   members or [customer-facing](#customer-facing-calls) (held to the audience gate), each person's
   [person set](#person-links-and-the-deny-list) (their person id and the ids they are linked to) or `$person`, and whether the call has **full reach** — every person it is
-  for holds `$person`, or, on a turn for no one, the agent does.
+  for holds `$person`, or, on a turn for no one, the agent does. A team member's message or consult in a
+  customer's conversation is not shown as a turn of its own: it is
+  [customer-facing](#customer-facing-calls), whatever the agent's role.
 - **Whom a call would name on a Postgres base.** Postgres bases are not available yet, so there is nothing
   to set up. For a person, the last lines show whom a call for their own message in the app would name
   there: their person id, as a staff member (with the ids of their organization teams) or a customer. It

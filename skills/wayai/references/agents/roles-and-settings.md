@@ -43,6 +43,8 @@ Hub-level `ai_mode` sets what the AI does:
 | `pilot+copilot` | Switches dynamically based on who currently responds |
 | `turned_off` | AI disabled; humans only |
 
+`copilot` and `pilot+copilot` need an enabled `copilot` agent. Without one, **Suggest reply** is hidden, and the hub's settings and `wayai push` warn; nothing is refused, so the agent can be added after the mode.
+
 A **conversation** is the runtime session between an end user and the hub (config entities define behavior; conversations and messages are what they act on):
 
 - `conversation_status`: `agent` (AI handles it) | `team` (human team handles it) | `ended` (closed + archived)

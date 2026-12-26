@@ -118,7 +118,7 @@ What the statuses, transitions, outcomes and lanes are, and how a builder sets t
 
 ## Copilot Suggestions
 
-On a hub whose AI mode is `copilot` or `pilot+copilot`, the AI drafts replies for the team while a person handles the conversation:
+On a hub whose AI mode is `copilot` or `pilot+copilot`, with an enabled `copilot` agent, the AI drafts replies for the team while a person handles the conversation:
 
 - **Where they appear:** a suggestion arrives in the thread for the team only, marked with a robot and a headset icon under it. Clicking it copies its text into the message box (and the clipboard) to edit and send.
 - **Asking for one:** **Suggest reply** in the message box drafts one now ("Drafting a suggested reply…"). When the AI can't suggest one, it says "The Copilot can't suggest a reply for this conversation right now."

@@ -551,7 +551,7 @@ Relationship tools and `batch` are declared inline on the toolset because they a
 
 **What a `batch` key names.** A key names a relationship type when the toolset also has a relationship tool for that type (`--relationship`, any operation), and a record type otherwise, whatever the base defines by that id. Its operations are then only that kind's: `upsert_relationship` and `delete_relationship` on a relationship type's key, `upsert_record` and `delete_record` on a record type's. Any other operation on the key is refused (400) and the batch writes nothing. So to write links of a type through `batch`, give the toolset a relationship tool for it too, as `invoice_payment` has above. A [bound token](#api-tokens) is minted with `write:relationships` for such a key and `write:records` for the others, so what `batch` runs is what the token may call.
 
-**What a `batch` entry takes.** An entry's `create` lets a call send its kind's upsert (`upsert_record`, or `upsert_relationship` on a relationship type's key), which also writes over the record or link its `external_id` names (a record whole, or only the fields its `data` carries with `"merge": true`); its `delete` lets the kind's delete (`delete_record`, `delete_relationship`). No other word lets anything: an entry listing only `update` takes no operation. An agent reads the tool's description in those operation types, so it sees exactly what the toolset takes: each entry with its kind and operations, each operation's fields, that an `upsert_record` without `external_id` always creates a new record (sent twice, two records), that the operations run in order, all or nothing, and at most 1,000. Its input types each operation by the entries that take it; a key the tool does not show is read as nothing, as before. A call's refused operation is named by its place, counted from 1, and what it is, before its own refusal: `Operation 2 of 5 (upsert_record on 'invoices', external_id 'inv-2') failed: Precondition not met. The batch wrote nothing.` The REST batch (`wayai bases batch`) keeps its own answer, its `details.operation_index` counted from 0.
+**What a `batch` entry takes.** An entry's `create` lets a call send its kind's upsert (`upsert_record`, or `upsert_relationship` on a relationship type's key), which also writes over the record or link its `external_id` names (a record whole, or only the fields its `data` carries with `"merge": true`); its `delete` lets the kind's delete (`delete_record`, `delete_relationship`). No other word lets anything: an entry listing only `update` takes no operation. An agent reads the tool's description in those operation types, so it sees exactly what the toolset takes: each entry with its kind and operations, each operation's fields, that an `upsert_record` without `external_id` always creates a new record (sent twice, two records), that the operations run in order, all or nothing, and at most 1,000. An `upsert_record` also takes a `precondition`, a [condition](#conditional-writes-precondition) the record must meet as it is before the operation (`{ "field": "version", "op": "is_null" }`: create only); one not met and the whole batch writes nothing. Its input types each operation by the entries that take it; a key the tool does not show is read as nothing, as before. A call's refused operation is named by its place, counted from 1, and what it is, before its own refusal: `Operation 2 of 5 (upsert_record on 'invoices', external_id 'inv-2') failed: Precondition not met. The batch wrote nothing.` The REST batch (`wayai bases batch`) keeps its own answer, its `details.operation_index` counted from 0.
 
 ### Relationship `list` tools: one hop
 
@@ -844,11 +844,12 @@ Both are checked at config write and again at promote: an `enum` value outside t
 ```bash
 # slots.status is free | busy | blocked; booking (free → busy) is book_slot's job, not this one's
 wayai actions upsert set_slot_availability --base my-base --record-type slots --operation update --config '{
+  "precondition": { "field": "data.status", "op": "in", "value": ["free", "blocked"] },
   "writable_fields": [ { "field": "status", "enum": ["free", "blocked"] } ]
 }'
 ```
 
-`set_slot_availability` can block or free a slot and nothing else: a call that sets `busy` is refused. A `precondition` guards the state a record is in; `enum` and `value` guard the state a write puts it in, so together they make a transition exact — see `book_slot` below.
+`set_slot_availability` blocks a free slot or opens a blocked one, and nothing else: a call that sets `busy` is refused, and so is any call on a `busy` slot. Without the `precondition` it would free a booked slot while its appointment stands, and the next customer would book the same time. A `precondition` guards the state a record is in; `enum` and `value` guard the state a write puts it in, so together they make a transition exact — see `book_slot` below.
 
 ### Baked-in read predicates (`base_filter`)
 
@@ -917,10 +918,12 @@ A `precondition` is one-per-Action, so to expose both a guarded write and a plai
 wayai actions upsert book_slot   --base my-base --record-type slots --operation update --config '{
   "precondition": { "field": "data.status", "op": "eq", "value": "free" }
 }'
-wayai actions upsert manage_slot --base my-base --record-type slots --operation update
+wayai actions upsert manage_slot --base my-base --record-type slots --operation update --config '{
+  "writable_fields": [ { "field": "room" }, { "field": "notes" } ]
+}'
 ```
 
-`book_slot` succeeds only on a slot that is still `free`; `manage_slot` updates the same slot unconditionally (an operator correction). Because each Action has its own id, both surface as distinct tools with no name collision.
+`book_slot` succeeds only on a slot that is still `free`; `manage_slot` corrects the details of any slot, booked or not. It leaves `status` out of `writable_fields` on purpose: an unguarded write of it could free a slot whose appointment stands. Because each Action has its own id, both surface as distinct tools with no name collision.
 
 ### Named write bindings (`binding`)
 

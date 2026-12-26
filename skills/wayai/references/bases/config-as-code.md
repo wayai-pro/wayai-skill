@@ -334,7 +334,8 @@ wayai seed get <name> --base <preview>
   another preview copies its fixtures; one created from production starts without them (the answer
   warns when it left some behind), so push them from your config files.
 - **No trigger side-effects.** Applying or resetting a fixture is baseline setup and fires no
-  triggers, so restoring data cannot cascade.
+  triggers, so restoring data cannot cascade. Declare what a trigger would have written: a fixture's
+  booked appointment needs its slot declared `busy`.
 
 ### Seed leases
 
