@@ -424,6 +424,7 @@ A page talks to its host by JSON-RPC 2.0 messages posted to its parent window, a
 | `wayai/read-image` | request | `{ tool, path }`: reads an image a base holds, up to 5 MiB, through a file `get` tool the manifest declares, on web and in the mobile app ([Showing an Image From a File](#showing-an-image-from-a-file)). Answered `{ url, mimeType, size }`, `url` a `data:` URL |
 | `wayai/open-file` | request | `{ tool, path }`: shows the person a PDF a base holds, in WayAI's own viewer or, on Android, in another app once they agree, read through a file `get` tool the manifest declares, on web and in the mobile app, on their click ([Opening a Base's PDF](#opening-a-bases-pdf)). Answered empty once it opens |
 | `wayai/pick-person` | request | `{ hint? }`: asks the person to choose one contact or customer in WayAI's own dialog, on web and in the mobile app, on a team page whose manifest sets `pickers: [persons]` ([Asking the Person to Choose Someone](#asking-the-person-to-choose-someone)). Answered `{ id, kind, displayName }` |
+| `wayai/open-approval` | request | `{ approvalRequestId }`: shows the person an approval request's card, WayAI's own, over the page, on web, from a hub's team page, on their click ([When a Call Waits for Approval](#when-a-call-waits-for-approval)). Answered empty once it closes |
 | `ui/open-link` | request | `{ url }`: asks the person, in WayAI's own dialog, to open an address on a site the manifest's `link_hosts` names, on web and in the mobile app, from a team page ([Opening an External Link](#opening-an-external-link)). Answered empty once they opened it |
 | `ping` | request | Answered empty |
 | `notifications/message` | notification | A log line |
@@ -447,7 +448,7 @@ A page may still confirm a destructive action in its own UI, naming what will ch
 
 **A tool call can fail for reasons a page should show, not swallow:** the tool refused (`isError`), the viewer may no longer use the page, too many calls, or the page was updated since it opened (reload it).
 
-On web and in the mobile app, a refusal of the call itself comes back as a tool result with `isError: true`, a text written for the viewer, and a `structuredContent.code`: `PAGE_REVISION_STALE` when the page was updated (the host also offers the viewer a reload), `RATE_LIMIT_EXCEEDED` with `retry_after_seconds` when the page called too often (the host answers every call inside that wait the same way, without sending it), `PAGE_USER_UNAVAILABLE` on a user page the hub does not open for the viewer's account (*Blocked people* in [User Pages](#user-pages); the host then shows that in place of the page), or the refusal's own code otherwise: for example `VALIDATION_ERROR` for arguments the tool's schema refuses, and `AUTHORIZATION_ERROR` or `NOT_FOUND`, whose causes, and what to show for each, are in [the refusal table](#loading-empty-and-error-states). A refusal by the tool itself, or by a connection that no longer reaches it, is `isError: true` with its text and no `structuredContent`. A call that fails on the network or with a server error gets a JSON-RPC error.
+On web and in the mobile app, a refusal of the call itself comes back as a tool result with `isError: true`, a text written for the viewer, and a `structuredContent.code`: `PAGE_REVISION_STALE` when the page was updated (the host also offers the viewer a reload), `RATE_LIMIT_EXCEEDED` with `retry_after_seconds` when the page called too often (the host answers every call inside that wait the same way, without sending it), `PAGE_USER_UNAVAILABLE` on a user page the hub does not open for the viewer's account (*Blocked people* in [User Pages](#user-pages); the host then shows that in place of the page), `APPROVAL_HELD` when the call waits for a person ([When a Call Waits for Approval](#when-a-call-waits-for-approval)), or the refusal's own code otherwise: for example `VALIDATION_ERROR` for arguments the tool's schema refuses, and `AUTHORIZATION_ERROR` or `NOT_FOUND`, whose causes, and what to show for each, are in [the refusal table](#loading-empty-and-error-states). A refusal by the tool itself, or by a connection that no longer reaches it, is `isError: true` with its text and no `structuredContent`. A call that fails on the network or with a server error gets a JSON-RPC error.
 
 A minimal page, with no SDK:
 
@@ -731,6 +732,50 @@ if ((hostContext.wayai.methods || []).includes('wayai/pick-person')) {
 }
 ```
 
+### When a Call Waits for Approval
+
+An [approval rule](approvals.md) can hold a tool a hub's page calls. The call then waits for a person of the rule's team and nothing is sent. The page is answered a tool result with `isError: true`, a text written for the person, and:
+
+```json
+{ "code": "APPROVAL_HELD", "approval_request_id": "…", "status": "waiting", "run_outcome": null, "created_at": "…", "deadline_at": "…" }
+```
+
+in `structuredContent`. It is an error because nothing was done: a page that knows nothing of approvals shows the text, never "saved".
+
+- **Say it waits, and do not send it again.** Show "Waiting for approval", leave the form as the person filled it, and turn the button off. The same call made again while one waits is the same request: it never asks twice. The arguments are the ones the page sent: changing the form later changes nothing in the request.
+- **Hear what became of it:** the host context's `wayai.heldCalls` lists the person's own held calls on this page since they opened WayAI, oldest first, each with the fields above but `code`. WayAI sends the page a change as it happens (`ui/notifications/host-context-changed`), so never poll. The page is told nothing of who decided or what they wrote.
+
+| `status` | `run_outcome` | What to show |
+|----------|---------------|--------------|
+| `waiting` | `null` | Waiting for approval, until `deadline_at` |
+| `approved` | `null` | Approved; WayAI is sending it |
+| `approved` | `done` | Done: read the records again and show them |
+| `approved` | `refused` | Approved, but the tool refused it |
+| `approved` | `stopped` | Approved, but not sent: the person, the page or the setup changed first |
+| `approved` | `unknown` | Whether it was done is not known: ask someone to check, never send it again by itself |
+| `declined`, `expired`, `closed`, `withdrawn` | `null` | Not approved, and nothing was sent: the person may ask again |
+
+- **Its answer is not kept.** WayAI sends the call after the page was answered, so the page never gets the tool's result, only `run_outcome`: read the record again. Nor is its `notify` note written: the agent is told nothing of a call sent after an approval. A rule should hold tools that change something, never one a page reads with as it opens.
+- **Show WayAI's own card:** `wayai/open-approval` with `{ approvalRequestId }` opens the request over a **team page**, on web: the call as it was held, and **Approve** and **Decline** for a person who may decide it. A viewer on the rule's team may approve their own call there, without leaving the page. WayAI draws the card outside the page and takes the decision itself: the page cannot draw it, read it, cover it or answer it, and is answered empty when it closes. The card takes no decision for a moment after it opens or changes.
+  - Send it on the person's click, tap or key press in the page, never as the page loads: refused otherwise with `APPROVAL_NO_CLICK`. For 6 seconds after a card closes the next is refused (`APPROVAL_COOLDOWN`), and while another of WayAI's dialogs is open (`CONFIRMATION_PENDING`).
+  - It opens any request of the page's hub, a team's question too, whose id the page holds. A person who may not read it is shown only that it is not available to them.
+- **How to tell it is available:** `wayai.heldCalls` is present, though empty, only where the hub's page calls can wait; `wayai.methods` lists `"wayai/open-approval"` only where the card can open. The mobile app, an older web version, `wayai page check` and an [app](#apps)'s page send neither. The error above is answered in the mobile app too: show its text.
+
+```js
+const waiting = new Map(); // approval_request_id -> the row that shows it
+const result = await request('tools/call', { name: 'refund_order', arguments: { order: order.id } });
+const answer = result.structuredContent || {};
+if (result.isError && answer.code === 'APPROVAL_HELD') {
+  waiting.set(answer.approval_request_id, showWaiting(order, answer.deadline_at));
+  if ((hostContext.wayai.methods || []).includes('wayai/open-approval')) {
+    reviewButton.hidden = false;
+    reviewButton.onclick = () => request('wayai/open-approval', { approvalRequestId: answer.approval_request_id }).catch(() => {});
+  }
+}
+// In the ui/notifications/host-context-changed handler:
+for (const call of params.wayai?.heldCalls ?? []) waiting.get(call.approval_request_id)?.show(call.status, call.run_outcome);
+```
+
 ### Reading a Tool's Input Schema
 
 A page can ask the host for its tools' input schemas with `tools/list`, the standard MCP request, and check a form against them before it calls, instead of copying `required`, `enum`, `maxLength` or `pattern` by hand. The schema is the one the platform checks each call's arguments against, read from the tool's connection as the page opened.
@@ -816,6 +861,7 @@ A page shows an image a base holds as a [file](bases/files.md) (a product photo,
 
 - **Set it up:** give the toolset a file `get` tool over the image's folder ([File tools](bases/toolsets.md#file-tools)), sync the connection's tools, and name the tool in `page.yaml`. It is a read, so every viewer may call it. Store each image with its media type: `wayai files put` takes it as `--content-type`, a file tool `put` as `content_type`, and a folder push from the file's extension when it creates the file (it keeps an existing file's type). An image stored without one (`application/octet-stream`, or `text/plain` for an SVG put as text) is no image to the page: put it again with `wayai files put --content-type`. A file type's `--allowed-content-types` and `--max-size` (1048576) keep every file it holds an image a page can read ([files.md](bases/files.md#file-types)).
 - **The call:** `{ path }`, the file's full path, from a file `list` tool or a record's field. One image per call, each counted against the page's [Limits](#limits): read an image when it is shown, keep it once read, and never read one per row of a long list as the page opens.
+- **What it costs:** each image the page loads is 1 data operation of the organization's plan, whether the page reads it as it opens or on a click, and again each time it is read. An image read with `wayai/read-image` (below) costs the same.
 - **The answer:** `structuredContent.data` (and its text, the same JSON) holds the file's `path`, `version`, `content_type` and `content`. An image comes as base64, `encoding: "base64"`; an SVG, whose type ends in `+xml`, as UTF-8 text, `encoding: "utf-8"`.
 - **Drawing it:** set an `<img>`'s `src` to a `data:` URL: `data:<content_type>;base64,<content>`, or for an SVG's text `data:image/svg+xml,` and the text through `encodeURIComponent`. The sandbox admits `data:` and `blob:` images only. Prefer `data:`: it needs no decoding, and a [print](#printing-the-pages-view) keeps it (counting it toward the copy's 5 MiB), where it drops a `blob:` one. Never put a file's text into the page as markup: an SVG can carry script, which would run as the page, with its tools.
 - **Up to 1 MiB.** A file `get` carries a file of at most 1 MiB (1,048,576 bytes) as stored, before base64; its base64 is a third larger, and the answer carries it twice, so one image of 1 MiB is about 2.8 MB of answer. A larger file is refused with nothing read: `isError: true`, whose text gives the file's size and the limit.
@@ -1148,18 +1194,19 @@ To make it work on your records, add its tool to `page.yaml`'s `tools` and put i
 | `wayai.page` | The page's `slug` and `title` |
 | `wayai.params` | The values the page was opened with ([`params`](#the-manifest)). A `wayai/replace-params` or `wayai/push-params` does not change it |
 | `wayai.currentParams` | The page's params now: what it opened with, last sent itself, or returned to with Back or Forward ([Adding a Step to Back](#adding-a-step-to-back)). Present only where the page may add steps; elsewhere read `wayai.params` |
-| `wayai.methods` | The WayAI requests the host answers: `"wayai/open-page"` and `"wayai/replace-params"` ([Linking to Another Page](#linking-to-another-page)), then `"wayai/push-params"` ([Adding a Step to Back](#adding-a-step-to-back)), then, on web only, `"wayai/print"` where the host prints ([Printing the Page's View](#printing-the-pages-view)), then `"wayai/get-state"` and `"wayai/set-state"` ([Keeping the Page's State for the Person](#keeping-the-pages-state-for-the-person)), then `"wayai/save-file"` and `"wayai/read-image"` ([Saving a Base's File for the Person](#saving-a-bases-file-for-the-person)), then `"wayai/open-file"` ([Opening a Base's PDF](#opening-a-bases-pdf)), then `"wayai/pick-person"` where the person may choose someone ([Asking the Person to Choose Someone](#asking-the-person-to-choose-someone)). Check for the one you need, never the whole list. Absent in a mobile app version older than this |
+| `wayai.methods` | The WayAI requests the host answers: `"wayai/open-page"` and `"wayai/replace-params"` ([Linking to Another Page](#linking-to-another-page)), then `"wayai/push-params"` ([Adding a Step to Back](#adding-a-step-to-back)), then, on web only, `"wayai/print"` where the host prints ([Printing the Page's View](#printing-the-pages-view)), then `"wayai/get-state"` and `"wayai/set-state"` ([Keeping the Page's State for the Person](#keeping-the-pages-state-for-the-person)), then `"wayai/save-file"` and `"wayai/read-image"` ([Saving a Base's File for the Person](#saving-a-bases-file-for-the-person)), then `"wayai/open-file"` ([Opening a Base's PDF](#opening-a-bases-pdf)), then `"wayai/pick-person"` where the person may choose someone ([Asking the Person to Choose Someone](#asking-the-person-to-choose-someone)), then `"wayai/open-approval"` where an approval's card can open over the page ([When a Call Waits for Approval](#when-a-call-waits-for-approval)). Check for the one you need, never the whole list. Absent in a mobile app version older than this |
 | `wayai.downloadTypes` | The types `ui/download-file` saves: `"text/csv"`, `"text/plain"`, `"application/pdf"` and the xlsx type, only where `hostCapabilities.downloadFile` is present ([Saving a File for the Person](#saving-a-file-for-the-person)). Absent in a web or mobile app version older than this, which answers a `blob` `-32602` |
 | `wayai.viewer` | Who is using the page, from their sign-in: `displayName`, and on a team page `personId` ([Knowing Who Uses the Page](#knowing-who-uses-the-page)). Each field may be absent |
 | `wayai.hub` | `timeZone`: the hub's time zone, an IANA name. Absent when the hub states none ([Knowing Who Uses the Page](#knowing-who-uses-the-page)) |
 | `wayai.connections` | Each [MCP Server connection](#mcp-server-tools) the page declares, in `page.yaml`'s order: `connection` (its name) and `credential` (`hub`). Absent when it declares none, and in a mobile app version older than this |
+| `wayai.heldCalls` | The person's own calls on this page that wait, or waited, for approval, each with its `status` ([When a Call Waits for Approval](#when-a-call-waits-for-approval)). Absent where the page's calls never wait |
 | `wayai.viewerLevel` | `write` when the viewer may run every tool the page declares, `read` when only its Base Toolset read tools, never an MCP Server tool ([Who Sees a Team Page](#who-sees-a-team-page)); on a user page, `write` when it sets `user_writes: true` ([User Pages](#user-pages)). Hide or disable write controls at `read`; the platform refuses those calls anyway |
 | `wayai.refresh` | A number WayAI raises when the person comes back to a user page, or when a team page's data may have changed, on web and in the mobile app ([Live Refresh](#live-refresh)) |
 | `platform` | `web` in the web app, `mobile` in the mobile app |
 | `containerDimensions` | The page's frame: `width` and `height` in CSS pixels |
 | `safeAreaInsets` | How far the device's safe area reaches into the frame, per side, in CSS pixels |
 
-Once the page sends `ui/notifications/initialized`, a change reaches it as `ui/notifications/host-context-changed`, carrying only the fields that changed: a theme switch, a language switch, a resize of its frame, a change of its safe-area insets, a rise of `wayai.refresh`, or a Back or Forward between its own steps. A change under `wayai` carries the whole of `wayai`, so compare `wayai.currentParams` with the view you show. A change made before `initialized` arrives right after it.
+Once the page sends `ui/notifications/initialized`, a change reaches it as `ui/notifications/host-context-changed`, carrying only the fields that changed: a theme switch, a language switch, a resize of its frame, a change of its safe-area insets, a rise of `wayai.refresh`, a change in `wayai.heldCalls`, or a Back or Forward between its own steps. A change under `wayai` carries the whole of `wayai`, so compare `wayai.currentParams` with the view you show. A change made before `initialized` arrives right after it.
 
 ### Styling With the Tokens
 

@@ -892,16 +892,30 @@ the hub.
   for holds `$person`, or, on a turn for no one, the agent does. A team member's message or consult in a
   customer's conversation is not shown as a turn of its own: it is
   [customer-facing](#customer-facing-calls), whatever the agent's role.
-- **Whom a call would name on a Postgres base.** Postgres bases are not available yet, so there is nothing
-  to set up. For a person, the last lines show whom a call for their own message in the app would name
+- **Whom a call would name on a Postgres base.** No agent can call a Postgres base yet, so there is nothing
+  to set up here. For a person, the last lines show whom a call for their own message in the app would name
   there: their person id, as a staff member (with the ids of their organization teams) or a customer. It
   names nobody when they stand under more than one person id, when theirs is on the deny list, or when
   WayAI cannot confirm they are still a member of the organization (if they are, an organization admin can
   add them again). A linked id does not count here when it is a contact this hub does not see, or is on the
   deny list. Someone invited to a hub team by email who has not accepted yet may be named as staff on the
   call, while explaining them, as anyone but themselves, says customer.
-- Person ids and those team ids are shown only to an organization admin; anyone else sees how many ids
-  each person has.
+- **Which values that call would carry.** What the hub and the agent together let anybody reach comes with
+  every call, and a staff member comes with their own values from one source, the first that applies:
+  1. a member of the organization: those an organization admin set for them as a member;
+  2. else an admin of the hub: those an organization admin set for them as an admin of this hub;
+  3. else: those of each of their organization teams, kept apart, because each counts only for the role that
+     team gives in the base.
+
+  Sources are never added together, and one with no values does not fall back to the next: someone who is
+  made an admin of the hub no longer brings their teams' values. The explanation says which source is used
+  and names values that do not count, those they hold on a team of the hub's own among them. An organization admin sets the
+  values of all three, and the hub's; a hub admin sets the agent's, on a preview hub. A customer comes with
+  no values, and the hub's public values are not used. A call that would carry more than 1,000 value ids (each counted
+  in the read and in the write list) names nobody: assign `*` instead of a long list. Value and
+  dimension ids go to the base as they are written, so put no personal data in them (`south`, not a person's name).
+- Person ids, those team ids and the values of those teams are shown only to an organization admin; anyone
+  else sees how many ids each person has.
 - A layer that cannot be read, or a person id that cannot be worked out, answers a retryable error, never a smaller set.
 
 ## Limits

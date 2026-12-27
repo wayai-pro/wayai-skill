@@ -179,7 +179,8 @@ with purge — and, once that deletion completes, create the same id again as pr
 is a blank slate and may be created in either environment. Nothing carries over, so it is a fresh
 start on the slug rather than a promotion; see [config-as-code.md](config-as-code.md).
 
-Then define the first record type in a preview, write test records, and iterate:
+Then define the first record type in a preview, write test records, and iterate (a
+[Postgres base](#postgres-bases) takes no record types):
 
 ```bash
 wayai bases create-preview <base-id> --name dev
@@ -199,6 +200,55 @@ wayai bases promote <base-id> --from <base-id>--dev --dry-run
 
 A promotion carries config only. Records the preview holds reach production through `wayai records
 export` and `wayai bases import run` ([records.md](records.md#bulk-import)).
+
+## Postgres bases
+
+A base keeps its records in WayAI (a **built-in base**, the default) or in the customer's own Postgres on
+Neon (a **Postgres base**), only where WayAI has turned that on for the organization: elsewhere a create
+and a connect are refused. **It is an early preview, for invented data only.** It can be created and its
+preview connected, and a preview hub can list its tools; no agent can call one yet, and `wayai push`,
+`wayai bases promote` and the record, file and toolset commands do not work on it.
+
+```bash
+wayai bases create <base-id> --name "<Display Name>" --storage postgres [--preview-name <slug>]
+wayai bases connect <base-id>--dev            # asks for the login, masked; or --login-stdin
+wayai bases connection <base-id>--dev         # the connection and the published tools, never the login
+wayai bases disconnect <base-id>--dev [-y]    # cuts it off and erases the login WayAI holds
+```
+
+- **Create** makes two empty bases: the production one and a preview linked to it, `<base-id>--dev` unless
+  `--preview-name` names it. The storage is chosen here and never changes. If the preview is refused, the
+  production base stays: make the preview with `wayai bases create-preview`, which copies no config.
+- **Only the preview connects.** A production base is refused for now.
+- **The login** is the connection string Neon shows for the role `wayai_run`, on the direct host, not the
+  pooler, of a database in `us-east-1` or `sa-east-1`. It is never a command argument: a person types it at
+  the prompt, or a script pipes it to `--login-stdin`. Never ask for it in a chat.
+- **WayAI asks the database what it is before keeping the login.** It is refused, and the login erased, unless
+  WayAI's kernel (the access code installed in the database) is there in version 5, on Postgres 18.7 or a
+  later 18, and was installed as a preview's. No `wayai` command installs the kernel yet.
+- **Its tools in a hub.** Give a preview hub's **Base Toolset** connection the toolset `tools`, the one
+  every Postgres base has, and bind it to the preview base
+  ([`../connections.md`](../connections.md#base-toolset)). A tool sync then asks the database for its
+  published tools and their arguments. A tool that writes says "Changes records in the base." at the start
+  of its description. **A call is refused for now, and nothing is read or changed**: assign the tools to set
+  the hub up, not to serve anybody. A production hub and an organization connection cannot be bound to one yet.
+- **Read what the sync warns about.** It names a column the base limits records by that is no dimension of
+  the organization, or for which the hub has no value (those tables will give nothing), each role that has
+  `all` on such a table, and tools an agent still has that the base no longer does. It also compares the
+  access file with the hub, and names each agent the file does not have and each tool an agent has that the
+  file does not give it: those calls are refused. For an agent whose tools are `as_person` it does **not**
+  check that the people it acts for have a role with the tool, and says so. It compares what agents have at
+  that moment, and a push syncs before it assigns: sync again after giving an agent a tool.
+- **Publishing the hub** works, and leaves the production connection unbound: its tools are refused there.
+- **Another database cuts the hubs off.** Connecting again with a new password of the same database (the same
+  host and database name) keeps every binding. Any other database cuts off everything bound to the base, also
+  after a `disconnect`: `connect` says how many hubs that is, never which, and asks. A script passes the number
+  it was told, `--cut-bindings <n>`. Each hub is then bound again by somebody who may change it.
+- **What it does not have** is refused, and the refusal is not charged and says what to do instead: WayAI's record
+  calls, files and attachments, imports, triggers, webhooks, stored credentials, seed fixtures, indicators and promotions.
+- **Delete** keeps the login of a connected base unless it purges, and says so: run `wayai bases disconnect`
+  to erase it, before the delete or after. A base that is brought back is not connected, and its login is
+  erased: connect it again.
 
 ## Connecting a hub to a base
 

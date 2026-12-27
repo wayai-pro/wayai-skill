@@ -9,6 +9,18 @@ An **approval rule** holds one tool of a hub until a person of a team you name s
 - **Approved:** the call runs once, with the arguments it was frozen with. **Declined:** nothing runs. **Past its deadline:** it expires, and is never approved. **Closed:** a person's close of the conversation ends every request waiting in it (the close dialog counts them); the agent's own close is refused while one waits.
 - **Who tells the customer how it ended.** By default, the agent that made the call, in one follow-up turn that holds the result (approved, declined or expired), billed as a turn. WayAI tells the customer in fixed, neutral words instead when the rule opts out (`end_turn: false`), when another agent holds the conversation by then, when the call's outcome is unknown and no [look-up](agents/custom-tools.md#a-look-up-of-a-lost-answer) settles it, or when the agent already had two such turns in a row. While a person holds the conversation, only the team is told. Where nothing can reach the customer (email; Instagram past its 24-hour window; WhatsApp past it, unless the agent has a `list_end_template_id`, which is sent), nobody tells them. The team gets a note in the conversation each time, and the conversation goes to the team when WayAI told it and the call was not done, when the agent already had two such turns in a row, or when nobody could tell the customer.
 
+## What happens to a page's held call
+
+A call a hub's own [page](pages.md) makes, of a tool a rule holds, waits for the same teams, in the same place, once WayAI has turned this on for the hub; until then it is refused, and nothing is sent.
+
+- **It waits, and nothing is sent.** The page is answered an error that says so (`APPROVAL_HELD`), never a result, and hears later how the call ended: [When a Call Waits for Approval](pages.md#when-a-call-waits-for-approval). Its request names the person who used the page as who asked.
+- **Approved:** WayAI sends it once, as that person, with the arguments it was held with, whether or not the page is still open. It is not sent if by then the person could no longer make it, or the page, its tool, the connection or the rule changed.
+- **Who decides.** A **team page**'s viewer who is on the rule's team may approve their own call, with their two-step verification code where they have one: the request then says it was confirmed by the person who asked. A **user page**'s customer never decides theirs.
+- **Where it waits.** A team page opened from a conversation waits in that conversation: closing it ends the request, as an agent's. Any other waits in the hub alone.
+- **No note to the agent.** The tool's `notify` note is written only for a call answered at the press, so the conversation's agent is not told of one sent after an approval.
+- **A limit** (`over_limit`) keeps no sum for a page's calls: each call of the tool waits.
+- **Never waits:** a call with the person's own account ([Each Person's Own Account](pages.md#each-persons-own-account)), a file the page reads, a call from `wayai page check` and one from an API token are refused where a rule holds the tool. An [app](pages.md#apps)'s page is not held yet.
+
 ## What happens to a held list
 
 A list an agent sends with [`run_list`](agents/native-tools.md#run_list), or a script hands over, whose tool a rule holds waits whole for **one approval** (with `steps:`, every step's): nothing of it is sent until the rule's team approves it, and the agent is told the list waits.
@@ -105,7 +117,7 @@ A refused rule is not written, and the rule the hub already holds for that tool 
 
 ## Who decides, and where
 
-A member of the rule's team decides each request (with `steps:`, the teams of the step it is at, until every step has its approvals), in **Approvals** in the WayAI web app and in the mobile app (from its Support tab): the card shows the tool and its arguments exactly as they were held (under the rule's `card:` where it has one), and the deadline. A person who asked for the call does not decide it, nor does one who joined the team after it was asked. Approving a call takes a two-step verification code where the person or their organization has two-step verification on. A team member who has not opened a request is emailed about it, and pushed on a phone whose app opens the card; each is reminded once before its deadline.
+A member of the rule's team decides each request (with `steps:`, the teams of the step it is at, until every step has its approvals), in **Approvals** in the WayAI web app and in the mobile app (from its Support tab): the card shows the tool and its arguments exactly as they were held (under the rule's `card:` where it has one), and the deadline. A person who asked for the call does not decide it (but for [a team page's own viewer](#what-happens-to-a-pages-held-call)), nor does one who joined the team after it was asked. Approving a call takes a two-step verification code where the person or their organization has two-step verification on. A team member who has not opened a request is emailed about it, and pushed on a phone whose app opens the card; each is reminded once before its deadline.
 
 ## Publishing
 
@@ -120,5 +132,31 @@ The WayAI API reads and writes a hub's rules with the same refusals and warnings
 A question asks a team of the hub something and brings its answer back. Its answer is **information, never an approval of a call**: anything that must not run without a person's yes is a held tool (above). The same team members answer it, where and as they decide a held call ([Who decides, and where](#who-decides-and-where)), with no two-step code.
 
 - **The agent asks**, with the native tool [`ask_team`](agents/native-tools.md#ask_team): you name the team and may fix its answers and its deadline; the agent writes the question. Its answer, or its deadline passing, gives the agent that asked one turn while it still holds the conversation, unless the tool opts out (`end_turn: false`).
-- **A support user asks** from a Support conversation (**Ask for approval**): they write the question, pick the team, and either fix the answers as Approve and Decline, give up to six of their own, or let the team write one. A member who asked answers it only as any member of the team may. A team no one could answer (its only members are the conversation's customer, are disabled, or joined after it was asked) is refused, and nothing is asked.
+- **A support user asks** from a Support conversation (**Ask for approval**): where the hub has [approval types](#approval-types-what-a-support-user-may-ask-for), they pick one and write the question, and its team and answers are the type's; on a hub with none, they write the question, pick the team, and either fix the answers as Approve and Decline, give up to six of their own, or let the team write one. A member who asked answers it only as any member of the team may. A team no one could answer (its only members are the conversation's customer, are disabled, or joined after it was asked) is refused, and nothing is asked.
 - **The answer comes back** as a team note in the conversation (never part of the agent's history); an agent that asked reads it with `ask_team`, and is never told of a team member's question. A waiting question keeps no close off: closing the conversation ends it. An evaluation's run asks nothing.
+
+### Approval types: what a support user may ask for
+
+An **approval type** is one kind of approval a person of your team may ask for: its name, who decides, and its fixed answers. Once a hub has one, **Ask for approval** offers only the hub's types, unless `free_form_asks: true`. The person picks the type and writes the question; they cannot change who decides or the answers. The type's name shows on the request in Approvals.
+
+```yaml
+approval_types:
+  - name: Refund over 300       # up to 60 characters, one type per name
+    team: Finance               # who decides: a team of this hub, by name — or `steps:`, not both
+  - name: Contract change
+    steps:                      # as an approval rule's steps (above)
+      - teams: [{ team: Legal }]
+      - teams: [{ team: Directors, count: 2 }]
+  - name: Shipping choice
+    team: Logistics
+    answers: [Express, Standard]  # two to six; left out: Approve and Decline, in the asker's language
+free_form_asks: true            # also allow asking without a type; no effect on a hub with none
+```
+
+- **Absent key, `[]`.** A file with no `approval_types:` key leaves the hub's types as they are; `approval_types: []` deletes them all; a list is the set the hub keeps (up to 50). An absent `free_form_asks:` leaves the setting as it is.
+- **Which type an entry is:** the stored one of the same name (upper and lower case alike), else the one its `id` (set by `wayai pull`) names, which renames it. Questions already asked keep their type's name, team and answers.
+- **Steps go with Approve and Decline.** A type decided by more than one approval takes no `answers:`. Steps are refused while approvals in steps are not on for the hub, as a rule's are.
+- **A team a type names is not deleted**, by a push or in the console, until the type names another team or is deleted.
+- **A publish or sync copies the types** and the setting to production, each type with production's own teams.
+- **`ask_team` names no type:** an agent's question keeps the team and answers its tool states.
+- The console has the same editor, in the hub's **Approvals** tab, and the API the same routes: `GET /api/setup/hubs/{hub_id}/approval-types`, and on a preview hub `POST`, `PUT …/approval-types/{type_id}` and `DELETE …/approval-types/{type_id}`, a body being `{ type_name, hub_team_id, answers, steps }`, with `answers: null` for Approve and Decline.

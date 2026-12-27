@@ -42,7 +42,7 @@ The reply, the board status and the agent's own count are claims; the comparison
 
 **How many items one task suits.** The agent that works a task is a pilot, and a pilot saves one record per call: it can't hold a toolset's [`batch`](connections.md#base-toolset). It may send several calls in a round, for at most 50 rounds a turn ([`max_tool_rounds`](agents/roles-and-settings.md#tool-rounds-per-turn-all-llm-connectors), 10 by default, 25 for an agent offered `run_script` on a hub where scripts run). Typed call by call, plan for tens of items, not hundreds, and prove the count whatever the number. For more:
 - **A list run**, when a script can write every call: [below](#many-items-a-list-run).
-- **One task per item**, when the source can send items apart: a [webhook trigger](automations.md#webhook-triggers), or the [API channel](connections.md#api-channel) with an `external_ref` per item.
+- **One task per item**: read when the run starts, by an [automation with a source](automations.md#an-automation-with-a-source), or, when the source can send items apart, a [webhook trigger](automations.md#webhook-triggers), or the [API channel](connections.md#api-channel) with an `external_ref` per item.
 - **No agent**, for a large file that needs no judgment: a person or a job runs [`wayai bases import run`](bases/records.md#bulk-import).
 
 ### Many items: a list run
