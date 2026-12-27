@@ -233,6 +233,7 @@ Of WayAI's [own tools](agents/native-tools.md), the agent gets only: hand-over t
 
 It gets the custom, [Base Toolset](connections.md#base-toolset) and MCP tools you assign, but not [functions](functions.md), nor a tool that:
 
+- is of a [Postgres base](bases/README.md#postgres-bases);
 - deletes (a Base Toolset tool), uses the DELETE method (HTTP) or is marked destructive (MCP; an unmarked one is given);
 - is on a connection each person signs in to;
 - has `close_conversation` or `update_kanban_status` in its `composed_tools`;

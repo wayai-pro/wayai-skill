@@ -21,6 +21,18 @@ A call a hub's own [page](pages.md) makes, of a tool a rule holds, waits for the
 - **A limit** (`over_limit`) keeps no sum for a page's calls: each call of the tool waits.
 - **Never waits:** a call with the person's own account ([Each Person's Own Account](pages.md#each-persons-own-account)), a file the page reads, a call from `wayai page check` and one from an API token are refused where a rule holds the tool. An [app](pages.md#apps)'s page is not held yet.
 
+## What happens to an automation's held call
+
+A rule that holds every call (`mode: always`) may hold a tool an [automation](automations.md#an-automation-that-runs-a-tool-of-its-own) runs **for each item**: its Step's tool, or a later Step's. The items' calls wait once WayAI has turned this on for the hub. Until then the automation is **paused**, never run unheld: a push writes the rule and warns that the automation does not run. Where it is on for previews only, the preview's calls wait and production's automation is paused.
+
+- **It waits, and nothing is sent.** A run asks one approval for all the items it holds at one Step under one rule, as one list, and ends: the items show **Waiting for an approval** in the automation's record, and **Held for an approval** in that run. The run bills none of their wait. Later runs leave them out, and go on with other items.
+- **Who decides:** the rule's teams, in Approvals, as for a held list, where they may take rows out first. The request names the automation. Whoever started the run by hand, whoever an agent's start was for, and whoever decided an earlier Step of an item never decide it.
+- **Approved:** one new run sends each call left, once, with the arguments it was held with, and each item goes on through its next Steps. If the automation, its tools or the rule changed after the calls were held, or the approval is too old when that run can start, nothing is sent on it: the calls are asked for once more, as they are then.
+- **Declined, taken out, or past its deadline:** the item is **refused** at that Step, not sent, and goes to the team its `hand_off` names, as any refused item of its first Step does. Only **Run open items again** asks for it again.
+- **An item left unknown** by an earlier run is not held: it stays unknown until its look-up or a person settles it, unless its tool is safe to repeat.
+- **A team with no one who may decide** refuses each call, unsent, with an alert in the hub's **Status** tab.
+- **On a personal hub** only its owner decides, and never on a run they started by hand: a scheduled or received run's calls can be approved, theirs are refused.
+
 ## What happens to a held list
 
 A list an agent sends with [`run_list`](agents/native-tools.md#run_list), or a script hands over, whose tool a rule holds waits whole for **one approval** (with `steps:`, every step's): nothing of it is sent until the rule's team approves it, and the agent is told the list waits.
@@ -84,7 +96,7 @@ Instead of `team:`, `steps:` names who decides, in order. Each step names one to
 - **`fields`** (up to 12, each label up to 60 characters) show arguments by label; `format` is `date`, `{ currency: <ISO 4217 code> }` or `{ unit: <unit> }`, and applies only to a value of that kind (a number for a currency or unit, an ISO date string for a date): anything else is shown as it is, never rounded. Every argument no field labels is still shown, under "Other arguments", and the exact values are a tap away.
 - **`context`** shows the customer's name, the channel and the conversation's subject as they were when the call was held: the rule's approver teams see exactly these, and no other part of the conversation.
 - **`note`** (up to 280 characters) is a fixed line for the person deciding.
-- The card is taken where the rule is written; no switch gates it. An automation's tool is never held (see below), so no card is shown for an automation's call.
+- The card is taken where the rule is written; no switch gates it. An automation's held items show it too, its title once per item.
 
 - **Absent key, `[]`.** A file with no `approval_rules:` key leaves the hub's rules as they are (so an older CLI never lifts a hold). `approval_rules: []` deletes every rule. A list is the set the hub keeps.
 - **One rule per tool.** An entry is matched to the stored rule holding the same tool, else to the one its `id` names (a rule moved to another tool). A refused entry never lifts a hold: every stored rule it may mean (by its `id`, or by its tool's name) stays where it is.
@@ -100,7 +112,7 @@ Instead of `team:`, `steps:` names who decides, in order. Each step names one to
 - a `limit_field` the tool does not take, or one that is not a number in the tool's input;
 - a tool **each person signs in to** themselves, or one on a **vendor-direct** MCP connection: WayAI never makes that call, so it cannot hold it;
 - a connection whose host an agent's [code sandbox](agents/roles-and-settings.md#code-sandbox-all-llm-connectors) may reach (`sandbox_allowed_hosts`): remove the host first. The sandbox's gateway also never adds a held connection's credential to a request;
-- a tool an [automation](automations.md) calls: an automation's call cannot wait for approval yet. The other way round too: a push, or a save in the app, of an automation that runs a tool of its own is refused while a rule, enabled or not, holds one of its tools.
+- a rule on a tool an [automation](automations.md) reads its items from (its Source's) or looks a lost answer up with, enabled or not: those calls never wait. And a limit (`over_limit`) on a tool it runs for each item: only `always` holds an automation's call ([above](#what-happens-to-an-automations-held-call)). The other way round too: a push, or a save in the app, of an automation is refused while a rule of the hub holds one of its tools so.
 
 A refused rule is not written, and the rule the hub already holds for that tool stays as it was.
 
@@ -108,6 +120,8 @@ A refused rule is not written, and the rule the hub already holds for that tool 
 
 - Approvals **not on for the hub** yet: every call a rule holds is refused, never run unheld, until they are;
 - a team with **no member**: every call the rule holds is refused until one is added;
+- an automation that runs the held tool for each item, where its calls cannot wait on this hub yet: it does not run until they can, or the rule is gone;
+- the same on a personal hub, whose owner alone decides, and never on a run they started by hand;
 - a tool an organization app's page may call (a base's tool, or one on an organization connection): a page's call is not held yet;
 - a limit no schema here can be checked against (a base's tool): a call whose value is not a number waits for approval;
 - a tool its connection does not have here: the rule holds no call until the connection has it. A warning, not a refusal, so a push that adds an MCP connection does not wait for its tool list to sync;

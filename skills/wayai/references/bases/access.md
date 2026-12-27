@@ -892,8 +892,8 @@ the hub.
   for holds `$person`, or, on a turn for no one, the agent does. A team member's message or consult in a
   customer's conversation is not shown as a turn of its own: it is
   [customer-facing](#customer-facing-calls), whatever the agent's role.
-- **Whom a call would name on a Postgres base.** No agent can call a Postgres base yet, so there is nothing
-  to set up here. For a person, the last lines show whom a call for their own message in the app would name
+- **Whom a call would name on a Postgres base.** An agent of a preview hub can call the tools of one that
+  only read ([Postgres bases](README.md#postgres-bases)). For a person, the last lines show whom a call for their own message in the app would name
   there: their person id, as a staff member (with the ids of their organization teams) or a customer. It
   names nobody when they stand under more than one person id, when theirs is on the deny list, or when
   WayAI cannot confirm they are still a member of the organization (if they are, an organization admin can

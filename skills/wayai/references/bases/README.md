@@ -206,12 +206,14 @@ export` and `wayai bases import run` ([records.md](records.md#bulk-import)).
 A base keeps its records in WayAI (a **built-in base**, the default) or in the customer's own Postgres on
 Neon (a **Postgres base**), only where WayAI has turned that on for the organization: elsewhere a create
 and a connect are refused. **It is an early preview, for invented data only.** It can be created and its
-preview connected, and a preview hub can list its tools; no agent can call one yet, and `wayai push`,
+preview connected, and an agent of a preview hub can call its tools that only read. `wayai push`,
 `wayai bases promote` and the record, file and toolset commands do not work on it.
 
 ```bash
 wayai bases create <base-id> --name "<Display Name>" --storage postgres [--preview-name <slug>]
-wayai bases connect <base-id>--dev            # asks for the login, masked; or --login-stdin
+wayai bases connect <base-id>--dev --neon     # makes the database at Neon and connects it; --dry-run first
+wayai bases connect <base-id>--dev            # with a database that is there: asks for the login, masked; or --login-stdin
+wayai bases connect <base-id>--dev --for-changes   # then the second login, the one that pushes
 wayai bases connection <base-id>--dev         # the connection and the published tools, never the login
 wayai bases disconnect <base-id>--dev [-y]    # cuts it off and erases the login WayAI holds
 ```
@@ -220,18 +222,35 @@ wayai bases disconnect <base-id>--dev [-y]    # cuts it off and erases the login
   `--preview-name` names it. The storage is chosen here and never changes. If the preview is refused, the
   production base stays: make the preview with `wayai bases create-preview`, which copies no config.
 - **Only the preview connects.** A production base is refused for now.
-- **The login** is the connection string Neon shows for the role `wayai_run`, on the direct host, not the
-  pooler, of a database in `us-east-1` or `sa-east-1`. It is never a command argument: a person types it at
-  the prompt, or a script pipes it to `--login-stdin`. Never ask for it in a chat.
+- **`--neon` makes the database.** The person installs Neon's command line (`npm install -g neon`) and signs in
+  there themselves (`neon login`). The command names the Neon organization and the cost and asks once; pass
+  `--yes` only after the person has agreed to what `--dry-run` says. It installs the kernel and gives WayAI both
+  logins, shown to nobody. If it stops half way, or the kernel is older than the CLI's, run it again. It works
+  only in a project that it made itself and says why it refuses another. A base that has both logins keeps them;
+  `--new-passwords` makes new ones and stops the old, so ask first. All its options: `wayai bases connect --help`.
+- **The login**, where the database is there already, is the connection string Neon shows for the role
+  `wayai_run`, on the direct host, not the pooler, of a database in `us-east-1` or `sa-east-1`. It is never a
+  command argument: a person types it at the prompt, or a script pipes it to `--login-stdin`. Never ask for it
+  in a chat. Pushing takes a second login, of the role `wayai_publish` and the same database: `--for-changes` reads
+  it the same way, on a base that is connected. Connecting again forgets it.
 - **WayAI asks the database what it is before keeping the login.** It is refused, and the login erased, unless
-  WayAI's kernel (the access code installed in the database) is there in version 5, on Postgres 18.7 or a
-  later 18, and was installed as a preview's. No `wayai` command installs the kernel yet.
+  WayAI's kernel (the access code installed in the database) is there in version 5 or 6, on Postgres 18.7 or a
+  later 18, and was installed as a preview's.
 - **Its tools in a hub.** Give a preview hub's **Base Toolset** connection the toolset `tools`, the one
   every Postgres base has, and bind it to the preview base
   ([`../connections.md`](../connections.md#base-toolset)). A tool sync then asks the database for its
   published tools and their arguments. A tool that writes says "Changes records in the base." at the start
-  of its description. **A call is refused for now, and nothing is read or changed**: assign the tools to set
-  the hub up, not to serve anybody. A production hub and an organization connection cannot be bound to one yet.
+  of its description. A production hub and an organization connection cannot be bound to one yet.
+- **Which calls are served.** Only an agent's call of a tool that only reads, while it answers one person's own
+  message, sent in the WayAI app by that person signed in, with nobody else in the conversation. Every other
+  call is refused before it is sent, nothing is read or changed, and no approval is asked for it: a tool that
+  writes, an agent on a person's own AI plan, a message from another channel, a voice call, a page, an automation, a delegated or routed task, a
+  consult and an eval. A tool the sync did not record as only reading counts as one that writes: sync again
+  after a change in the base.
+- **What each person sees** is decided by the base, by who they are and the values they hold:
+  `wayai access explain` shows both ([access.md](access.md#wayai-access-explain)). An answer names what was left out, and why.
+- **An approval rule that holds such a read refuses it**: the call can't be made later, when nobody is asking.
+- **A call with no answer is told as unknown**, never as done or not done, and is not sent again by itself.
 - **Read what the sync warns about.** It names a column the base limits records by that is no dimension of
   the organization, or for which the hub has no value (those tables will give nothing), each role that has
   `all` on such a table, and tools an agent still has that the base no longer does. It also compares the

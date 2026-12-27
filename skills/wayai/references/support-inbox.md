@@ -137,6 +137,9 @@ On a hub with `consultant` agents, the team can ask one a question in private.
   - **Rename**, **Switch consultant**, and **Reply here** to point the message box at a thread.
   - A thread is **Open**, **Awaiting**, **Resolved** or **Closed**. Closing the conversation closes its threads.
 - **Threads an AI agent started** are listed as a record ("Consulted <name>"), without **Reply here**.
+- **When a consultant asks another hub** (`delegate_to_hub`), its answer is posted in the thread. With no answer after 60 minutes, a note says so, once; an answer that comes later is still posted.
+  - **Open task**, beside the note and the answer, opens the other hub's conversation. It shows only to people who have that hub in their Support.
+  - There, the task's title opens its **Process**, which names the hub that asked to people whose access reads that hub's conversations, and says "Asked by another hub" to anyone else. **Open conversation**, back to where it was asked, shows only to those who also have that hub in their Support.
 - **Requirements:** consulting needs the person to hold the conversation, and attachments are off in Consult mode.
 
 How a builder adds consultants: [roles-and-settings.md → Role Reference](agents/roles-and-settings.md#role-reference).
