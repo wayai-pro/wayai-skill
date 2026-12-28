@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.918
+version: 7.0.930
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -34,7 +34,7 @@ WayAI is where AI agents and people work together — serving your customers and
 - Do not invent URLs, paths, or steps
 - Hub config flows through files + the `wayai` CLI; one-time setup (orgs, OAuth) goes through the platform UI. Publishing preview → production is now CLI-capable (`wayai publish`) or UI
 - Always `wayai pull -y` before editing — catches out-of-band changes
-- Always `wayai push -y` immediately after editing — editing and pushing are a single action. Except a community: its push edits the LIVE community (no preview), so show its changes (`wayai push communities/<folder> --dry-run`) and push only when the user says so
+- Always `wayai push -y` immediately after editing — editing and pushing are a single action. Except a community: its push edits the LIVE community (no preview), so show its changes (`wayai push communities/<folder> --dry-run`) and push only when the user says so. And except a [Postgres base](references/bases/postgres-bases.md) (`storage: postgres`), for a pull too: first show the push's `--dry-run`, or the files a pull without `-y` lists; `-y` only on the user's yes
 - Commit nothing until the person chooses, asked once, whether you save and send to GitHub: [Saving work](references/saving-work.md)
 
 ## Checking for updates
@@ -153,7 +153,7 @@ What the organization holds is never in a hub's files: a hub reaches it by name,
 | `chat` | one per person | WhatsApp, Instagram, email, Telegram, app, API | person-centered: support, sales |
 | `task` | many per person | WhatsApp, email, Telegram, app, API | task-centered: invoices, approvals |
 
-On a `task` hub, an email opens a task, and a reply in its thread continues it while it is open; each WhatsApp or Telegram message opens its own task, a reply included; an API call opens a task by its `external_ref`, and a later call with the same ref continues it while it is open ([API Channel](references/connections.md#api-channel)). One ongoing conversation per person needs `chat`; work on objects or tasks, `task`. Adding a channel: [Channels](#channels).
+On a `task` hub, an email opens a task, and its sender's replies continue it while it is open; each WhatsApp or Telegram message opens its own task, a reply included; an API call opens a task by its `external_ref`, and a later call with the same ref continues it while it is open ([API Channel](references/connections.md#api-channel)). One ongoing conversation per person needs `chat`; work on objects or tasks, `task`. Adding a channel: [Channels](#channels).
 
 ## AI Modes & the Conversation Model
 
@@ -253,7 +253,7 @@ On every base task:
 - More than a handful of records goes in bulk, never one by one.
 - Never mark a file type that holds one customer's files as shared.
 
-**Open [`references/bases/README.md`](references/bases/README.md) before doing any base work**: the object model, the commands, and the route to the files for schemas, access, toolsets and integrations.
+**Open [`references/bases/README.md`](references/bases/README.md) before doing any base work**: the object model, the commands, and the route to the other files.
 
 ## Evals
 
@@ -314,7 +314,7 @@ Each closed conversation is recorded for analysis: platform metrics, the variabl
 
 People are managed in the app (the hub's Users tab), never in files: **hub users** talk to the AI, **team members** handle conversations in Support, in teams an AI handoff names, and **hub admins** configure the hub. An organization admin is not a hub admin. Which records each person reaches: [access values](references/bases/access.md).
 
-A team's own settings, not its members, are in `hub.yaml` `teams:`. `teams: []` deletes every team and its members but one an [approval rule or type](references/approvals.md) or a `hand_off` names; no key changes nothing; a list leaving a team out keeps it and warns.
+A team's settings, not members, are in `hub.yaml` `teams:`. `teams: []` deletes each team and its members but one an [approval rule or type](references/approvals.md), an automation or an agent's start of one names; no key: no change; a list without a team keeps it and warns.
 
 Read [`references/hub-and-agent-yaml.md`](references/hub-and-agent-yaml.md#teams) before editing `teams:` or linking a team.
 
@@ -539,7 +539,7 @@ One reference per domain, in hub navigation order; when to open one: [How to use
 | **Agents** | [`references/agents/tool-principles.md`](references/agents/tool-principles.md) | Designing a tool surface a fallible agent calls reliably — surface curation > validation > prompt, one-tool-one-intent, fail-loud, guarded atomic ops |
 | **Agents** | [`references/agents/instructions.md`](references/agents/instructions.md) | Placeholder syntax (`{{now()}}`, `{{state()}}`, etc.) for `agents/<slug>.md` |
 | **Agents** | [`references/agents/prompt-principles.md`](references/agents/prompt-principles.md) | Placing & structuring context for reliable execution — context-to-slot-lifetime, cache hygiene, state vs tool-history, flow-before-style, positive framing, voice as its own section |
-| **Functions** | [`references/functions.md`](references/functions.md) | Files, grants, each `outcome`, lists, reuse, the Functions tab |
+| **Functions** | [`references/functions.md`](references/functions.md) | Files, grants, each `outcome`, calling tools, lists, reuse, the tab |
 | **Approvals** | [`references/approvals.md`](references/approvals.md) | Holding a tool for a yes (`approval_rules:`), push refusals and warnings; `ask_team`; `approval_types:` for people's asks |
 | **Kanban** | [`references/kanban.md`](references/kanban.md) | Kanban field specs: flags, transitions, followups, additional-context schema/instructions, lanes, constraint matrix, warnings |
 | **States** | [`references/states.md`](references/states.md) | State JSON Schemas, scope, agent read/write, initial values |
@@ -553,14 +553,15 @@ One reference per domain, in hub navigation order; when to open one: [How to use
 | **Cases** | [`references/case-type-definition.md`](references/case-type-definition.md) | Writing a case type's `type.json`: every field of the definition (phases, outputs, items, inputs, tasks, agenda groups, party roles, outcomes, case attributes) with its default and rules; how a case runs it (phase dependencies and activation, joint deliveries, input origins and what blocks submit, sign-off, approval and return, skeleton placeholders); the package's files, `tools/` and checks; the definition's, package's and space's limits and `review_too_large` |
 | **Performance** | [`references/performance.md`](references/performance.md) | A production task hub's agent on an organization's plans and indicators: the `performance` tool, the `performance_areas` setting, giving the hub a plan or an indicator, a weekly check-in nudge |
 | **Analytics** | [`references/analytics.md`](references/analytics.md) | Variable categories/types, filter operators, time analysis, query workflows |
-| **Bases** | [`references/bases/README.md`](references/bases/README.md) | **Read first for any base work** — the Data object model, the preview/promote rule, and the routing map to the files below |
-| **Bases** | [`references/bases/records.md`](references/bases/records.md) | Record-type schemas, records, the Filter DSL and `search`, datetimes, partial updates, cancellation and write locks, `x-fk`, reviewed records (`x-review`) and the agent notes recipe, relationship types, relationships, batch, bulk import |
+| **Bases** | [`references/bases/README.md`](references/bases/README.md) | **Read first for any base work** — the object model, the preview/promote rule, the map to the files below |
+| **Bases** | [`references/bases/records.md`](references/bases/records.md) | Record-type schemas, records, the Filter DSL and `search`, datetimes, write locks, `x-fk`, reviewed records (`x-review`), agent notes, relationships, batch, bulk import |
 | **Bases** | [`references/bases/querying.md`](references/bases/querying.md) | `wayai bases query` (one-off queries, any base), `wayai bases sql` (SQLite, a preview), examples; `x-search` tuning and timezone configuration |
 | **Bases** | [`references/bases/files.md`](references/bases/files.md) | File types, versioned path-addressed files, history/diff, S3 mounts, record attachments |
-| **Bases** | [`references/bases/config-as-code.md`](references/bases/config-as-code.md) | `wayai-ws/bases/<base>/`, subtree routing and mixed-invocation refusal, `base.yaml`, promote/rollback, eval mode, seed fixtures and leases |
+| **Bases** | [`references/bases/config-as-code.md`](references/bases/config-as-code.md) | `wayai-ws/bases/<base>/`, `base.yaml`, promote/rollback, eval mode, seed fixtures and leases |
 | **Bases** | [`references/bases/integrations.md`](references/bases/integrations.md) | Canonical-first modeling and the pattern catalog; external sources, inbound webhooks, triggers, provider adapters |
-| **Bases** | [`references/bases/access.md`](references/bases/access.md) | Access dimensions: `x-access` on a record type (report vs enforce), the organization's dimensions and values (`wayai dimensions`, retire never delete), assigning values to org members, hubs, hub public values, hub admins, team members, hub users and agents, how a turn's set is formed, what an enforcing base refuses, report mode, `wayai access explain`, person links and the deny list, limits |
-| **Bases** | [`references/bases/toolsets.md`](references/bases/toolsets.md) | Actions and toolsets (the agent-facing MCP surface), `filterable_fields`/`writable_fields`/`base_filter`/`precondition`, base API tokens, base credentials, modeling & tool-design principles |
+| **Bases** | [`references/bases/access.md`](references/bases/access.md) | Access dimensions: `x-access` on a record type, the organization's dimensions and values (`wayai dimensions`), who holds which (people, hubs, agents), a turn's set, `wayai access explain`, person links and the deny list |
+| **Bases** | [`references/bases/toolsets.md`](references/bases/toolsets.md) | Actions and toolsets (the agent-facing MCP surface), what a tool may filter and write, base API tokens, credentials |
+| **Bases** | [`references/bases/postgres-bases.md`](references/bases/postgres-bases.md) | Building a Postgres base (records in the customer's own Neon): tables, access, SQL tools; push, pull, reset |
 | **Bases** | [`references/bases/executors.md`](references/bases/executors.md) | Building the HTTP service that acts on the outside world for a trigger or external source |
 | **Canonical example** | [`references/canonical-example/README.md`](references/canonical-example/README.md) | End-to-end hub showing how `hub.yaml` + `agents/*` + `evals/` + `journeys/` cross-reference, and how its agent reads the organization's documents from a knowledge base. Read once before generating a new hub from scratch |
 | **Repository agent template** | [`references/repository-agent/README.md`](references/repository-agent/README.md) | A hosted agent that works on one GitHub repository: reads its `AGENTS.md` first, starts from a branch or commit (`repo_checkout`), pushes only a branch of its own and opens its pull request (`open_pull_request`). Files to copy into a hub's `agents/` |

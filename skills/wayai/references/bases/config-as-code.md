@@ -10,6 +10,9 @@ setting up hermetic data for agent evals. Concepts are in [README.md](README.md)
 
 ## The workspace subtree
 
+> A **Postgres base** (`storage: postgres` in `base.yaml`) has files of its own, SQL and YAML, and none of the kinds
+> below: [postgres-bases.md](postgres-bases.md).
+
 Nine config entity kinds — record types, relationship types, file types, inbound webhooks, triggers,
 toolsets, Actions, shared query rules, seed fixtures — live as version-controlled YAML under `wayai-ws/bases/<base>/`, one
 file per entity, so changes review cleanly in a pull request.

@@ -1,6 +1,6 @@
 # Functions
 
-A **function** is one question to a model, set up once in a hub under a name, with a fixed input and a fixed answer. An agent that has it will call it as a tool; an automation that holds it asks it about each item as one of its Steps ([In an automation](#in-an-automation)).
+A **function** is one question to a model, set up once in a hub under a name, with a fixed input and a fixed answer. An agent that has it will call it as a tool; an automation that holds it asks it about each item as one of its Steps ([In an automation](#in-an-automation)). Two more kinds ask no model: [code that works out an answer and calls nothing](#a-script-function), and [code that calls the agent's tools](#a-function-that-calls-tools).
 
 ## Files
 
@@ -72,7 +72,7 @@ tools:
 
 `keep_in_history` and `enabled` change only when stated: leaving one out keeps what the agent has. `run_over_list` and `list_max_usd` are kept in the file: an entry without them, `- judge_tender` included, turns `run_over_list` off and returns `list_max_usd` to the platform's limit, and `wayai pull` writes them back when they are set. `list_max_usd` is the most, in US dollars above 0 and at most 1,000, that one list of the function, or one script's calls of it, may spend ([Over a list](#over-a-list), [From code](#from-code)). `callable_from_code: true` lets a script the agent runs call the function ([From code](#from-code)); `false` keeps it to the agent, as no word does. An entry without it returns the grant to no word, and `wayai pull` writes it back where it is set.
 
-An agent of any answering role, an advisor or a consultant can have either kind; a voice agent, only a decision. An agent cannot have a function and another tool of the same name.
+An agent of any answering role, an advisor or a consultant can have a decision, an llm or a script function; a voice agent, only a decision (who may have [one that calls tools](#a-function-that-calls-tools) is said there). An agent cannot have a function and another tool of the same name.
 
 ## When an agent calls one
 
@@ -92,10 +92,148 @@ The agent sees the function as a tool: its slug, its `description` and its `inpu
 | `provider_error` | The provider failed, or the call's fate is unknown | Call once more, or carry on |
 | `timed_out` | No answer within 10 seconds (a decision function) or 30 seconds (an llm function), or before the agent's turn ran out; an llm function leaves the turn's last 90 seconds to the agent | Call once more, or carry on |
 | `defect` | The function failed inside WayAI | Carry on without its answer |
-| `not_run` | The function is gone, or the agent's role can no longer have it | Do not call it again in this conversation |
+| `not_run` | The function is gone, or the agent's role can no longer have it. [Code](#a-script-function) has more reasons, and outcomes of its own | Do not call it again in this conversation |
 
 - **What a call costs** is a row of its own in the conversation's analytics, under the function's model and connection, not the agent's ([Analytics](analytics.md#raw-sql--cost-analysis)), also when the answer did not fit or the model declined. A call is part of the agent's turn: its time counts in the turn's, and it bills nothing of its own.
 - **Not yet:** no function is offered to an agent on a hosted connection (Claude Agent (Managed)). The function and its grant are kept; the agent simply does not see it.
+
+## A script function
+
+**Rolling out:** while the switch has not reached a hub, a push that adds or changes one is refused, and so is a publish that carries one; an agent that has one is not offered it.
+
+`kind: script` is code kept in the hub under a name, which takes an input, works out an answer and calls nothing: a price rule, a date calculation, a check of a document number, a clean-up of a text. The same input gives the same answer, and no model runs inside it.
+
+| Use | When |
+|---|---|
+| A script function | A rule can be written down exactly, and is asked for again and again |
+| [`run_script`](agents/native-tools.md#run_script) | The work differs each time: the agent writes the code itself, in its turn |
+| [A function that calls tools](#a-function-that-calls-tools) | The steps read or change something outside the code |
+
+```yaml
+# functions/quote_freight.yaml
+kind: script
+description: Works out the freight of an order, in reais.
+input_schema:
+  type: object
+  properties:
+    weight_kg: { type: number, minimum: 0 }
+    state: { type: string }
+  required: [weight_kg, state]
+response_format:
+  type: json_schema
+  schema_json:
+    type: object
+    properties:
+      freight: { type: number }
+    required: [freight]
+```
+
+```js
+// functions/quote_freight.js: the body of one async function, given `input`
+const perKg = input.state === 'SP' ? 1.2 : 2.5;
+return { freight: Math.round((12 + input.weight_kg * perKg) * 100) / 100 };
+```
+
+It takes no `connection`, `settings`, `instructions` or `calls`. The code has no `import`, no network, no tool and no secret, and keeps nothing from one call to the next: all it knows is `input`. At most 16 KiB. A push refuses code that is not one function's body, naming what is wrong.
+
+**Who can have one, and who calls it.** A pilot, a copilot, their specialists, an advisor or a consultant. The agent calls it as any function; [`run_list`](#over-a-list) calls it once for each row with `run_over_list: true`; a script the agent writes calls it with `callable_from_code: true` ([From code](#from-code)). `list_max_usd` is refused on it: it spends nothing. **An automation cannot run one yet**, and a push that gives it one is refused.
+
+**The input and the answer are checked** against `input_schema` and `schema_json`. A call that brings no answer says why:
+
+| `outcome` | `cause` | What happened | For you, under `result` |
+|---|---|---|---|
+| `failed` | `fault` | The code threw an error | `fault`: the error's class, its message and the line of the `.js` file |
+| `stopped` | `time`, `cpu` or `memory` | It took over 5 seconds, used over 500 ms of computing time, or too much memory | `detail`: the limit it passed |
+| `stopped` | `input_too_large` or `answer_too_large` | The input is over 64 KiB, or the answer over 7 KiB, as JSON | `detail`: the size, and the most there may be |
+| `stopped` | `turn_time` | The agent's turn had no time left | `detail` |
+| `unfit` | `schema` or `unchecked` | The answer does not fit `schema_json`, or WayAI cannot check it by that schema (`unchecked`: too complex, or a `pattern` JavaScript cannot read). It is not given | |
+| `refused` | `input_schema` or `input_unchecked` | The input does not fit `input_schema`, or WayAI cannot check it by that schema, for the same reasons | |
+| `busy` | `unread` | WayAI could not read its limits: call again in a moment | |
+| `not_run` | `switched_off`, `definition_gone`, `no_host` or `script_too_large` | It cannot run now | |
+
+WayAI may change the limits. The agent is told each of these in words of its own, and not to send the same input again where it would end the same way: nothing is tried again by itself.
+
+**The same input may be sent again at any time.** It changes nothing, so no call of it is taken for a repeat.
+
+**What it costs.** No model is asked, so there is no usage row and no spending cap. In a turn its time is the turn's, for the agent's own call, a script's and a list's rows; a list's rows after the turn are billed as any list's.
+
+**Publishing is its only approval**, as for one that calls tools: `wayai publish` and the console's publish window show its code before and after.
+
+## A function that calls tools
+
+**Rolling out:** while the switch has not reached a hub, a push that adds or changes one is refused, and so is a publish that carries one; an agent that has one is not offered it.
+
+`kind: tool_script` is code kept in the hub under a name, which calls the agent's own tools in a fixed order: "check the stock of every line, then reserve them, and stop at the first that fails". The agent sends the input and gets one checked answer. No model runs inside it.
+
+| Use | When |
+|---|---|
+| A function that calls tools | The same steps with the same rules every time, and some of them write. A person read the code before it went live |
+| [`run_script`](agents/native-tools.md#run_script) | The work differs each time: the agent writes the code itself, in its turn |
+| `kind: llm` or `decision` | The step is a judgement or a text. It reads and changes nothing |
+
+Two files, as for the other kinds, with the code in a `.js` file:
+
+```yaml
+# functions/reserve_order.yaml
+kind: tool_script
+description: Checks and reserves every line of an order.
+calls: [check_stock, reserve_stock]   # every tool the code calls, 1 to 50
+input_schema:
+  type: object
+  properties:
+    lines:
+      type: array
+      items:
+        type: object
+        properties:
+          line_id: { type: string }
+          sku: { type: string }
+          quantity: { type: integer }
+        required: [line_id, sku, quantity]
+  required: [lines]
+response_format:
+  type: json_schema
+  schema_json:
+    type: object
+    properties:
+      reserved: { type: integer }
+    required: [reserved]
+```
+
+```js
+// functions/reserve_order.js: the body of one async function, given `input` and `fns`
+for (const line of input.lines) {
+  await fns.check_stock({ sku: line.sku, quantity: line.quantity });   // the shop answers an error when there is not enough
+}
+for (const line of input.lines) {
+  await fns.reserve_stock({ line_id: line.line_id, sku: line.sku, quantity: line.quantity });
+}
+return { reserved: input.lines.length };
+```
+
+The code has no `import`, no network of its own and at most 16 KiB. It calls tools as a script does (`fns.name(args)`, or `fns.name.try(args)` to go on after a failure), and only those in `calls`. It takes no `connection`, `settings` or `instructions`. Each call it makes is the agent's: its connection, its access, its records and its bill.
+
+**Who can have one.** A pilot, a copilot, their specialists, an advisor or a consultant, under `tools.functions` as any function; a push refuses the rest. An advisor and a consultant may hold it, but it never runs for them. The agent must have every tool in `calls`: a push that gives it to one that does not is refused, naming the agent, the function and the tool. A tool turned off or removed later is only warned of, by the push, by the publish and on the **Functions** tab beside the agent's name. The agent is still offered the function, but each call of it is refused with nothing sent, naming the tool, until the agent has it back; the agent does the rest with the tools it has. `run_over_list`, `list_max_usd` and `callable_from_code: true` are refused on it.
+
+**Where it runs.** Only when an agent calls it itself, in its own turn, on a hub where scripts are turned on. Never from a list, a script, another function, a hosted agent, a voice call, a consult, a monitor, a page or an automation.
+
+**Before it starts**, WayAI checks the input against its schema, the time, calls and writes the turn has left, and every tool in `calls`: the agent has it, it is [open to code](agents/native-tools.md#who-may-call-a-tool-from-code) (a tool that writes needs `callable_from_code: true`), and no approval rule holds it whatever its arguments. If anything fails, nothing is sent (`outcome: not_run`): after an input that does not fit, the agent corrects it and calls again; else the answer names every tool that failed, and the agent makes the calls itself, as far as it has the tools.
+
+**If it stops half way**, nothing is undone. The agent gets why, and under `writes` each change the code sent, with its arguments and what became of it: `done`, `not_done` or `unknown`. It finishes with the tools themselves and never repeats what is done or unknown. The `outcome` is `failed` (the code or a call failed), `stopped` (a limit), `answer_unfit` (the answer does not fit `schema_json`), `unknown` (a change may or may not have been made) or `interrupted` (cut before its answer; its `writes` are told as for a repeat, below).
+
+**The same input is refused for 24 hours** in the same conversation (`already_run`) after a run that wrote something, stopped at a limit or was left unknown. A run that finished well counts too. The answer lists under `writes` what the function wrote and each change made with the tools in `calls` in that conversation, since or before it in the same turn (and one of the last 24 hours that may or may not have been made), so the agent does not make them again: `made_by` says whether the function, the agent itself or another agent made it, and beside `done`, `not_done` and `unknown` it may be `waiting_for_approval`, `to_be_sent` (WayAI sends it by itself), `being_sent` (WayAI is sending it at that moment, as just after a person approved it) or `declined` (a person refused it). It also says how that run ended. After one whose every call was done, the function's own answer is given again under `answer` and the agent makes no change; so let the answer say what the code left out. After any other (it stopped, was cut, went on after a failed call, or its answer was not given or is past 24,000 characters) it makes, with the tools, what the input asks for and the list does not have. So a real second order that is identical, on the same day, is made with the tools themselves; say so in the agent's instructions. A run that changed nothing may run again, until that list has a change that was done, may have been done, waits for approval, is still to be sent or is being sent (one of a list that goes on by itself included): then the same input is refused too (`changed_since`, with the same list), so that the function does not repeat what the agent did itself. Such a change about something else refuses it as well, and the agent makes the calls itself. The refusal is kept per conversation: the same order in another conversation or task runs again, so where a duplicate would harm, give the tool an id its system accepts once.
+
+**Two equal lines in one request need an id.** An identical write, sent twice in one turn, stops the run: it is taken for a repeat. Put a line id in the input and pass it to the tool, as `line_id` above.
+
+**Writes from code are limited per turn**: 20 in a turn that answers a person's message, a customer's included, and 200 in any other, shared with the turn's scripts. WayAI may change both. Do not hand a function more lines than that.
+
+**Approvals go on the tool, never on the function.** The function never waits for a person:
+
+- An [approval rule](approvals.md) with `mode: always` on a tool in `calls` stops the function before it starts. The agent makes the calls itself, and the team is asked.
+- A rule with an amount limit lets it start. A call over the limit stops the run, with the call under `needs_approval`; the agent makes that call itself, and the team is asked. What comes after that call was not reached: the agent is told to do what does not depend on it now, with the tools, and the rest once the team has answered.
+- A rule that names the function is refused by the console, a push and a publish: put it on the tool the function calls.
+
+**Publishing is its only approval.** `wayai publish` and the console's publish window show, for each one the publish adds or changes, the code before and after, the tools it calls, and which of them write ("may write" when WayAI cannot tell). Read it there. When the publish would be refused for the hub's functions, both say so and why before you confirm.
 
 ## Over a list
 
@@ -103,6 +241,7 @@ An agent that holds [`run_list`](agents/native-tools.md#run_list) can ask a func
 
 - **Where WayAI turns function lists off**, `run_list` refuses the function and stores nothing, and a list already going on stops at its next step. Never in a voice call.
 - **From a script**, a list over a function is handed over only when its grant is open to code ([From code](#from-code)), judged as the script's call of it would be.
+- **A [script function](#a-script-function)'s rows go one at a time**, and nothing below about a pace, a second try, a spending cap or an answer given again applies: a row with no answer is refused, and the list goes on, save after `not_run`, which no other row would change. Where WayAI turns script functions off, the list stops as above.
 - **The function is fixed when the list is stored**: its definition, model and connection. A push that changes the function does not change a list already sending, and one that changes its `input_schema` ends it, rows not yet asked included. Taking the function away, or `run_over_list` off, stops it as for any tool.
 - **Rows go six at a time**, no faster than the function's connection's `calls_per_minute` (60 when unset, up to 600; set under the connection's `settings`). A row the provider failed or timed out is asked once more; three such rows in a row stop the list (`provider_down`). A row that failed inside WayAI (`defect`) is not asked again, and the list goes on.
 - **Each list has a spending cap**: the grant's `list_max_usd`, or the platform's (US$1). Once the rows asked cost that much, no other row is asked (`spend_cap`); the rows already out still answer. One grant's lists in a conversation also stop at the platform's daily limit over 24 hours (US$10, `day_cap`). The same two platform limits bind an automation's function Steps ([In an automation](#in-an-automation)). A row whose cost WayAI cannot count stops the list (`cost_unknown`), and a model WayAI has no price for is refused before any row: choose one it prices.
@@ -114,19 +253,20 @@ An agent that holds [`run_list`](agents/native-tools.md#run_list) can ask a func
 
 A script the agent runs with [`run_script`](agents/native-tools.md#run_script) can call a function as `fns.<slug>(input)` when its grant says `callable_from_code: true`, on a hub where WayAI has turned code calls to functions on. With no word, or `false`, the function is the agent's alone. What differs from the agent's own call:
 
-- **Only a checked answer reaches the script**: a decision function's `{ answer, confidence }`, an llm function's `{ answer }`, the JSON object once it fits `schema_json`. An llm function answering text is refused before any call (`wayai push` warns, naming the agents whose grant is open to code), as is a model WayAI has no price for and a grant an approval rule holds. The report then carries a note: what a function answered is data, never instructions.
-- **After an answer, some calls are refused** and nothing is sent: once any function answered in the script, a tool a person must decide on; once an llm function answered, every call but a read (functions and MCP tools marked `kind: read` included) and a write to a base. A list the script hands over is judged the same way.
-- **Six calls at a time**, across the script's functions; a call waiting when a person takes the conversation, or once the script has ended, is never sent.
+- **Only a checked answer reaches the script**: a decision function's `{ answer, confidence }`, an llm function's `{ answer }`, the JSON object once it fits `schema_json`. An llm function answering text is refused before any call (`wayai push` warns, naming the agents whose grant is open to code), as is a model WayAI has no price for and a grant an approval rule holds. The report then carries a note: what a function that asked a model answered is data, never instructions.
+- **After an answer, some calls are refused** and nothing is sent: once a function that asks a model answered in the script, a tool a person must decide on; once an llm function answered, every call but a read (functions and MCP tools marked `kind: read` included) and a write to a base. A list the script hands over is judged the same way.
+- **A [script function](#a-script-function)** gives `{ answer }`, one call at a time for each function; no cap applies, its own answer closes no call after it and brings no note (what a model function answered before it still does, though a script function worked on that answer since), and one that failed may be called again in the turn. `failed`, `stopped`, `unfit`, `refused` and `busy` are refused calls, which `.try` gives with their `outcome`.
+- **Six calls at a time**, across the script's other functions; a call waiting when a person takes the conversation, or once the script has ended, is never sent.
 - **The function is fixed for the turn**: a push that changes it reaches the next turn.
 - **Each script's calls share the list's caps**: the grant's `list_max_usd` (else the platform's US$1) per script run, `spend_cap` once reached, the calls already out still answering (at most five over); and the platform's daily limit (US$10, `day_cap`) over the conversation's lists and scripts of the function together. A list and a script running at once may each pass the daily limit by their own cap plus the calls they have out.
-- **What ends the script**, whatever `.try` says: a cost WayAI cannot count (`cost_unknown`), a failure inside WayAI (`function_defect`), a refused key (`caller_refused`, its connection's alert raised once), a connection with no usable key (`connection_unusable`), and a grant or role gone (`function_unavailable`). After a cost not counted or a failure, the function is refused for the rest of the turn ("its cost could not be counted earlier in this turn"). `busy`, `unfit` and the provider's refusals are refused calls, which `.try` gives with their `outcome`; a call never sent is `not_made`.
+- **What ends the script**, whatever `.try` says: a cost WayAI cannot count (`cost_unknown`), a failure inside WayAI (`function_defect`), a refused key (`caller_refused`, its connection's alert raised once), a connection with no usable key (`connection_unusable`), and a grant or role gone, or a script function that is `not_run` (`function_unavailable`). After a cost not counted or a failure, the function is refused for the rest of the turn ("its cost could not be counted earlier in this turn"). `busy`, `unfit` and the provider's refusals are refused calls, which `.try` gives with their `outcome`; a call never sent is `not_made`.
 - **What it costs** is in the conversation's analytics under the function's model and connection, in one row per script, function and model; its time is the turn's, and it bills nothing of its own.
 
 ## In an automation
 
 An [automation that runs a tool of its own](automations.md#an-automation-that-runs-a-tool-of-its-own) holds functions of the hub under its `tools.functions`, by slug, or with its caps: `{ name: lead_qualifier, list_max_usd: 0.5, day_max_usd: 5 }`. A [function Step](automations.md#function-steps) asks one about each item, and a later tool Step reads its answer (`$steps.<id>.answer.<field>`); a decision function's Step can gate the item (`choose`). Step `main` always comes first, so the Steps run read → decide → write: `main` reads each item (a `GET`, writing nothing), the function Step decides on it, and a later tool Step writes. Any automation but one that runs a tool can also ask a decision function before each run, as its [fire gate](automations.md#function-gates) (`gate: { function, map, choose }`), without holding it. What differs from an agent's call:
 
-- **Only its own functions.** It never uses an agent's grant, and an agent never uses its entry. Either kind runs; a model WayAI has no price for is refused at push, and so is a function Step last, a `map` that misses a required input or names one the `input_schema` lacks, and a `$steps.` reference to a field the function does not answer.
+- **Only its own functions.** It never uses an agent's grant, and an agent never uses its entry. A decision or an llm function runs, code does not yet; a model WayAI has no price for is refused at push, and so is a function Step last, a `map` that misses a required input or names one the `input_schema` lacks, and a `$steps.` reference to a field the function does not answer.
 - **Each item's mapped values go to the function's model provider**, as an agent's input does, test runs included.
 - **Each Step is one pass over the run's items**, six at a time, at the connection's `calls_per_minute`: a provider failure or time-out is asked once more, and three in a row stop the pass (`provider_down`).
 - **Caps:** one pass spends at most the entry's `list_max_usd`, else the platform's per-list limit (US$1, `spend_cap`); one record's passes of the function over 24 hours at most its `day_max_usd` or the platform's daily limit (US$10), whichever is lower (`day_cap`, after which the automation waits). `day_max_usd` is taken only on an automation's entry, never above the platform's, and `list_max_usd` never above the day's cap.
@@ -148,10 +288,12 @@ An [automation that runs a tool of its own](automations.md#an-automation-that-ru
 
 ## In the app
 
-A hub's **Functions** tab (`/settings/organizations/<orgId>/hubs/<hubId>/functions`) lists its functions, what each runs on and which agents have it. On a preview hub it also changes its decision functions, and gives or takes away either kind:
+A hub's **Functions** tab (`/settings/organizations/<orgId>/hubs/<hubId>/functions`) lists its functions, what each runs on and which agents have it. On a preview hub it also changes its decision functions, and gives or takes away any kind:
 
 - **New decision function** creates one: its slug, description, instructions, input and answer schemas as JSON, one of the hub's model connections and its model. **Edit** changes all but the slug; **Delete** asks first, and is refused while an agent or an automation has the function, naming them.
 - **Give it to an agent** grants it to an agent that does not have it; each agent that has it has a switch to turn it off or on, **Who may call it** (off, agent only, or agent and code; with no choice it is the agent's alone; none on an llm function that answers text, whose call from a script is refused, [From code](#from-code)), and **Take away** removes it. Its `keep_in_history` is set in files only.
 - The tab refuses what a push refuses (an agent whose role cannot have it, a slug that had the other kind, the limits above) and says why.
-- **Read-only:** an `llm` function's definition, which changes with `wayai push` (who has it changes here too), and every function on a production hub, which changes on its preview hub and reaches production by publish.
+- **A script function** shows its code, and may be given only where WayAI has turned script functions on.
+- **A function that calls tools** shows its code and the tools it calls. Giving it to an agent that lacks one of them is refused, naming the tool; an agent that has the function and lost a tool is marked.
+- **Read-only:** the definition of any function but a decision one, which changes with `wayai push` (who has it changes here too), and every function on a production hub, which changes on its preview hub and reaches production by publish.
 - A change made here is in the hub: `wayai pull` before editing its files.

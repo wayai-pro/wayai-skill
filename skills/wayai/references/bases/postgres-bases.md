@@ -1,0 +1,535 @@
+# Build a Postgres base
+
+Open this to build a base whose records live in the customer's own Postgres on Neon: its tables, who may see
+and do what, and the tools an agent calls. You need to know SQL. What a Postgres base is, how it is created and
+connected, and which calls WayAI serves: [README.md](README.md#postgres-bases).
+
+## Table of Contents
+- [What works today](#what-works-today)
+- [From nothing to an agent that answers](#from-nothing-to-an-agent-that-answers)
+- [A complete example](#a-complete-example)
+- [Push, pull and reset](#push-pull-and-reset)
+- [Call a tool as an invented person](#call-a-tool-as-an-invented-person)
+- [The rules of each file](#the-rules-of-each-file)
+- [Writing tools](#writing-tools)
+- [Speed](#speed)
+- [Instructions for the agent](#instructions-for-the-agent)
+- [When something is refused](#when-something-is-refused)
+
+## What works today
+
+- **Only a preview, only with invented data.** Nothing can be pushed or promoted to the production base yet.
+- **An agent can only read.** You can write, rehearse and publish a tool that changes records, and its
+  examples run at every push. An agent's call of it is refused for now.
+- **Evals do not reach these bases yet.** Prove a tool with its examples, and
+  [call it by hand as an invented person](#call-a-tool-as-an-invented-person).
+
+## From nothing to an agent that answers
+
+**A person who never opens a terminal can build a base with a coding agent beside them.** The agent installs the
+command lines, runs every `wayai` command, writes the files, and tells the person in plain words what each step says.
+Some things only the person does, and the agent stops and asks for them:
+
+| Only the person | When |
+|---|---|
+| Sign in to WayAI: the agent runs `wayai login`, the person approves it in the browser | Before step 1 |
+| Make an account at Neon (neon.com), and approve its sign-in in the browser, after the agent runs `neon login` | Step 1 |
+| Say yes to what the database may cost, after the agent has told what `--neon --dry-run` says | Step 1 |
+| Decide who is on which team and who holds which value, and set it in the web app | Steps 2 and 3 |
+| Say yes to a push, after the agent has told what it changes, what it deletes and who may do what | Step 6 |
+| Say yes to a reset, after the agent has told that every record of the preview is deleted | Step 6 |
+| Ask the finished agent something in the WayAI app, and judge the answer | Step 8 |
+
+**The agent adds `--yes` only after the person said yes to that very step**, and never asks for a password, a
+connection string or a key: no step needs one in the chat.
+
+1. **Make the base and its database.**
+   ```bash
+   wayai bases create sales --name "Sales" --storage postgres    # makes sales, and its preview sales--dev
+   npm install -g neon                                           # Neon's own command line
+   neon login                                                    # the person approves it in the browser
+   wayai bases connect sales--dev --neon --dry-run               # says what it will make, where, and what that may cost
+   wayai bases connect sales--dev --neon --yes                   # after the person's yes; makes and connects the database
+   ```
+   The logins go straight to WayAI: nobody sees or copies one. Stopped half way, run the last line again.
+2. **Make the organization teams** that `access.yaml` names, in the web app: Organization settings → Teams.
+   A role is given to a team, never to one person: for one person, make a team of one.
+3. **Make the dimensions** your tables are limited by, if any (`wayai dimensions create region --label Region`,
+   then `wayai dimensions add-value region south --label South`). Who holds which value is set in the web app,
+   for people and for the hub ([access.md](access.md)).
+4. **Bind the hub before you push.** Give the preview hub a **Base Toolset** connection with the toolset
+   `tools` and the base `sales--dev`, push the hub, then
+   `wayai bind-toolset-connection --hub <hub> --connection "<name>"`. The access file can only name agents of
+   hubs that are bound to the base, and an agent it does not name is refused every call. Name the agent "CRM assistant"
+   of the hub "Sales" as `sales/crm-assistant`, or by its exact name, `CRM assistant`. The name of its file alone,
+   `crm-assistant`, is neither: a push refuses it and lists the names that can be written.
+5. **Write the files** into `wayai-ws/bases/sales--dev/`: start from [the example](#a-complete-example).
+6. **Publish them, and fill the preview with your invented records.**
+   ```bash
+   wayai push bases/sales--dev --dry-run    # shows everything, publishes nothing
+   wayai push bases/sales--dev --yes        # after the person's yes. In a terminal without --yes, it asks
+   wayai bases reset sales--dev --yes       # after another yes: empties the preview, and loads the records of seed.sql
+   ```
+7. **Give the agent the tools.** `wayai sync-mcp --hub <hub> --connection "<name>"` reads the published
+   tools; read what it warns about. Assign them to the agent with `keep_in_history: true`
+   ([why](#instructions-for-the-agent)), push the hub, and sync once more. Then
+   [call each tool that only reads by hand](#call-a-tool-as-an-invented-person), as each person of `people.yaml`, and
+   read the answers: an example proves that a call works, not what it answers.
+8. **Ask the agent in the WayAI app**, signed in as somebody on one of the teams. If an answer lacks something,
+   `wayai access explain --hub <hub> --agent <agent> --user <user>` says what the base knows of that person.
+
+## A complete example
+
+A small sales base: a rep sees and changes their own deals, a manager those of the regions they hold, and a
+customer sees their own. Every file of it is here. Copy them into the folder of your base, then write your own
+teams and your own agent into `access.yaml`, `people.yaml` and `examples/`.
+
+`base.yaml`
+
+```yaml
+base_id: sales--dev
+storage: postgres
+```
+
+`tables/001_sales.sql`
+
+```sql
+-- Ids are text. owner_id holds a person's id in WayAI, team the id of an organization team,
+-- region a value of the organization's dimension "region". What limits a record is never empty.
+create table stages (
+  id text primary key,
+  position int not null unique
+);
+insert into stages (id, position) values ('new', 1), ('talking', 2), ('won', 3), ('lost', 4);
+
+create table contacts (
+  id text primary key default gen_random_uuid(),
+  name text collate "C" not null,
+  owner_id text not null,
+  team text not null,
+  region text not null
+);
+create index on contacts (name, id);
+
+create table deals (
+  id text primary key default gen_random_uuid(),
+  contact_id text not null references contacts,
+  title text not null,
+  stage text not null default 'new' references stages,
+  amount numeric(12,2) not null check (amount >= 0),
+  owner_id text not null,
+  team text not null,
+  region text not null,
+  updated_at timestamptz not null default now()
+);
+create index on deals (updated_at, id);
+create index on deals (owner_id, updated_at);
+create index on deals (contact_id, updated_at);
+
+create table deal_notes (
+  id text primary key default gen_random_uuid(),
+  deal_id text not null references deals,
+  note text not null,
+  written_at timestamptz not null default now()
+);
+create index on deal_notes (deal_id, written_at);
+```
+
+`tables/002_region_totals.sql`
+
+```sql
+-- For deals_summary, when a region has very many deals: the index holds every column that the sum
+-- and the row rules read, so the table itself is not read.
+create index deals_by_region on deals (region, stage) include (amount, owner_id, contact_id, team);
+```
+
+`tables.yaml`
+
+```yaml
+stages: { shared: true }                          # everybody with a tool on it reads all of it
+contacts: { owner: [owner_id], customer: id, team: team, by: [region] }
+deals: { owner: [owner_id], customer: contact_id, team: team, by: [region] }
+deal_notes: { parent: deals, link: deal_id }      # as visible as its deal
+```
+
+`access.yaml`
+
+```yaml
+people:
+  Sales Reps: { role: rep }                       # an organization team, by its exact name or its id
+  Sales Managers: { role: manager }
+
+roles:
+  rep:
+    tools: [find_deals, get_deal, deals_summary, add_note, move_deals]
+    sees: { contacts: own, deals: own, deal_notes: parent }
+    changes: { deals: own, deal_notes: parent }
+  manager:
+    tools: [find_deals, get_deal, deals_summary, add_note, move_deals]
+    sees: { contacts: region, deals: region, deal_notes: parent }
+    changes: { deals: region, deal_notes: parent }
+  customer:                                       # whoever is no staff of yours; no team is named for it
+    tools: [find_deals]
+    sees: { contacts: customer, deals: customer }
+
+agents:
+  sales/assistant:                                # hub/agent; the hub is bound to the base already
+    tools: [find_deals, get_deal, deals_summary, add_note, move_deals]
+    records: as_person
+```
+
+`people.yaml`
+
+```yaml
+# Invented people, for examples and calls by hand. Nobody in WayAI has these ids.
+ex_rep: { kind: staff, teams: [Sales Reps], values: {} }
+ex_manager: { kind: staff, teams: [Sales Managers], values: { region: { read: [south], write: [south] } } }
+ex_customer: { kind: customer, contact: ex_contact_1 }
+```
+
+`seed.sql`
+
+```sql
+-- Invented records: every push tries the examples on them, and a reset fills the preview with them.
+insert into contacts (id, name, owner_id, team, region) values
+  ('ex_contact_1', 'Example Works', 'ex_rep', 'ex_team', 'south'),
+  ('ex_contact_2', 'Sample Foods', 'ex_other', 'ex_team', 'north');
+-- 8 deals of ex_rep, then 2 of somebody else
+insert into deals (id, contact_id, title, amount, owner_id, team, region)
+  select 'ex_deal_' || n, 'ex_contact_1', 'Example deal ' || n, 100 * n, 'ex_rep', 'ex_team', 'south' from generate_series(1, 8) n;
+insert into deals (id, contact_id, title, amount, owner_id, team, region)
+  select 'ex_deal_' || n, 'ex_contact_2', 'Sample deal ' || n, 100 * n, 'ex_other', 'ex_team', 'north' from generate_series(9, 10) n;
+insert into deal_notes (deal_id, note) values ('ex_deal_1', 'Asked for an offer.');
+```
+
+`tools/find_deals.sql`
+
+```sql
+-- about: Lists deals, the one that changed last first. For counts and sums use deals_summary.
+-- arg stage new|talking|won|lost?: only deals in this stage
+-- arg title text?: a part of the title
+-- pages
+-- uses: deals
+create function tools.find_deals(args jsonb) returns jsonb language plpgsql stable as $$
+begin
+  return (select sor.page(jsonb_agg(d), args, '{updated_at,id}') from (
+    select id, title, stage, amount, region, updated_at from crm.deals
+    where (args ->> 'stage' is null or stage = args ->> 'stage')
+      and (args ->> 'title' is null or strpos(lower(title), lower(args ->> 'title')) > 0)
+      and (sor.after(args, 1) is null or (updated_at, id) < (sor.after(args, 1)::timestamptz, sor.after(args, 2)))
+    order by updated_at desc, id desc limit sor.page_limit(args)) d);
+end $$;
+```
+
+`examples/find_deals.yaml`
+
+```yaml
+- as: { agent: sales/assistant, bound: { region: { read: ["*"], write: ["*"] } }, for: [ex_rep] }
+  args: { stage: new, limit: 5 }
+- as: { agent: sales/assistant, bound: { region: { read: ["*"], write: ["*"] } }, for: [ex_customer] }
+  args: {}
+```
+
+`tools/get_deal.sql`
+
+```sql
+-- about: Shows one deal, with its contact and its notes.
+-- arg id text: the id of the deal, from find_deals
+-- uses: deals, contacts, deal_notes
+create function tools.get_deal(args jsonb) returns jsonb language plpgsql stable as $$
+declare v jsonb;
+begin
+  select to_jsonb(d) || jsonb_build_object(
+      'contact', (select c.name from crm.contacts c where c.id = d.contact_id),
+      'notes', coalesce((select jsonb_agg(n.note order by n.written_at, n.id) from crm.deal_notes n where n.deal_id = d.id), '[]'))
+    into v from crm.deals d where d.id = args ->> 'id';
+  if v is null then raise 'There is no such deal, or this person may not see it.'; end if;
+  return v;
+end $$;
+```
+
+`examples/get_deal.yaml`
+
+```yaml
+- as: { agent: sales/assistant, bound: { region: { read: ["*"], write: ["*"] } }, for: [ex_rep] }
+  args: { id: ex_deal_1 }
+```
+
+`tools/deals_summary.sql`
+
+```sql
+-- about: Counts the deals in each stage and says what they are worth together.
+-- uses: deals
+create function tools.deals_summary(args jsonb) returns jsonb language plpgsql stable as $$
+begin
+  return (select jsonb_build_object('stages', coalesce(jsonb_agg(s), '[]'))
+    from (select stage, count(*) as deals, sum(amount) as amount from crm.deals group by stage order by stage) s);
+end $$;
+```
+
+`examples/deals_summary.yaml`
+
+```yaml
+- as: { agent: sales/assistant, bound: { region: { read: ["*"], write: ["*"] } }, for: [ex_manager] }
+  args: {}
+```
+
+`tools/add_note.sql`
+
+```sql
+-- about: Writes a note on a deal.
+-- arg deal_id text: the id of the deal, from find_deals
+-- arg note text: the note, in one or two sentences
+-- uses: deals, deal_notes
+-- changes
+create function tools.add_note(args jsonb) returns jsonb language plpgsql as $$
+declare v_id text;
+begin
+  insert into crm.deal_notes (deal_id, note) values (args ->> 'deal_id', args ->> 'note') returning id into v_id;
+  return jsonb_build_object('id', v_id);
+end $$;
+```
+
+`examples/add_note.yaml`
+
+```yaml
+- as: { agent: sales/assistant, bound: { region: { read: ["*"], write: ["*"] } }, for: [ex_rep] }
+  args: { deal_id: ex_deal_2, note: Wants to talk again in March. }
+```
+
+`tools/move_deals.sql`
+
+```sql
+-- about: Moves several deals to another stage. The answer says how many were moved, and which were not.
+-- arg ids list: the deals to move
+-- arg ids[] text: the id of one deal, from find_deals
+-- arg stage new|talking|won|lost: the new stage
+-- uses: deals
+-- changes
+create function tools.move_deals(args jsonb) returns jsonb language plpgsql as $$
+declare
+  v_ids text[] := array(select distinct jsonb_array_elements_text(args -> 'ids'));
+  v_moved text[];
+begin
+  with moved as (
+    update crm.deals set stage = args ->> 'stage', updated_at = now() where id = any (v_ids) returning id)
+  select coalesce(array_agg(id), '{}') into v_moved from moved;
+  -- A deal that this person may not change is skipped without an error, so the two numbers are compared.
+  return jsonb_build_object(
+    'says', format('%s of %s changed', cardinality(v_moved), cardinality(v_ids)),
+    'not_changed', to_jsonb(array(select id from unnest(v_ids) id where id <> all (v_moved) order by id)));
+end $$;
+```
+
+`examples/move_deals.yaml`
+
+```yaml
+# Two of these ten are somebody else's: the answer is "8 of 10 changed".
+- as: { agent: sales/assistant, bound: { region: { read: ["*"], write: ["*"] } }, for: [ex_rep] }
+  args:
+    ids: [ex_deal_1, ex_deal_2, ex_deal_3, ex_deal_4, ex_deal_5, ex_deal_6, ex_deal_7, ex_deal_8, ex_deal_9, ex_deal_10]
+    stage: talking
+```
+
+## Push, pull and reset
+
+**`wayai push bases/<base>`** compares the files with what is live, has the database run all of them and undo it
+again, shows what that would change, delete and allow, and asks. Then it publishes exactly that. All of it goes
+live, or nothing.
+
+- **`--dry-run`** stops before the question. It does run in the preview's database: the table files, the tools, `seed.sql`
+  and every example, 30 seconds at most, and then the database undoes all of it. No record, table or tool changes, only
+  the number of the next version may jump. WayAI charges nothing for it. At Neon it counts as time in which the
+  database runs, and wakes one that sleeps. An agent's call that comes in meanwhile waits, and fails if that takes too long.
+- `--yes` publishes without the question: read a dry run first.
+- **`based_on` in `base.yaml`** is the version your files are based on. `push` and `pull` write it: commit it.
+  When somebody else has published since, `push` says that yours would undo it, and asks; with `--yes`, or in a
+  script, it stops unless you add `--over-live`. Bring their version in first: commit your files, `wayai pull`,
+  put your changes back in.
+- **When no answer comes**, `push` asks again for a while, then says that it does not know. Run the same command
+  again: it finds out first, and never publishes the same push twice.
+- After a push that changed tools, sync the hub again (`wayai sync-mcp`).
+
+| Exit code | Means |
+|---|---|
+| 0 | Published, or nothing to change |
+| 1 | Refused: something must be mended, and it says where |
+| 3 | Nothing was changed; try again later |
+| 4 | Another version is live than the one your files are based on |
+| 5 | Not known yet whether it is live: run it again |
+
+**`wayai pull bases/<base>`** brings the files that are live, comments included, and asks before it overwrites one
+that you changed. A file that only you have stays, and the next push publishes it: delete what should be gone.
+What was published another way than `wayai push` cannot be pulled.
+
+**`wayai bases reset <preview>`** deletes every record of the preview and its whole history, and fills it with what
+the published `tables/` and `seed.sql` put in. It asks first. It takes the records of the version that is live,
+not of your local files, so push first.
+
+WayAI keeps the text of the files that are live and of your last rehearsal, a dry run's too, comments included.
+**Write nobody's real name, email or phone number in a file, comments included.**
+
+## Call a tool as an invented person
+
+```bash
+wayai call-toolset-tool --hub <hub> --connection "<name>" --tool find_deals --args '{"limit": 3}' --as ex_rep
+```
+
+It calls one tool of the preview as somebody in `people.yaml`, through an agent of the hub, and prints what an agent
+would get: the answer, and under `left_out` what was kept back and why. It also says who was played, through which agent, and what the
+hub and that agent may reach.
+
+- **Before the first call:** bind the hub, push, run `wayai bases reset`, and sync the hub's tools (steps 4 to 7). Without the reset the
+  preview has no records, and an invented customer reaches none.
+- **`--as` takes a name of the `people.yaml` that is live**, not of your local file: push first. Nobody else can be played, a real
+  person never.
+- **`--agent`** names the agent when `access.yaml` names several of this hub, written as in that file: `--agent sales/assistant`. The call
+  does not check that the agent was given the tool in the hub, and an approval rule does not hold it.
+- **Only tools that read, only on a preview.** A tool that changes records is refused, as an agent's call of it is.
+- **Who may:** whoever may push the base and change the hub, with their own `wayai login`. An API token is refused.
+- The base's history shows the invented person as the one asking, and in the call's id who really asked. Each call counts as an agent's
+  call does. One person can make 30 a minute.
+
+| Exit code | Means |
+|---|---|
+| 0 | Done. If its answer was lost it says so: call again for one |
+| 1 | Refused: something must be mended, and it says what |
+| 3 | Nothing was changed; try again later |
+| 5 | Not known whether it ran: run the command it prints, which has the call's id and never runs it twice |
+
+## The rules of each file
+
+- **Names.** Every table, tool and role is `[a-z][a-z0-9_]*`, at most 63 characters. A tool is `tools/<name>.sql`,
+  holds `create function tools.<name>`, and has its examples in `examples/<name>.yaml`.
+- **YAML.** Quote whatever must stay a text and does not look like one: `"007"`, `"1.50"`, `"True"`, `"*"`. No
+  anchors and aliases, and no key twice.
+
+**`tables/`** holds changes, not the state: `001_….sql`, `002_….sql`, run in the order of their names, so give every
+number the same length.
+
+- **A published file never changes again**, not even for an index or a comment. Write the next file.
+- Tables are made in the schema `crm`, which a table file does not name and a tool does.
+- A `team` column, and one under `by`, is text and `not null`. So make the owner's and the customer's too, unless a
+  record may be nobody's: then no `own` and no customer reaches it.
+- A generated column that a rule reads must be `stored`.
+- A table file cannot create an extension. No table or type is called `file`.
+- Make no range type of your own: use one of Postgres (`daterange`, `tstzrange` and the like), or two columns.
+- A function of yours is never `immutable`: declare it `stable`. So an index and a generated column cannot use it: write
+  what it does into them, or index a column that a trigger fills.
+
+**`tables.yaml`** says whose records each table holds. A table without a line is refused.
+
+- `owner` lists the columns with a person's id, `customer` names the column with the contact's id, `team` the one
+  with a team's id, and `by` the columns that hold values of a dimension: **column and dimension have the same name**.
+- `parent` and `link`: a child is as visible as its parent, one level deep. A line of an order's line links to the order.
+- `shared: true` opens the table to everybody with a tool on it, customers too.
+
+**`access.yaml`** is the only file that grants. It names no values: who holds `south` is set in WayAI.
+
+- A limit is `own`, `own_team`, `customer`, `parent`, a column under `by`, or `all`.
+- `own_team` is the team whose line gave the role. A team has one role, so a rep and their manager need different
+  teams, and a person on two teams has both roles. When somebody moves, take them off the old team.
+- `all` looks at no values: **somebody whose role says `all` sees every region**, whatever they hold.
+- For the role `customer` write `customer`, and `parent` for a child table. `all`, `own_team` and a column under `by` are
+  refused. It gets `shared` tables too.
+- `agents` and `apps` only narrow. A tool must be in the person's role and in the agent's line.
+- **A hub with no value for a dimension reaches nothing** in the tables limited by it. Give the hub a value or
+  "every value"; a preview hub uses its production hub's values.
+
+**`people.yaml`** invents people for the examples and for [calls by hand](#call-a-tool-as-an-invented-person): `kind: staff` with `teams` and `values`, or `kind: customer` with
+`contact`, the id of a record in `seed.sql`. Give them ids of your own such as `ex_rep`. The id of a real person is refused.
+
+**`examples/<tool>.yaml`** holds at least one call for each tool: `as` (the agent, its `bound`, and `for` whom) and
+`args`, nothing else. The bound is what the hub and the agent may reach: `{ region: { read: ["*"], write: ["*"] } }`. The
+records it needs go into `seed.sql`. An example proves that the call works, not what it answers.
+
+**`seed.sql`** holds invented records. It cannot use a team's name: write the id, or an invented one such as
+`ex_team`, which no `own_team` will match. A push looks for one thing only: the WayAI id of a real person, in
+`people.yaml` and `examples/`. **It finds no name, email or phone number, and does not look into SQL**: check yourself.
+
+**`rules.yaml`** lists the trigger functions that must see every record, whoever asks, such as a check against double
+booking. Leave the file out until you have one: such a function passes all limits. Ready-made rules need no
+line there: write `select sor_rule.gapless_number('invoices', 'number');` and the like in a table file.
+`sor_rule.kept_total` and `sor_rule.credit_limit` need a real link: `contact_id text references contacts`.
+
+**A function in `rules.yaml` does its whole work itself.** A push refuses in it:
+
+- A call of another function of yours, `crm.name(...)`: write its work into this one. Written without `crm.`, the push
+  may take it, and then the call of the tool is refused.
+- The word `execute`, **in a comment or as a column's name too**: write the SQL out, or choose another word.
+- `for update`, `for share` or `lock table` on a table that has a trigger whose function is not in `rules.yaml`. Put
+  that function there too, or lock only the other table: `for update of <its name>`.
+
+**What hangs on the table it writes would run with its rights.** So a push refuses, on a table that a function in
+`rules.yaml` writes and on one where `sor_rule.kept_total` keeps a total:
+
+- A trigger of yours whose function is not in `rules.yaml`: put it there too.
+- A function of yours in a check or in a trigger's `when`: write it out with the functions of Postgres, or check it in a
+  trigger whose function is in `rules.yaml`. The check of another table may call one, that of a type may not.
+- A volatile function of Postgres there, such as `random()` or `clock_timestamp()`: `now()` is fine, and so is
+  `default gen_random_uuid()`. Once `rules.yaml` names a function, this holds for your other tables too.
+
+## Writing tools
+
+One tool is one SQL function for one purpose. **It checks no access**: the database gives it only the records this
+person may see, and refuses a change of any other. Its first lines are what the agent and WayAI read:
+
+| Line | Says |
+|---|---|
+| `-- about: …` | What it is for: the agent chooses by it |
+| `-- only: …` | What it gives, when that is not all: `-- only: open deals`. The description then ends with it |
+| `-- arg name kind: …` | An argument. Kinds: `text`, `integer`, `number`, `boolean`, `date`, `date-time`, `list`, `object`, or choices, `new\|won\|"in progress"`. A `?` after the kind: it may be left out |
+| `-- pages` | It takes `limit` and `next`, and answers with `sor.page` |
+| `-- uses: a, b` | Every table it reads or writes, also through a trigger. **For a child table, its parent too** |
+| `-- optional: a` | A table it does without when the person may not see it |
+| `-- changes` | It writes |
+
+- **What lies in a list or an object** has lines of its own: `-- arg lines list: …`, then
+  `-- arg lines[].product_id text: …`; for an object `-- arg address object: …`, then `-- arg address.city text: …`.
+- **Who asks:** `sor.me()` is the person's id, `sor.my_team()` their team, and `sor.mine('region')` the one value they
+  may write. The last two refuse when there are several, and say which: let the agent pass it as an argument.
+- **Long lists** end with `limit sor.page_limit(args)`, and their order ends with `id`, as in `find_deals`. The
+  answer then says whether there is more, and what to send as `next`.
+- **Let a tool count.** An agent miscounts a list. Give it a summary tool.
+- **A search by part of a name says so.** Asked for "Example 1", an agent took "Example 15" for it. Answer an exact match
+  apart from the others, or say in `about` that it finds parts.
+- **Say in words what failed**: `raise 'There is no such deal, or this person may not change it.'` The agent reads it.
+- **One call is one transaction.** If the tool raises, or one record is refused, none of it happened.
+- **Changing many records:** `update … where` skips, without an error, each record that this person may not see or change.
+  Compare the two numbers, and refuse or say "8 of 10 changed", as `move_deals` does.
+- **A customer reads what a tool answers.** A tool in the role `customer` returns no internal note and no staff id. An answer
+  also names the tables that were left out, and why, with their names in the database.
+
+**Which customer is which contact.** Today nothing in WayAI links a real customer to their record in the
+base. For a trial with invented data only, the database's owner can write the link by hand, one row for each
+person, in Neon's SQL editor: `insert into sor.customer (id, contact_id) values ('<person id>', '<contact id>');`.
+A reset deletes these rows: write them again after it. This is no way to run a real base, and it will be replaced.
+
+## Speed
+
+- **The row rules read columns too**: the owner, team, customer and `by` columns of the table, whoever asks. An
+  index saves a sum from reading the table only if it holds them all: `deals_by_region` in the example.
+- Index what limits the records, together with what orders the list: `(owner_id, updated_at)`.
+- The first call after the database slept takes one to two seconds.
+
+## Instructions for the agent
+
+- **Set `keep_in_history: true` on every tool of a base.** Without it the agent does not see its earlier calls in the
+  next turn, and takes back answers that were right.
+- **Give it room**: at 2,048 tokens for an answer, a list of 50 records is cut in the middle. Use 4,096.
+- Tell it to name what an answer leaves out ("I see only your own deals"), to take numbers from a tool and
+  never count, and to tell a customer no names of tables and no ids.
+
+## When something is refused
+
+| It says | Do |
+|---|---|
+| This is not a team of the organization | Write the exact name of an organization team, or its id. Not a hub's own team, and not a person: make a team of that one person |
+| No agent of a hub that this base is bound to has this id or name | Bind the hub's connection to the base first. Then write one of the names it lists |
+| WayAI takes no more requests from you for now | Wait as long as it says, then run the same command again. Exit code 3: nothing was changed; 5: run it again to learn whether the push is live |
+| The tool … has no example | Every tool needs one, run on `seed.sql` |
+| It has the tool …, but may neither see nor change … | Give the role the table under `sees`, or take the tool from it |
+| Another version is live | `wayai pull`, or `--over-live` if you mean it |
+| This person is not in the people.yaml that is live | Write one of the names it lists, or add the person and push |
+| The access.yaml that is live names several agents of this hub | Add `--agent` with one of the names it lists |
+| An agent's answer says a table was left out | `wayai access explain`: the person or the hub lacks a value or a role |

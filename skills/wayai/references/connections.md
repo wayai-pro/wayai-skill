@@ -248,7 +248,7 @@ connections:
 
 > **No silent unbound connections.** If a REST API, External Resources or MCP Server connection is created with **no** key and you didn't set `no_auth: true`, `wayai push` still creates it but prints a yellow **warning** saying so, with the `wayai set-connection-credential` command for its key. Set its key on the connection next, or make the no-auth intent explicit with `no_auth: true` — never leave it ambiguous. Until its key is set, its calls go out without one (a call whose address or body takes the key is [refused](agents/custom-tools.md#a-placeholder-with-no-value)).
 
-> **Round-trip.** `wayai pull` writes the bound credential back as `credential: "<name>"` (or `no_auth: true` for an intentional no-auth endpoint: one that names no org credential and stores no credential; a connection whose secret was [set directly](#setting-a-connections-credential-directly-wayai-set-connection-credential), and a [Base Toolset](#base-toolset) connection a token was saved on, get neither line) so the binding is visible in review and GitOps diffs. The secret itself is never exported. **Only the primary `credential` round-trips** — a dual-credential connection's secondary `access_token_credential` is push-only (the connection stores a single credential reference), so re-add it by hand if you recreate such a connection from a pulled file. `headers` likewise remain write-only (may carry an `Authorization` value) and are not echoed on pull; the console and the API show each header's value hidden unless it is only placeholders ([Reading values back](agents/custom-tools.md#reading-values-back)).
+> **Round-trip.** `wayai pull` writes the bound credential back as `credential: "<name>"` (or `no_auth: true` for an intentional no-auth endpoint: one that names no org credential and stores no credential; a connection whose secret was [set directly](#setting-a-connections-credential-directly-wayai-set-connection-credential), and a [Base Toolset](#base-toolset) connection that reaches its toolset, by a push's binding or a saved token, get neither line: leaving `no_auth: true` out of the next push changes nothing there) so the binding is visible in review and GitOps diffs. The secret itself is never exported. **Only the primary `credential` round-trips** — a dual-credential connection's secondary `access_token_credential` is push-only (the connection stores a single credential reference), so re-add it by hand if you recreate such a connection from a pulled file. `headers` likewise remain write-only (may carry an `Authorization` value) and are not echoed on pull; the console and the API show each header's value hidden unless it is only placeholders ([Reading values back](agents/custom-tools.md#reading-values-back)).
 
 ### Credential propagation to production (`sync_credentials_to_production`)
 
@@ -620,6 +620,8 @@ Email send + receive via [Resend](https://resend.com). Resend uses an API key ti
 
 **Features:** Outbound email send via Resend; inbound email handling via Resend webhooks (Svix-signed).
 
+**Replies on a task hub:** while a task is open, a reply in its email thread continues it only when it comes from the person who opened it. Anyone else who replies, such as a colleague in copy, opens a task of their own. So does the same person from another address, unless both addresses are known as one WayAI account's.
+
 ### Telegram
 
 Send and receive Telegram messages via the [Bot API](https://core.telegram.org/bots/api).
@@ -637,6 +639,8 @@ Send and receive Telegram messages via the [Bot API](https://core.telegram.org/b
    - **Connection Name** (required): A name to identify this connection
    - **Bot Token** (required): The token from BotFather
 5. Click Save
+
+The bot answers in private chats only: what is written in a group, supergroup or channel it was added to is ignored, and nothing is sent there. To stop people adding it to groups, send `/setjoingroups` to [@BotFather](https://t.me/BotFather) and choose **Disable**.
 
 **Features:** Outbound and inbound messages, secret-token webhook signature verification (`X-Telegram-Bot-Api-Secret-Token`).
 
@@ -668,7 +672,7 @@ Your own system talks to the hub over HTTPS: it posts a message, and the hub's r
 - **`message`** needs `text` or at least one attachment (at most 20; the whole request at most 10 MiB).
 - **`external_ref`** (task hubs): the first call with a ref opens a task, later calls continue it, and once that task ends the same ref opens a new one. Refs are per connection. On a chat hub it does not choose the conversation.
 - **`conversation_id`** continues that conversation instead (not with `external_ref`); an ended one answers `409 conversation_ended`. One that is unknown or not this sender's answers `400`, the same either way.
-- **`user`** is the person the message is from, by your system's id, kept per connection. A chat hub requires it (`422 user_required`) and keeps one active conversation per user. On a task hub, leave it out to send as the connection itself.
+- **`user`** is the person the message is from, by your system's id, kept per connection. Only `id` says who they are: `name` and `email` are kept as their details, and an `email` someone in the hub already has does not make them that person. A chat hub requires it (`422 user_required`) and keeps one active conversation per user. On a task hub, leave it out to send as the connection itself.
 - With neither `external_ref` nor `conversation_id`, each task-hub call opens a new task.
 - **`client_message_id`** makes retries safe: a repeat returns the first `message_id` and is not answered again. With it a failed store answers a retryable `503`; without it, `400`.
 

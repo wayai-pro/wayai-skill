@@ -206,8 +206,9 @@ export` and `wayai bases import run` ([records.md](records.md#bulk-import)).
 A base keeps its records in WayAI (a **built-in base**, the default) or in the customer's own Postgres on
 Neon (a **Postgres base**), only where WayAI has turned that on for the organization: elsewhere a create
 and a connect are refused. **It is an early preview, for invented data only.** It can be created and its
-preview connected, and an agent of a preview hub can call its tools that only read. `wayai push`,
-`wayai bases promote` and the record, file and toolset commands do not work on it.
+preview connected, its tables, access and tools are published from files, and an agent of a preview hub can call
+its tools that only read. **To build one, read [postgres-bases.md](postgres-bases.md)**: it goes from nothing to an
+agent that answers. `wayai bases promote` and the record, file and toolset commands do not work on it.
 
 ```bash
 wayai bases create <base-id> --name "<Display Name>" --storage postgres [--preview-name <slug>]
@@ -215,6 +216,9 @@ wayai bases connect <base-id>--dev --neon     # makes the database at Neon and c
 wayai bases connect <base-id>--dev            # with a database that is there: asks for the login, masked; or --login-stdin
 wayai bases connect <base-id>--dev --for-changes   # then the second login, the one that pushes
 wayai bases connection <base-id>--dev         # the connection and the published tools, never the login
+wayai push bases/<base-id>--dev               # rehearses the files in the database, shows it, asks, publishes
+wayai pull bases/<base-id>--dev               # the files that are live
+wayai bases reset <base-id>--dev [-y]         # deletes every record of the preview, and loads the invented ones again
 wayai bases disconnect <base-id>--dev [-y]    # cuts it off and erases the login WayAI holds
 ```
 
@@ -234,15 +238,16 @@ wayai bases disconnect <base-id>--dev [-y]    # cuts it off and erases the login
   in a chat. Pushing takes a second login, of the role `wayai_publish` and the same database: `--for-changes` reads
   it the same way, on a base that is connected. Connecting again forgets it.
 - **WayAI asks the database what it is before keeping the login.** It is refused, and the login erased, unless
-  WayAI's kernel (the access code installed in the database) is there in version 5 or 6, on Postgres 18.7 or a
+  WayAI's kernel (the access code installed in the database) is there in version 5, 6, 7 or 8, on Postgres 18.7 or a
   later 18, and was installed as a preview's.
 - **Its tools in a hub.** Give a preview hub's **Base Toolset** connection the toolset `tools`, the one
   every Postgres base has, and bind it to the preview base
   ([`../connections.md`](../connections.md#base-toolset)). A tool sync then asks the database for its
   published tools and their arguments. A tool that writes says "Changes records in the base." at the start
   of its description. A production hub and an organization connection cannot be bound to one yet.
-- **Which calls are served.** Only an agent's call of a tool that only reads, while it answers one person's own
-  message, sent in the WayAI app by that person signed in, with nobody else in the conversation. Every other
+- **Which calls are served.** An agent's call of a tool that only reads, while it answers one person's own
+  message, sent in the WayAI app by that person signed in, with nobody else in the conversation; and, by hand,
+  such a tool [as an invented person](postgres-bases.md#call-a-tool-as-an-invented-person). Every other
   call is refused before it is sent, nothing is read or changed, and no approval is asked for it: a tool that
   writes, an agent on a person's own AI plan, a message from another channel, a voice call, a page, an automation, a delegated or routed task, a
   consult and an eval. A tool the sync did not record as only reading counts as one that writes: sync again
