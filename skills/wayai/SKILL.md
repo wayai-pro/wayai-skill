@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.930
+version: 7.0.940
 description: |
   Set up and run WayAI, where AI agents and people serve customers and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -150,10 +150,10 @@ What the organization holds is never in a hub's files: a hub reaches it by name,
 
 | Type | Conversations | Channels | For |
 |------|---------------|----------|-----|
-| `chat` | one per person | WhatsApp, Instagram, email, Telegram, app, API | person-centered: support, sales |
+| `chat` | one per person (per channel with a Postgres base) | WhatsApp, Instagram, email, Telegram, app, API | person-centered: support, sales |
 | `task` | many per person | WhatsApp, email, Telegram, app, API | task-centered: invoices, approvals |
 
-On a `task` hub, an email opens a task, and its sender's replies continue it while it is open; each WhatsApp or Telegram message opens its own task, a reply included; an API call opens a task by its `external_ref`, and a later call with the same ref continues it while it is open ([API Channel](references/connections.md#api-channel)). One ongoing conversation per person needs `chat`; work on objects or tasks, `task`. Adding a channel: [Channels](#channels).
+On a `task` hub, an email opens a task, and its sender's replies continue it while it is open; each WhatsApp or Telegram message opens its own task, a reply included; an API call opens the task of its `external_ref`, or continues it while open ([API Channel](references/connections.md#api-channel)). One ongoing conversation per person needs `chat`; work on objects or tasks, `task`. Adding a channel: [Channels](#channels).
 
 ## AI Modes & the Conversation Model
 

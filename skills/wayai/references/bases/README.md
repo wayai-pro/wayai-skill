@@ -207,7 +207,7 @@ A base keeps its records in WayAI (a **built-in base**, the default) or in the c
 Neon (a **Postgres base**), only where WayAI has turned that on for the organization: elsewhere a create
 and a connect are refused. **It is an early preview, for invented data only.** It can be created and its
 preview connected, its tables, access and tools are published from files, and an agent of a preview hub can call
-its tools that only read. **To build one, read [postgres-bases.md](postgres-bases.md)**: it goes from nothing to an
+its tools, those that change records too. **To build one, read [postgres-bases.md](postgres-bases.md)**: it goes from nothing to an
 agent that answers. `wayai bases promote` and the record, file and toolset commands do not work on it.
 
 ```bash
@@ -238,24 +238,34 @@ wayai bases disconnect <base-id>--dev [-y]    # cuts it off and erases the login
   in a chat. Pushing takes a second login, of the role `wayai_publish` and the same database: `--for-changes` reads
   it the same way, on a base that is connected. Connecting again forgets it.
 - **WayAI asks the database what it is before keeping the login.** It is refused, and the login erased, unless
-  WayAI's kernel (the access code installed in the database) is there in version 5, 6, 7 or 8, on Postgres 18.7 or a
-  later 18, and was installed as a preview's.
+  WayAI's kernel (the access code installed in the database) is there in version 5 to 9, on Postgres 18.7 or a
+  later 18, and was installed as a preview's. Tools that change records need version 9: below it they are refused,
+  and `wayai bases connect <preview-id> --neon` offers the upgrade of a database it made.
 - **Its tools in a hub.** Give a preview hub's **Base Toolset** connection the toolset `tools`, the one
   every Postgres base has, and bind it to the preview base
   ([`../connections.md`](../connections.md#base-toolset)). A tool sync then asks the database for its
   published tools and their arguments. A tool that writes says "Changes records in the base." at the start
   of its description. A production hub and an organization connection cannot be bound to one yet.
-- **Which calls are served.** An agent's call of a tool that only reads, while it answers one person's own
+  A `chat` hub with such a connection keeps one open conversation per person on each channel, not one in all.
+- **Which calls are served.** An agent's call of a tool, while it answers one person's own
   message, sent in the WayAI app by that person signed in, with nobody else in the conversation; and, by hand,
-  such a tool [as an invented person](postgres-bases.md#call-a-tool-as-an-invented-person). Every other
-  call is refused before it is sent, nothing is read or changed, and no approval is asked for it: a tool that
-  writes, an agent on a person's own AI plan, a message from another channel, a voice call, a page, an automation, a delegated or routed task, a
+  a tool [as an invented person](postgres-bases.md#call-a-tool-as-an-invented-person). Every other
+  call is refused before it is sent, nothing is read or changed, and no approval is asked for it: an agent on a person's own AI plan, a message from another channel, one in a conversation an automation moved to another channel, a voice call, a page, an automation, a delegated or routed task, a
   consult and an eval. A tool the sync did not record as only reading counts as one that writes: sync again
   after a change in the base.
 - **What each person sees** is decided by the base, by who they are and the values they hold:
   `wayai access explain` shows both ([access.md](access.md#wayai-access-explain)). An answer names what was left out, and why.
-- **An approval rule that holds such a read refuses it**: the call can't be made later, when nobody is asking.
-- **A call with no answer is told as unknown**, never as done or not done, and is not sent again by itself.
+- **An approval rule holds a call as it holds any other tool's.** Approved, it is made once, for the person whose message
+  asked for it. It is not made when somebody else has written in the conversation since, an automation has moved it to another channel, or the
+  person may no longer make it.
+- **A change is never made twice.** WayAI gives each one an id and writes it down before it sends it, and the base does one id
+  once. When no answer comes, WayAI asks again under the same id. Still without one, the agent is told that it is
+  not known, never done or not done, and so is the team. The agent finds out by making exactly the same call again,
+  within a day and in the same conversation. When an approval rule holds that call by then, it is not sent and nobody is
+  asked: look for the change in the base. The same call of a tool marked `irreversible` goes to your team instead. A read without an answer is asked once more.
+- **After a change that was made**, the same call again in the same turn is refused as already done, unless the agent asks for
+  [another copy](../agents/custom-tools.md#if-the-agent-repeats-a-call); in a later turn it is a new change.
+- **What a change answers** says how many records it changed, and names up to 50 of them.
 - **Read what the sync warns about.** It names a column the base limits records by that is no dimension of
   the organization, or for which the hub has no value (those tables will give nothing), each role that has
   `all` on such a table, and tools an agent still has that the base no longer does. It also compares the

@@ -368,7 +368,7 @@ Notes:
 
 ### Code sandbox (all LLM connectors)
 
-Lets the agent run code with the sandbox native tools, `bash`, `copy_to_sandbox`, `copy_from_sandbox` and `run_list` (add them under the agent's tools; see [Native Tools › Code Sandbox Tools](native-tools.md#code-sandbox-tools)). With them the agent edits the files customers send (spreadsheets, Word and PowerPoint documents, PDFs and images), and the documents of its Base Toolset, through Python libraries the sandbox already has, with no network needed: WayAI copies each file in and out, and a document goes back through the toolset with its version check. The sandbox is a disposable Linux container: the conversation's, or the agent's own (`sandbox_scope`, below). It starts on the first command, keeps its files between commands, and ends after 10 minutes without use, 60 minutes in all, or when the conversation closes. The next command then starts a new one with the files under `/workspace` from the last save (made at the end of each turn that ran a command, and when a sandbox stops), but nothing that was running (see [Native Tools › bash](native-tools.md#bash) for what is kept).
+Lets the agent run code with the sandbox native tools, `bash`, `copy_to_sandbox`, `copy_from_sandbox` and `run_list` (add them under the agent's tools; see [Native Tools › Code Sandbox Tools](native-tools.md#code-sandbox-tools)). With them the agent edits the files customers send (spreadsheets, Word and PowerPoint documents, PDFs and images), and the documents of its Base Toolset, through Python libraries the sandbox already has, with no network needed: WayAI copies each file in and out, and a document goes back through the toolset with its version check. The sandbox is a disposable Linux container: the conversation's, or the agent's own (`sandbox_scope`, below). It starts on the first command, keeps its files between commands, and ends after 10 minutes without use, 60 minutes in all, or when the conversation closes. The next command then starts a new one with the files under `/workspace` from the last save ([hub data](#hub-data-and-the-internet) aside; made at the end of each turn that ran a command, and when a sandbox stops), but nothing that was running (see [Native Tools › bash](native-tools.md#bash) for what is kept).
 
 | Setting | Values | Default | Effect |
 |---|---|---|---|
@@ -392,10 +392,21 @@ Under `allowlist` or `web`, one sandbox may make up to 1,000 requests and send u
 
 Notes:
 - **Who can use it**: only the pilot and copilot tracks' responders (`pilot`, `pilot_specialist`, `copilot`, `copilot_specialist`) can hold the sandbox tools; background, advisor, consultant and voice agents cannot.
-- **One network setting per sandbox**: the sandbox runs under one network setting for its whole life. When an agent with a different setting runs a command or copies a file in (after a transfer, or once the setting changes), it starts over as a new sandbox with the `/workspace` files kept, so nothing started under one setting reaches the network under another. Copying a file out reads the running sandbox whatever the setting. So agents sharing the conversation's sandbox need the same network setting, or a command from one ends the sandbox and starts a new one, without what it was running.
+- **One network setting per sandbox**: the sandbox runs under one network setting for its whole life. When an agent with a different setting runs a command or copies a file in (after a transfer, or once the setting changes), it starts over as a new sandbox with the `/workspace` files kept ([hub data](#hub-data-and-the-internet) aside), so nothing started under one setting reaches the network under another. Copying a file out reads the running sandbox whatever the setting. So agents sharing the conversation's sandbox need the same network setting, or a command from one ends the sandbox and starts a new one, without what it was running.
 - **Each agent sandbox is its own container**: it counts toward the organization's limit on running sandboxes beside the conversation's (a conversation whose agents run their own sandboxes holds several at once), and it ends with the conversation.
 - **Billing**: a command runs inside the agent's turn, so its time is the turn's time, billed like any tool's; a sandbox waiting between turns is not billed.
 - Each command runs for at most 9 minutes (2 by default) and never past the turn's own time limit; long output keeps only its first and last parts.
+
+#### Hub data and the internet
+
+While the hub's `sandbox_internet_hub_data` is off, the default ([Hub settings](../hub-and-agent-yaml.md)), hub data does not enter a sandbox under `allowlist` or `web`:
+
+- **Hub data** is a base's documents, the results files of lists, and any file made in a sandbox that held either. So is a file whose origin WayAI does not know, such as one copied out of a sandbox before this rule, or one an agent sent. What the customer or the team attached, the agent's skills, and what code downloads are not hub data.
+- `copy_to_sandbox` refuses such a file, copying nothing, and says why. The agent still reads it with its other tools.
+- Saved `/workspace` files that hold hub data are not brought back under `allowlist` or `web`: the sandbox starts empty, and the agent is told. This happens when an agent without network shares the conversation's sandbox with one that has it, when an agent's `sandbox_network` is widened, and when the setting is turned off again. What the new sandbox saves then replaces the earlier files, so results worth keeping are copied out first with `copy_from_sandbox`.
+- A hub that needs both gives the work with hub data to an agent with `sandbox_network: none`, and the work on the internet to another agent with `sandbox_scope: agent`.
+- **Whatever the setting**, a list's results file is read, copied or sent only in a turn for the people the list was made for, or for the team. A turn for someone else, such as an unverified sender writing into the conversation, is refused it.
+- **What this does not stop**: an agent can type a value it has read into a command. Give an agent that must not send data out `sandbox_network: none`.
 
 ### Performance (all LLM connectors)
 

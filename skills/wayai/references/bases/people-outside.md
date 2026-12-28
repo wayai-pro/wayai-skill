@@ -1,0 +1,307 @@
+# People outside your staff
+
+Open this when patients, families, suppliers or drivers shall see and change their own records in a
+[Postgres base](postgres-bases.md). It says how the files name such people, what each of them reaches, and what a
+push refuses. Read the guide of Postgres bases first.
+
+## Table of Contents
+- [What works today](#what-works-today)
+- [The idea](#the-idea)
+- [The clinic](#the-clinic)
+- [Who reaches what](#who-reaches-what)
+- [The new words](#the-new-words)
+- [Traps](#traps)
+- [Rules that work by a link](#rules-that-work-by-a-link)
+- [When a call is refused](#when-a-call-is-refused)
+
+## What works today
+
+- **You can push the files below to a preview**, and the examples of the push run as such people.
+- No real person can be connected to a record yet, and no page or automation can call a tool of a Postgres base.
+- A person of `people.yaml` from outside, or with `links`, cannot be played by hand (`--as`) yet. Only the examples of a
+  push run as them.
+- Somebody new cannot make a record for themself yet, such as the first visit of a new patient. Your staff makes it.
+- The database needs version 9 of WayAI's kernel. An older one refuses the new words as unknown: run
+  `wayai bases connect <base>--dev --neon` again, which upgrades it and keeps every record.
+
+## The idea
+
+**One record stands for a person: their card.** Ana's card is her row in `patients`. WayAI keeps which account is
+connected to which card, and gives it with each call. The database then shows Ana the records that name her card, and
+no others. A name or a phone number in a message connects nobody.
+
+**A word says what somebody is**: `patient`, `parent`, `driver`. A word leads to a table of cards and gives a role. One
+person can have several cards: a mother has her own and those of her children.
+
+**A level says how sure WayAI is who writes.** `message`: the message came from the connected account, so whoever holds
+that phone passes. `app`: they are signed in to the WayAI app. What opens at `message` opens at `app` too.
+
+## The clinic
+
+Patients book and cancel visits by chat or on a page, for themselves and for their children. Results open only in the
+app, and only through a link that the clinic's team made.
+
+`tables/001_clinic.sql`
+
+```sql
+create table patients (
+  id text primary key default gen_random_uuid(),
+  name text not null,
+  phone_said text,
+  origin text not null default 'staff'
+);
+create table slots (
+  id text primary key default gen_random_uuid(),
+  doctor text not null,
+  starts_at timestamptz not null,
+  booked int not null default 0 check (booked <= 1)
+);
+create index on slots (starts_at, id);
+create table visits (
+  id text primary key default gen_random_uuid(),
+  patient_id text not null references patients,
+  slot_id text not null references slots,
+  status text not null default 'booked' check (status in ('booked', 'cancelled')),
+  seats int not null default 1,
+  note text
+);
+create index on visits (patient_id);
+create index on visits (slot_id);
+create table results (
+  id text primary key default gen_random_uuid(),
+  patient_id text not null references patients,
+  title text not null,
+  body text not null
+);
+create index on results (patient_id);
+
+-- Counts the visits of everybody, whoever books: so free_times is true, and no time is booked twice.
+select sor_rule.kept_total('visits', 'seats', 'slot_id', 'slots', 'booked', 'status', '{booked}');
+```
+
+`tables.yaml`
+
+```yaml
+patients: { whose: { patients: id } }             # a record of it stands for a person
+visits:   { whose: { patients: patient_id } }
+results:  { whose: { patients: patient_id } }
+slots:    { shared: true }                        # everybody reads all of it, so no names in here
+```
+
+`access.yaml`
+
+```yaml
+links:
+  patient: { to: patients, role: family, by_teams: [Reception], find: find_patients, more_people: team, rest_after: 400 days }
+  parent:  { to: patients, role: family, by_teams: [Reception], find: find_patients, more_people: team, rest_after: 400 days }
+people:
+  Reception: { role: reception }
+  Doctors: { role: doctor }
+roles:
+  anyone:
+    tools: [free_times]
+  family:
+    tools: [my_people, my_visits, book_visit, cancel_visit, my_results]
+    sees: { patients: { started: message }, visits: { started: message }, results: { linked: app } }
+    changes: { patients: { started: message }, visits: { started: message } }
+  reception:
+    tools: [free_times, find_patients, day_list, book_visit, cancel_visit]
+    sees: { patients: all, visits: all }
+    changes: { patients: all, visits: all }
+  doctor:
+    tools: [day_list, write_result]
+    sees: { patients: all, visits: all, results: all }
+    changes: { results: all }
+  reminder:
+    tools: [day_list]
+    sees: { patients: all, visits: all }
+agents:
+  clinic/front-desk: { tools: [free_times, my_people, my_visits, book_visit, cancel_visit, my_results], serves: [patient, parent] }
+apps:
+  clinic/my-visits: { tools: [free_times, my_people, my_visits, book_visit, cancel_visit, my_results], serves: [patient, parent] }   # a page for users
+  clinic/desk: { tools: [free_times, find_patients, day_list, book_visit, cancel_visit, write_result] }                              # a page for the team
+automations:
+  clinic/visit-reminder: { role: reminder }
+```
+
+`people.yaml`
+
+```yaml
+ex_rosa: { kind: staff, teams: [Reception], values: {} }
+ex_drlee: { kind: staff, teams: [Doctors], values: {} }
+ex_ana: { kind: outside, links: { patient: [{ id: ex_p1, by: team, level: app }] } }
+ex_mia: { kind: outside, links: { patient: [{ id: ex_p2, by: team, level: message }], parent: [{ id: ex_p3, by: team, level: message }] } }
+ex_new: { kind: outside }
+```
+
+`tools/book_visit.sql`
+
+```sql
+-- about: Books a free time for a patient.
+-- arg slot text: the id of the time, from free_times
+-- arg for_whom text?: the id of the patient, from my_people or find_patients. Left out: the person asking, when they are the only one
+-- uses: patients, visits, slots
+-- changes
+create function tools.book_visit(args jsonb) returns jsonb language plpgsql as $$
+declare who text := args ->> 'for_whom'; made text;
+begin
+  if who is null then
+    if (select count(*) from (select 1 from crm.patients limit 2) p) <> 1 then raise 'Say for which patient.'; end if;
+    select id into who from crm.patients;
+  end if;
+  insert into crm.visits (patient_id, slot_id) values (who, args ->> 'slot') returning id into made;
+  return jsonb_build_object('visit', made);
+end $$;
+```
+
+`examples/book_visit.yaml`
+
+```yaml
+- { as: { agent: clinic/front-desk, bound: {}, for: [ex_ana] }, args: { slot: ex_s2 } }
+- { as: { app: clinic/my-visits, bound: {}, for: [ex_mia] }, args: { slot: ex_s2, for_whom: ex_p3 } }
+- { as: { app: clinic/desk, bound: {}, for: [ex_rosa] }, args: { slot: ex_s2, for_whom: ex_p2 } }
+```
+
+The other tools are ordinary ones, as in [the sales base](postgres-bases.md#a-complete-example). `my_visits` reads
+`crm.visits` without asking whose they are: the database gives it only those of the person asking.
+
+## Who reaches what
+
+| Who asks | Reaches |
+|---|---|
+| Ana, by chat, connected to her card | Her visits. Of her results: nothing, and the answer says that they need the app |
+| Ana, in the app, connected by Reception | Her visits and her results |
+| Mia, with her own card and her son's | Both, together. `book_visit` asks for which of the two |
+| Somebody with no card | `free_times`, and nothing else |
+| Reception | Every patient and visit, no result |
+| Rosa of Reception, who is a patient too | Each tool by the one role that has it. When both have it, the call asks which is meant, and nothing runs until it is said |
+| The automation `clinic/visit-reminder` | What the role `reminder` sees, for nobody |
+
+**One role decides in each call. Roles are never added.** A person who is a clerk and a driver acts as one of them.
+
+## The new words
+
+**`tables.yaml`**
+
+- `whose: { patients: patient_id }` says that `patient_id` holds the card of the person whose record it is. The card's own
+  table writes `whose: { patients: id }`.
+- A table can name several kinds of card: `whose: { suppliers: supplier_id, drivers: driver_id }`. One of them is
+  enough to open a record.
+- The column is `text`, and a real link: `patient_id text not null references patients`. The card's id is text, unique, and
+  random: `id text primary key default gen_random_uuid()`. A number from a counter is refused: after a
+  restore it would be given again, and an old link would open the record of somebody new.
+- A child writes `parent` as before, and a shared table names nobody.
+
+**`access.yaml`**
+
+- `links` names the words. `to` is the table of the cards, `role` the role they give (without it, the role with the word's
+  own name). `by_teams` are the teams that may connect somebody, `find` the tool with which they find the card: it only
+  reads, and their role has it.
+- For later, when WayAI connects people: `more_people` (`admin`, or `team`: who adds a second account to a
+  card), `rest_after` (`400 days`: a link rests when the account was silent for so long), `checks` (`desk`, `call_back`,
+  `write_back`, `chat`: how a team may check who somebody is), `unseen: at_once` (see the next line).
+- On its first day a link that a team made opens only the tables that the team's role sees **whole**: `all`, or `parent` of
+  such a table. A teacher who sees their own marks cannot open those of other teachers at once. With `unseen: at_once`
+  everything opens at once.
+- A role of people outside says `{ started: message }`, `{ linked: app }` or `parent`. `linked` counts only links that a
+  team made after a check, `started` also what the person made themself. The level is `message` or `app`.
+- `serves: [patient, parent]` on an agent or a page opens it to people with these words. **Without `serves` it is for your
+  staff alone**, and customers as before.
+- `anyone` is the role of every person outside, connected or not. It has only `tools`, and all tables of those are `shared`.
+- `apps` can name a page, `hub/page`: the hub by its name, and the page by its short name. `automations` gives an
+  automation, `hub/automation`, a role of its own. The hub is a preview that is bound to the base, as for an agent.
+- **A new name changes nothing in the base.** When a team, a hub or an automation is renamed, what is live goes on
+  working. The next push refuses the old name: write the new one, and the same line stays.
+- **What is deleted leaves a line that nobody can use**, until you push without it. A page is known by its hub and its
+  short name: a new page with the same short name in the same hub gets the line of the old one.
+- A team and people outside never have the same role.
+
+**`people.yaml`**: `kind: outside`, with `links` as WayAI would send them. An example with such a person is for that person alone.
+
+**Read `who_may` before you publish.** The push says there in plain words who comes to read what, such as "message: whoever
+holds the phone, or takes over the number, reads: patients, visits", and which team can open what it does not see itself.
+**These lines and the warnings of a push help you to read your files. They prove nothing:** they know the ready-made rules
+and some common traps. What a tool answers, and what it says when it refuses, is for you to check.
+
+## Traps
+
+- **A table with `by` is closed to people outside** until the hub holds "every value" of it: a school's `marks` with
+  `by: [class]` answers a parent with nothing when the hub holds only class 4b.
+- **What your staff writes about a person goes into a table of its own**, with `{ linked: app }` or for no outside role at
+  all. Whoever sees a record sees every column that a tool returns.
+- **A shared table has no names in it.** `free_times` shows free times, not who has the others.
+- **"Already used" can tell a secret.** When people outside write to a table with a unique rule, a refusal can tell them that somebody
+  else has the same value. The push warns of it, unless they see every record behind the rule.
+- **A card's id is given once.** No tool can choose or change it, nor can a trigger or a rule: name the other columns in
+  your `insert`, and the database gives a random one after your last trigger has run. Read it from a trigger that runs
+  after the insert, or with `returning id`. Show the id of a card only where somebody needs it.
+- **Old links outlast your files.** If a file in `tables/` changes ids or makes the table anew, if a word leads to another
+  table, or if a word that you took away comes back, an old link could open the record of somebody else. The push
+  warns of these. It cannot see that a file gave the names of two people to each other's records.
+- **Whose a record is changes only for somebody who sees every owner,** those it had and those it would have. The owners are
+  the cards in its `whose` columns, or in those of its `parent`. This holds for your staff and for pages too, wherever a
+  table has `whose`. A driver who does not see the supplier cannot change `driver_id` on that supplier's delivery, but can
+  still say that it has arrived. A tool that changes such a column names the tables of all these cards in `uses`.
+- **People outside set your side of a record once.** The staff owner, the team and the columns in `by` can be written on a
+  new record; on one that exists only your staff changes them.
+- **"Take an open job" is a request.** A driver may not make a job theirs that they cannot see. Show what is open in a
+  `shared` table without names (`openings`), give drivers a tool that writes a record of their own (`requests`, with
+  `whose: { drivers: driver_id }` and a link to the opening), and let your staff accept it with a tool that changes the job.
+- **A rule in `rules.yaml` sees every record, so it can give one to somebody else.** Read each one with care, and any
+  trigger that fills a `whose` column by itself.
+- **A role should see what it changes.** A change that says no "where" reaches records that the role may change and not
+  see. The push warns of such a role.
+- **A number can tell what others have:** a kept total, a credit limit, a number that counts on. The push asks about each
+  one that people outside can meet, unless they see all the records behind it. For free places in `slots` it is what you want.
+- **No tool may ask the server for its own counts** (`pg_class`, `pg_stat_…`, sizes, `ctid`): they count the records of everybody.
+- **An error must not tell what is there.** Say the same for a record that is not there and for one that is not theirs, as
+  `cancel_visit` does: "There is no such visit."
+
+## Rules that work by a link
+
+Orders name their customer, a credit limit counts them, and the customer goes to another seller. The first seller may still
+have an old order, and could learn from the limit what the customer orders now. So **in a base with `links` the push refuses a
+credit limit, a kept total or a unique rule that works by a link to a record that can come to somebody else**. There are
+three ways out:
+
+- **Make that record the `parent`**: `orders: { parent: customers, link: customer_id }`. The orders then go along with their
+  customer, and whoever sees the customer sees them all. A seller of a single order no longer sees it for being its seller. Not
+  for bookings that count the places of an event: as children of the event, they would follow its host and no longer the customer.
+- **An order with lines, and a total of them:** a child goes one level deep, so the lines follow the customer too. Let their link
+  to the order carry the customer along, and the database itself keeps the two together:
+
+  ```sql
+  alter table orders add unique (id, customer_id);
+  create table lines (
+    id text primary key default gen_random_uuid(),
+    customer_id text not null references customers,
+    order_id text not null,
+    price numeric not null,
+    foreign key (order_id, customer_id) references orders (id, customer_id)
+  );
+  create index on lines (customer_id);
+  create index on lines (order_id, customer_id);
+  select sor_rule.kept_total('lines', 'price', 'order_id', 'orders', 'amount');
+  ```
+
+  with `lines: { parent: customers, link: customer_id }`. Write it just so: no column that may be empty or is computed, no
+  `on update` or `on delete`, no `deferrable`, `not valid` or `not enforced`. An order that has lines then stays with its
+  customer. For another customer, write a new order.
+- **Keep the rule on a record that nobody can give away**, such as a table where only the id says who sees it. This fits only
+  where whoever sees one order of a customer may know the sum of all: a limit that several sellers share tells each of them what
+  the others sold.
+
+A unique rule may name such a link when it also has the one column in it that says who sees the records: `unique (customer_id,
+event_id)`, where nothing but `customer_id` limits the bookings. With a seller beside it, others may see some of the same customer's records.
+
+Two things the push cannot see. A trigger that copies a part of a link into another column, with a unique rule on that
+column, tells the same: leave such copies out of unique rules. And when a tool changes a code or an id that other records
+name, a refusal tells that there is one: let no tool of people outside change it.
+
+## When a call is refused
+
+| Code | Means |
+|---|---|
+| `not_linked` | This person is connected to no record that this tool works on. It never says whether one exists |
+| `which_word` | Two different roles of this person have the tool. `words` lists them: ask the person, and call again with `as` and a new id |
+| `not_allowed` | The agent, the page or the role does not have the tool, or it serves only the staff |

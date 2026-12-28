@@ -251,7 +251,8 @@ is told anything:
   lost.
 
 It never runs when the look-up's tool no longer only reads or the agent no longer holds it, when the call has no value
-for one of its arguments, or when the call's answer came back. It waits at most 10 seconds in a chat hub, where someone
+for one of its arguments, or when the call's answer came back. Nor for a tool of a
+[Postgres base](../bases/README.md#postgres-bases): that base settles its own calls, by the id of each. It waits at most 10 seconds in a chat hub, where someone
 may be waiting for the answer, and 30 seconds in a task hub, and never into the last 90 seconds of the turn, which are
 kept for the agent's answer. It is an ordinary call of the look-up's tool, inside the turn.
 
@@ -268,9 +269,9 @@ of its own, or a turn was interrupted. For 24 hours, in the whole conversation:
 | What the tool is | What happens to the same call |
 |------------------|-------------------------------|
 | A read, or `replay_override: rerun` | It is sent. |
-| A write with an `idempotency_header` | It is sent with the first call's key, which your API recognizes as the repeat. |
+| A write with an `idempotency_header`, or of a [Postgres base](../bases/README.md#postgres-bases) | It is sent with the first call's key, which your API or the base recognizes as the repeat. |
 | Any other write, a tool not known to only read, or `replay_override: reconcile` | It is refused, with the values to look up and the agent's tools of the same connection that can do it. Once one of them has answered, the agent can send the call again with `confirm_repeat: true` among its arguments. When the agent has no such tool, the call stays refused, and the agent is told to say so or hand the conversation to a person. |
-| `irreversible: true` | It is not sent, and the conversation goes to your team. |
+| `irreversible: true`, whatever else it is | It is not sent, and the conversation goes to your team. |
 
 **The first call took effect**, earlier in the same turn: a call that is not a read or
 `replay_override: rerun` is not sent again, and the answer says so. The agent makes one more on purpose with

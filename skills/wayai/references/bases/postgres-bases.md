@@ -19,8 +19,10 @@ connected, and which calls WayAI serves: [README.md](README.md#postgres-bases).
 ## What works today
 
 - **Only a preview, only with invented data.** Nothing can be pushed or promoted to the production base yet.
-- **An agent can only read.** You can write, rehearse and publish a tool that changes records, and its
-  examples run at every push. An agent's call of it is refused for now.
+- **An agent can read and change records**, for the one person whose message in the WayAI app it answers. A change
+  is made at most once, and an approval rule can hold it ([README.md](README.md#postgres-bases)).
+- **People outside your staff**, such as patients or suppliers: a push takes who they are and what they reach, and its
+  examples run as them. No real one can be connected yet: [what works today](people-outside.md#what-works-today).
 - **Evals do not reach these bases yet.** Prove a tool with its examples, and
   [call it by hand as an invented person](#call-a-tool-as-an-invented-person).
 
@@ -73,7 +75,7 @@ connection string or a key: no step needs one in the chat.
 7. **Give the agent the tools.** `wayai sync-mcp --hub <hub> --connection "<name>"` reads the published
    tools; read what it warns about. Assign them to the agent with `keep_in_history: true`
    ([why](#instructions-for-the-agent)), push the hub, and sync once more. Then
-   [call each tool that only reads by hand](#call-a-tool-as-an-invented-person), as each person of `people.yaml`, and
+   [call each tool by hand](#call-a-tool-as-an-invented-person), as each person of `people.yaml`, and
    read the answers: an example proves that a call works, not what it answers.
 8. **Ask the agent in the WayAI app**, signed in as somebody on one of the teams. If an answer lacks something,
    `wayai access explain --hub <hub> --agent <agent> --user <user>` says what the base knows of that person.
@@ -381,18 +383,22 @@ hub and that agent may reach.
 
 - **Before the first call:** bind the hub, push, run `wayai bases reset`, and sync the hub's tools (steps 4 to 7). Without the reset the
   preview has no records, and an invented customer reaches none.
-- **`--as` takes a name of the `people.yaml` that is live**, not of your local file: push first. Nobody else can be played, a real
+- **`--as` takes a name of the `people.yaml` that is live**, not of your local file: push first. A person of
+  `kind: outside`, or one with `links`, cannot be played yet: only the examples of a push run as them. Nobody else can be played, a real
   person never.
 - **`--agent`** names the agent when `access.yaml` names several of this hub, written as in that file: `--agent sales/assistant`. The call
-  does not check that the agent was given the tool in the hub, and an approval rule does not hold it.
-- **Only tools that read, only on a preview.** A tool that changes records is refused, as an agent's call of it is.
+  does not check that the agent was given the tool in the hub.
+- **Only on a preview.** A tool that changes records changes the preview's: `wayai bases reset` puts the invented ones back.
+- **An approval rule does not hold it.** When one holds the tool for agents, the command says so before anything is sent, and asks.
+  In a script it stops unless you add `--yes`: add it only after the person said yes.
+- **The call id it prints** is for the same call alone, on the same base: another person, tool or argument under it is refused.
 - **Who may:** whoever may push the base and change the hub, with their own `wayai login`. An API token is refused.
 - The base's history shows the invented person as the one asking, and in the call's id who really asked. Each call counts as an agent's
   call does. One person can make 30 a minute.
 
 | Exit code | Means |
 |---|---|
-| 0 | Done. If its answer was lost it says so: call again for one |
+| 0 | Done. If its answer was lost it says so. Call a read again for one; never a change, which would be made a second time |
 | 1 | Refused: something must be mended, and it says what |
 | 3 | Nothing was changed; try again later |
 | 5 | Not known whether it ran: run the command it prints, which has the call's id and never runs it twice |
@@ -423,6 +429,7 @@ number the same length.
   with a team's id, and `by` the columns that hold values of a dimension: **column and dimension have the same name**.
 - `parent` and `link`: a child is as visible as its parent, one level deep. A line of an order's line links to the order.
 - `shared: true` opens the table to everybody with a tool on it, customers too.
+- `whose` names the record that stands for a person outside your staff: [people outside your staff](people-outside.md).
 
 **`access.yaml`** is the only file that grants. It names no values: who holds `south` is set in WayAI.
 
@@ -430,11 +437,13 @@ number the same length.
 - `own_team` is the team whose line gave the role. A team has one role, so a rep and their manager need different
   teams, and a person on two teams has both roles. When somebody moves, take them off the old team.
 - `all` looks at no values: **somebody whose role says `all` sees every region**, whatever they hold.
-- For the role `customer` write `customer`, and `parent` for a child table. `all`, `own_team` and a column under `by` are
+- For the role `customer` write `customer`, and `parent` for a child table. `all`, `own`, `own_team` and a column under `by` are
   refused. It gets `shared` tables too.
 - `agents` and `apps` only narrow. A tool must be in the person's role and in the agent's line.
 - **A hub with no value for a dimension reaches nothing** in the tables limited by it. Give the hub a value or
   "every value"; a preview hub uses its production hub's values.
+- `links`, `serves`, `automations`, `{ linked: app }` and the role `anyone` are for
+  [people outside your staff](people-outside.md): patients, families, suppliers.
 
 **`people.yaml`** invents people for the examples and for [calls by hand](#call-a-tool-as-an-invented-person): `kind: staff` with `teams` and `values`, or `kind: customer` with
 `contact`, the id of a record in `seed.sql`. Give them ids of your own such as `ex_rep`. The id of a real person is refused.
@@ -450,7 +459,8 @@ records it needs go into `seed.sql`. An example proves that the call works, not 
 **`rules.yaml`** lists the trigger functions that must see every record, whoever asks, such as a check against double
 booking. Leave the file out until you have one: such a function passes all limits. Ready-made rules need no
 line there: write `select sor_rule.gapless_number('invoices', 'number');` and the like in a table file.
-`sor_rule.kept_total` and `sor_rule.credit_limit` need a real link: `contact_id text references contacts`.
+`sor_rule.kept_total` and `sor_rule.credit_limit` need a real link: `contact_id text references contacts`. Only these
+lines make the triggers of a ready-made rule: a push refuses a trigger of yours that runs a function of `sor_rule` itself.
 
 **A function in `rules.yaml` does its whole work itself.** A push refuses in it:
 
@@ -495,6 +505,27 @@ person may see, and refuses a change of any other. Its first lines are what the 
   apart from the others, or say in `about` that it finds parts.
 - **Say in words what failed**: `raise 'There is no such deal, or this person may not change it.'` The agent reads it.
 - **One call is one transaction.** If the tool raises, or one record is refused, none of it happened.
+- **No `merge into`**, in a tool, a function or a rule: a push refuses it, since it could show a record that somebody else was
+  given at that moment. Write `update`, or `insert … on conflict … do update`.
+- **A text in quotes with a backslash before a quote** (`'\'`) is refused, since a setting decides where it ends. Write
+  `E'\\'`.
+- **Two calls at the same moment.** Until it ends, a call that writes under a parent (the deal of a note), or that says anew
+  whose a record is, holds that parent or that person's record, so that nobody gives it to somebody else meanwhile. Others
+  that write there come after it, and take up the places of the base while they wait. So a slow tool should not hold a
+  record that many use. A record that nobody can give away is never held, nor is what another link names (a branch, a
+  product).
+  Where a tool writes under several, let it take them in the order of their ids. Two calls that wait for each other are found
+  after a second: one is undone whole, with the code `40P01`, and WayAI sends it once more by itself.
+- **A link is written by the tool or by a trigger, not computed** (`generated always as`), where it, or what it is computed
+  from, stands in a unique rule, or where it leads to a parent with `whose`. A computed one is filled in too late for
+  anybody to look at it. The push refuses one to such a parent. One in a unique rule it warns of, and refuses in a base for
+  people outside your staff.
+- **An old record can name somebody else's by now:** the invoice of a customer who went to another seller. Where a credit
+  limit, a kept total or a unique rule works by that link, whoever has the old invoice can work out what the next seller's
+  invoices add up to, or change the total. The push warns of each such rule. The way out is to make the customer the `parent`
+  of the invoice, which then goes along. A base for people outside your staff [must take it](people-outside.md#rules-that-work-by-a-link).
+- **Whoever gives a record away because nothing is in it locks it first**: `perform 1 from crm.deals where id = … for update;`,
+  then look, then change the owner. Without the lock a call that ran at that moment can still put something there.
 - **Changing many records:** `update … where` skips, without an error, each record that this person may not see or change.
   Compare the two numbers, and refuse or say "8 of 10 changed", as `move_deals` does.
 - **A customer reads what a tool answers.** A tool in the role `customer` returns no internal note and no staff id. An answer
@@ -526,6 +557,7 @@ A reset deletes these rows: write them again after it. This is no way to run a r
 |---|---|
 | This is not a team of the organization | Write the exact name of an organization team, or its id. Not a hub's own team, and not a person: make a team of that one person |
 | No agent of a hub that this base is bound to has this id or name | Bind the hub's connection to the base first. Then write one of the names it lists |
+| No page, or no automation, of a hub that this base is bound to is called so | The same: bind the hub first, then write one of the names it lists |
 | WayAI takes no more requests from you for now | Wait as long as it says, then run the same command again. Exit code 3: nothing was changed; 5: run it again to learn whether the push is live |
 | The tool … has no example | Every tool needs one, run on `seed.sql` |
 | It has the tool …, but may neither see nor change … | Give the role the table under `sees`, or take the tool from it |

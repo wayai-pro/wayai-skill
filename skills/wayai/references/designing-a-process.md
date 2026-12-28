@@ -83,6 +83,38 @@ The script writes `/workspace/stock.jsonl`, one line a product (`{"sku": "A-100"
 
 **When the rows come from the agent's own reads**, a [`run_script`](agents/native-tools.md#run_script) script can hand the list to `run_list` itself, with its rows in place of a file: it reads the records, builds the rows, and calls `fns.run_list({ tool, rows, key, expected_rows })`, once. Open `run_list` to code (`{ name: run_list, callable_from_code: true }`) beside the tool's `run_over_list: true` and `callable_from_code: true`. Such a list is never sent within its turn: it goes on after the turn, so plan for the customer to hear the end later, as step 6 sets ([From a script](agents/native-tools.md#run_list)).
 
+**A spreadsheet whose rows need a look-up** (the customer's id for each tax number) takes both, and the model retypes no value. Teach the route in the instructions:
+
+1. `copy_to_sandbox` the attachment, by the path its message names, and `bash` turns the sheet into rows, one JSON object a line, and prints the count.
+2. `copy_from_sandbox` keeps `rows.jsonl` with the conversation and answers its `path`, the one a script reads. A CSV or JSON attachment needs neither step, a script reads it as it came, except one with a single line past 60,000 characters (a JSON export often is one line).
+3. One `run_script` script reads the rows, looks them up in batches, and hands the list to `run_list`:
+
+```js
+const path = 'conversation/rows_1767225600000.jsonl'; // as copy_from_sandbox answered it
+const rows = [], ids = new Map();
+for (let from = 1, total = 1; from <= total; from += 300) { // one read holds at most 60,000 characters
+  const page = await fns.read_file({ path, view_range: [from, from + 299] });
+  rows.push(...page.text.split('\n').filter(Boolean).map((line) => JSON.parse(line)));
+  total = page.total_lines;
+}
+const keys = [...new Set(rows.map((row) => row.tax_id))];
+for (let i = 0; i < keys.length; i += 200) {
+  const found = await fns.find_customers({ tax_ids: keys.slice(i, i + 200) });
+  if (found.meta.truncated) throw new Error('more matches than one answer holds');
+  for (const customer of found.data) {
+    if (ids.has(customer.tax_id)) throw new Error(`two customers have ${customer.tax_id}`);
+    ids.set(customer.tax_id, customer.id);
+  }
+}
+const missing = rows.filter((row) => !ids.has(row.tax_id)).map((row) => row.order);
+const ready = rows.filter((row) => ids.has(row.tax_id))
+  .map((row) => ({ external_id: row.order, customer_id: ids.get(row.tax_id), amount: row.amount }));
+await fns.run_list({ tool: 'save_order', key: 'external_id', rows: ready, expected_rows: rows.length - missing.length });
+return { rows: rows.length, missing };
+```
+
+`find_customers` is a [query Action](bases/toolsets.md#parameters-timezone-and-limit) with an `Array(String)` parameter and `limit: 200`, the most rows one call answers: look up at most 200 keys a call, and stop when an answer says `truncated`, since a row it left out would read as not found. A list takes at most 300 rows, and a script hands over one: past that, run the script again for the next rows. Give the agent `list_files` too, so it can find an attachment, or a file it kept, whose path it no longer has.
+
 ## 3. Make a second run harmless
 
 The same file arrives twice, a turn is interrupted, a person asks again. Give each item a **stable id** made from the input (an invoice number, employee plus receipt), built by the script and never invented by the model, and save it as the record's `external_id`. A create with no `external_id` always adds a new record.

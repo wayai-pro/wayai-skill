@@ -892,13 +892,12 @@ the hub.
   for holds `$person`, or, on a turn for no one, the agent does. A team member's message or consult in a
   customer's conversation is not shown as a turn of its own: it is
   [customer-facing](#customer-facing-calls), whatever the agent's role.
-- **Whom a call would name on a Postgres base.** An agent of a preview hub can call the tools of one that
-  only read ([Postgres bases](README.md#postgres-bases)). For a person, the last lines show whom a call for their own message in the app would name
+- **Whom a call would name on a Postgres base.** An agent of a preview hub can call the tools
+  of one ([Postgres bases](README.md#postgres-bases)). For a person, the last lines show whom a call for their own message in the app would name
   there: their person id, as a staff member (with the ids of their organization teams) or a customer. It
-  names nobody when they stand under more than one person id, when theirs is on the deny list, or when
-  WayAI cannot confirm they are still a member of the organization (if they are, an organization admin can
-  add them again). A linked id does not count here when it is a contact this hub does not see, or is on the
-  deny list. Someone invited to a hub team by email who has not accepted yet may be named as staff on the
+  is always their own person id: an id they are linked to is not named there. It names nobody when their own is on the
+  deny list, or when WayAI cannot confirm they are still a member of the organization (if they are, an organization admin can
+  add them again). Someone invited to a hub team by email who has not accepted yet may be named as staff on the
   call, while explaining them, as anyone but themselves, says customer.
 - **Which values that call would carry.** What the hub and the agent together let anybody reach comes with
   every call, and a staff member comes with their own values from one source, the first that applies:
