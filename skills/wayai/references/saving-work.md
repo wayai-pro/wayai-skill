@@ -44,7 +44,7 @@ For **Save and send** and **Save only**, when a change is on the test version an
 
 1. On no branch (`git branch --show-current` prints nothing), a commit could be lost: `git switch -c wayai/<topic>` first.
 2. Take only the files this session changed. What a pull or push rewrote counts, and so does the `AGENTS.md` you updated; for a renamed folder, both the old path and the new one. Leave out a file that held someone else's uncommitted changes before you started, and say so in the report.
-3. `git add` those files, then read `git diff --cached -- <files>`, new files whole, for a key, a password or a customer's data. Found one: `git reset -q -- <file>`, leave it out of step 4, and tell the person.
+3. `git add` those files, then read `git diff --cached -- <files>`, new files whole, for a key, a password or an end user's data. Found one: `git reset -q -- <file>`, leave it out of step 4, and tell the person.
 4. `git commit -m "<message>" -- <files>`. The message says what changed, why, and what the test showed.
 
 One finished change, one commit. Never `git add -A`, even where a command's output suggests it; never amend or rewrite a commit, skip a hook (`--no-verify`), or commit in the middle of someone's merge or rebase.

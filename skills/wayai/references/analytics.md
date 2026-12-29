@@ -286,7 +286,7 @@ Everything non-additive stays conversation-only: counts, durations, response tim
    ```
    Operations are *unchanged* by this filter — background rows carry zero — so only the cost and token sums move.
 
-   **One kind of background work is NOT in this decomposition.** A monitor on a synchronous trigger (`user_message`) runs inside the customer's turn and writes no message row of its own, so its tokens appear in neither the filtered nor the unfiltered figure. Its spend is recorded per run on the conversation's own monitor audit rows, not in the message rollup — so on a hub that uses one, the provider bill rises without either figure moving.
+   **One kind of background work is NOT in this decomposition.** A monitor on a synchronous trigger (`user_message`) runs inside the end user's turn and writes no message row of its own, so its tokens appear in neither the filtered nor the unfiltered figure. Its spend is recorded per run on the conversation's own monitor audit rows, not in the message rollup — so on a hub that uses one, the provider bill rises without either figure moving.
 5. **`connection_id` names the LLM connection only.** TTS/STT/container spend rides the same row, so attributing cost to a credential means netting the media terms out of `cost_usd_total`.
 6. **In a join, bound `message.created_at`** — and only that one. `conversation.created_at` is when the conversation *opened*, not when the spend happened, and the join is inner, so a chat conversation opened 60 days ago and closed yesterday would have all of its in-window spend dropped from the result, silently.
 

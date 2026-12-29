@@ -20,7 +20,7 @@ An agent connection (Beta) that answers each hub admin on that person's own Clau
 
 - Only a hub admin, for a message they wrote themselves in the WayAI app. An organization admin adds themselves to the hub first.
 - Only while nobody else has written in the conversation. After that, start a new one.
-- Never a customer channel, a call, an automation, a follow-up or Copilot.
+- Never an end-user channel, a call, an automation, a follow-up or Copilot.
 
 If the computer is off, signed out or at its plan's limit, a card says so. No other model answers and nothing is queued: fix it, then send the message again.
 
@@ -51,7 +51,7 @@ own_plan_evals:                # see Evals
   connection: anthropic
 ```
 
-Refused: a customer channel in the hub, app access for a channel's users (`channel_user_app_access`), an experiment that moves an agent onto or off this connection, and turning an existing connection into this one or back.
+Refused: an end-user channel in the hub, app access for a channel's users (`channel_user_app_access`), an experiment that moves an agent onto or off this connection, and turning an existing connection into this one or back.
 
 ## Personal hub
 

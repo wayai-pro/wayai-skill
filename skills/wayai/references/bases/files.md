@@ -159,7 +159,7 @@ connected to the toolset, and holding both `list_files` and `read_file`, reads t
 `data/<file-type>/<path>` with those two tools, and writes them there with `write_file` and `edit_file`
 through the toolset's `put`, when it holds those too ([native-tools.md](../agents/native-tools.md#skill--file-tools)).
 A customer-facing agent reads every file of a file type marked `shared: true` so, and of any other only a file an
-owning link holds from a record it reads; never mark a file type holding one customer's files shared
+owning link holds from a record it reads; never mark a file type holding one end user's files shared
 ([Customer-facing calls](access.md#customer-facing-calls)).
 A toolset's relationship `list` tool answers a file linked to a record as a node with its `path` and
 `get_tool`, the toolset's `get` tool whose folder holds it, when the file lies in the folder of one of

@@ -9,6 +9,7 @@ connected, and which calls WayAI serves: [README.md](README.md#postgres-bases).
 - [From nothing to an agent that answers](#from-nothing-to-an-agent-that-answers)
 - [A complete example](#a-complete-example)
 - [Push, pull and reset](#push-pull-and-reset)
+- [Rehearse a change of production](#rehearse-a-change-of-production)
 - [Call a tool as an invented person](#call-a-tool-as-an-invented-person)
 - [The rules of each file](#the-rules-of-each-file)
 - [Writing tools](#writing-tools)
@@ -18,8 +19,8 @@ connected, and which calls WayAI serves: [README.md](README.md#postgres-bases).
 
 ## What works today
 
-- **Only a preview, only with invented data.** The production base cannot be connected yet, and nothing can be pushed or
-  promoted to it: [what is planned for it](README.md#a-production-base).
+- **Only a preview, only with invented data.** The production base cannot be connected yet, and nothing can be published
+  to it: [what is planned for it](README.md#a-production-base).
 - **An agent can read and change records**, for the one person whose message in the WayAI app it answers. A change
   is made at most once, and an approval rule can hold it ([README.md](README.md#postgres-bases)).
 - **People outside your staff**, such as patients or suppliers: a push takes who they are and what they reach, and its
@@ -43,6 +44,7 @@ Some things only the person does, and the agent stops and asks for them:
 | Say yes to a push, after the agent has told what it changes, what it deletes and who may do what | Step 6 |
 | Say yes to a reset, after the agent has told that every record of the preview is deleted | Step 6 |
 | Ask the finished agent something in the WayAI app, and judge the answer | Step 8 |
+| Run `wayai bases connect sales --neon` for the production base, sign in to Neon for it, and answer its questions | [Once WayAI opens production](README.md#a-production-base) |
 
 **The agent adds `--yes` only after the person said yes to that very step**, and never asks for a password, a
 connection string or a key: no step needs one in the chat.
@@ -376,6 +378,30 @@ itself: a push, a dry run, a reset, a call by hand and an agent's calls in other
 WayAI keeps the text of the files that are live and of your last rehearsal, a dry run's too, comments included.
 **Write nobody's real name, email or phone number in a file, comments included.**
 
+## Rehearse a change of production
+
+Once WayAI opens production bases, `wayai bases promote <base-id> --dry-run` answers whether the files that are live on the preview would work on the
+real records. It runs them on a short-lived copy of the production database, undoes them, and publishes nothing.
+
+- **What goes.** The files that are live on the preview, never your local ones: push first. Without `seed.sql`, `people.yaml` and `examples/`. Teams, agents, pages
+  and automations become those of production; one that is not published yet is a warning: publish the base first, then its hub. A base with several previews takes `--from <preview-id>`.
+- **What it says.** Passed or failed, the file, a sentence on why, whether no, some or many records change, and how many seconds the calls of the
+  base wait. Never what the database said, since that can hold an end user's record: what is deleted is kept for the admins of the base. Don't write a file that tries to get a record out.
+- **Good for 24 hours**, and for the last rehearsal only. A Neon project runs one at a time, and 20 in 24 hours.
+- **The person signs in** (`wayai login`): an API token cannot rehearse.
+
+| It says | Do |
+|---|---|
+| The change takes more than 5 seconds | Split it. For another type in a large table: a new column, filled in parts, then let the tools use it |
+| The tool … is used by a hub that is published | Publish both names, then the hub with the new one, then take the old one away |
+| A tool does not fit the tables of production | An older tool uses a column that is gone: change the tool |
+| It would take away values that the history does not have | Two files: one empties, a later one deletes |
+| The preview and production run different versions of the kernel | Bring the older one up to date with the newest CLI |
+| Records in production break a rule, or are there twice | The preview's records are invented. Look in your own database, and mend the records or the file |
+| Nobody knows | Neither passed nor failed: run it again in a few minutes |
+
+Exit codes: 0 passed; 1 failed or refused, mend it; 3 no result, run it again later; 5 not known.
+
 ## Call a tool as an invented person
 
 ```bash
@@ -467,6 +493,26 @@ number the same length.
 - `links`, `serves`, `automations`, `{ linked: app }` and the role `anyone` are for
   [people outside your staff](people-outside.md): patients, families, suppliers.
 
+**A toolset** is a named list of tools at the top of `access.yaml`. It saves writing the same tools in many lines:
+
+```yaml
+toolsets:
+  sales: [find_deals, get_deal, deals_summary]
+
+roles:
+  rep:
+    toolsets: [sales]                             # the tools of sales, and these two
+    tools: [add_note, move_deals]
+```
+
+- A role has the tools of its `toolsets` and of its `tools` together. On a line of `agents` or `apps` a toolset only limits, as
+  `tools` does there. Such a line says `tools`, `toolsets` or both, but no toolset beside `tools: as_person`.
+- **Keep tools that change records out of a toolset that readers use.** A tool added to a toolset goes to every role, agent and
+  page that names it. The push lists each of them: `roles.rep.tools: now also find_contacts, through toolset sales.`
+- The role `customer` and the roles of people outside your staff list their tools one by one.
+- A toolset lists tools, never another toolset. Its name is no tool's and no word of these files, such as `tools` or `customer`.
+- The hub's connection still gets every tool of the base: toolsets change nothing there.
+
 **`people.yaml`** invents people for the examples and for [calls by hand](#call-a-tool-as-an-invented-person): `kind: staff` with `teams` and `values`, or `kind: customer` with
 `contact`, the id of a record in `seed.sql`. Give them ids of your own such as `ex_rep`. The id of a real person is refused.
 
@@ -553,7 +599,7 @@ person may see, and refuses a change of any other. Its first lines are what the 
 - **A customer reads what a tool answers.** A tool in the role `customer` returns no internal note and no staff id. An answer
   also names the tables that were left out, and why, with their names in the database.
 
-**Which customer is which contact.** Today nothing in WayAI links a real customer to their record in the
+**Which customer is which contact.** Today nothing in WayAI links a real end user to their record in the
 base. For a trial with invented data only, the database's owner can write the link by hand, one row for each
 person, in Neon's SQL editor: `insert into sor.customer (id, contact_id) values ('<person id>', '<contact id>');`.
 A reset deletes these rows: write them again after it. This is no way to run a real base, and it will be replaced.
@@ -571,7 +617,7 @@ A reset deletes these rows: write them again after it. This is no way to run a r
   next turn, and takes back answers that were right.
 - **Give it room**: at 2,048 tokens for an answer, a list of 50 records is cut in the middle. Use 4,096.
 - Tell it to name what an answer leaves out ("I see only your own deals"), to take numbers from a tool and
-  never count, and to tell a customer no names of tables and no ids.
+  never count, and to tell an end user no names of tables and no ids.
 
 ## When something is refused
 
@@ -585,6 +631,8 @@ A reset deletes these rows: write them again after it. This is no way to run a r
 | Migration … would lose records or values | Empty the column or table in one file, delete it in a later one |
 | … writes the table … anew, and its records do not say the same | Make a new column and fill it, in place of another type for the old one |
 | It has the tool …, but may neither see nor change … | Give the role the table under `sees`, or take the tool from it |
+| The toolset … does not exist | List it under `toolsets` at the top of `access.yaml`. A single tool stands under `tools` |
+| There is a tool called … too | Give the toolset a name that no tool has |
 | Another version is live | `wayai pull`, or `--over-live` if you mean it |
 | This person is not in the people.yaml that is live | Write one of the names it lists, or add the person and push |
 | The access.yaml that is live names several agents of this hub | Add `--agent` with one of the names it lists |

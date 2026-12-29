@@ -112,7 +112,8 @@ x-access:
 **Checked at config write and at promotion.** The list must be non-empty and each entry well formed
 (no other keys) — a dimension entry, a [person entry](#person-entries) or `{ shared: true }`; the
 record type must be native (`sources: []`), since a source-backed type's rows are
-upstream, where nothing filters them. A refused write answers
+upstream, where nothing filters them; the one declaration it may hold is
+[`{ shared: true }` alone](#a-shared-source-backed-type), which filters nothing. A refused write answers
 `Invalid x-access`, listing each problem. A promotion is refused for any of them, including one
 production already holds. `x-access` promotes like any other schema key.
 
@@ -157,17 +158,17 @@ json_schema:
 
 **Person ids.** A person field holds **person ids**: `prs_` followed by 52 letters and digits, one per
 WayAI account and organization. The same person has a different id in each organization, so two
-organizations' bases cannot tell they are the same person, and an id never changes. Customers and team
+organizations' bases cannot tell they are the same person, and an id never changes. End users and team
 members get ids the same way. An organization admin gets each person's id:
 
 - in the app, beside each organization member (Settings → Organization), each hub admin and each team
   member who accepted their invite (the hub's Users tab), a button that copies it;
-- in the app, in a conversation's user context, its customer's id when WayAI can prove who the customer
+- in the app, in a conversation's user context, its end user's id when WayAI can prove who the end user
   is ([Person links and the deny list](#person-links-and-the-deny-list)), with a copy button;
 - in [`wayai access explain`](#wayai-access-explain), for the person explained.
 
 The app shows a person id to no one but an organization admin. Write a record's person fields from these ids. A hub agent is told
-the ids of the team members its call is for (below), never a customer's.
+the ids of the team members its call is for (below), never an end user's.
 
 **What a hub agent is told: the people its call is for.** On a [call for team members](#person-entries), every
 answer of a hub agent's toolset tool — a refusal included — names the person id of each person the call is
@@ -185,10 +186,10 @@ for, under the key `wayai_persons`, beside the answer's own keys:
   |---|---|
   | Their own conversation with the agent (the app, or a channel that verifies them) | `requester` |
   | A scheduled follow-up in their own conversation | `requester` |
-  | Their message in a team conversation with no customer | `originator` |
+  | Their message in a team conversation with no end user | `originator` |
   | An eval run they started (no person declared) | `originator` |
-  | Their message in a consult thread they opened, in a conversation with no customer | `originator` |
-  | A turn in a consult thread they opened that no message of theirs started (a consultant answering, a schedule), in a conversation with no customer | `initiator` |
+  | Their message in a consult thread they opened, in a conversation with no end user | `originator` |
+  | A turn in a consult thread they opened that no message of theirs started (a consultant answering, a schedule), in a conversation with no end user | `initiator` |
   | A task delegated from a call for them | `delegator` |
   | Their message in a delegated task's conversation | `originator`, beside the task's `delegator` entries |
 
@@ -203,10 +204,10 @@ for, under the key `wayai_persons`, beside the answer's own keys:
 - Each person's own id — never their person links' —, also for a person holding
   [`$person`](#every-persons-records-person). A person with no id (an unredeemed team invite) is not named,
   and an answer naming no one carries no `wayai_persons`.
-- **Never on a [customer-facing call](#customer-facing-calls)**: a customer-facing agent's, any call with a
-  customer in the turn (a team member consulting in a customer's conversation included), an eval run
-  declaring persons, a task delegated from such a call. Its answers name no one, so neither a customer's
-  id nor a team member's can be repeated to a customer.
+- **Never on a [customer-facing call](#customer-facing-calls)**: a customer-facing agent's, any call with an
+  end user in the turn (a team member consulting in an end user's conversation included), an eval run
+  declaring persons, a task delegated from such a call. Its answers name no one, so neither an end user's
+  id nor a team member's can be repeated to an end user.
 - Only a toolset tool's answer: neither a hub page's nor the `data/` file mount's. A call refused before
   WayAI works out whom it is for — its tool no longer in the connection's catalog, a toolset it can no longer
   reach — names no one.
@@ -239,11 +240,11 @@ number, linked to their earlier identity, reaches the records naming either id, 
   above. A person whose set would hold more (someone linked 16 times before the cap was 15) and who does not
   hold `$person` reaches none of a type's records on that hub until one link is removed.
 - A link or a denial reaches the next call; a turn already running sees it within a minute.
-- A customer WayAI cannot prove (no id, [above](#person-entries)) has no person set: links never stand in
+- An end user WayAI cannot prove (no id, [above](#person-entries)) has no person set: links never stand in
   for one.
 
 - **From the conversation view.** In the WayAI app, an organization admin opening a conversation's user
-  context sees its customer's person id and links, when the customer is a person WayAI can prove
+  context sees its end user's person id and links, when the end user is a person WayAI can prove
   ([above](#person-entries)), and can link them there: when someone back on a new number has lost their
   earlier one, check who they are outside the conversation (a call, a document), paste the earlier person id
   (from that person's earlier conversation) or their contact id, check whom it names, confirm the check,
@@ -281,15 +282,15 @@ customer-facing. In `enforce`:
 
 - **A call reads a record when every person it is for is named in one of the type's person fields** (one id
   of a list field is enough), or holds [`$person`](#every-persons-records-person). With two people on a turn
-  (a team member consulting in a customer's conversation, say), a record naming only one of them is not
-  reached: the customer reaches their own records, and nobody reaches a third person's. Dimension entries
+  (a team member consulting in an end user's conversation, say), a record naming only one of them is not
+  reached: the end user reaches their own records, and nobody reaches a third person's. Dimension entries
   still hold beside them.
 - **Every person's records:** when every person the call is for holds `$person` (or, on a turn for no
   one, such as a hub automation's, when the agent does), the call reads every record of the type. A turn
-  for no one whose agent does not hold it reaches none of them. A conversation's customer never holds
-  `$person`, nor does the person using a user page, so a call in a customer's conversation, or from a user
+  for no one whose agent does not hold it reaches none of them. A conversation's end user never holds
+  `$person`, nor does the person using a user page, so a call in an end user's conversation, or from a user
   page, never reads every person's records.
-- **A person WayAI cannot prove reaches nothing:** a customer who wrote by email or the API, or whose
+- **A person WayAI cannot prove reaches nothing:** an end user who wrote by email or the API, or whose
   conversation has no message of theirs on a verified channel, is a person with no id, and a call for them
   reaches none of the type's records.
 - **Every read follows them:** `get`, `list`, a relationship `list` and a reference (`x-fk`) to a record;
@@ -322,7 +323,7 @@ people and those meant to reach every person's records hold `$person`.
 #### Person writes
 
 With person entries in `enforce`, a call (above) writes a record of the type only as the people it is for
-allow — a customer-facing call's customer included, who adds only their own ids. A person field's ids are judged one by one, against what the field held before:
+allow — a customer-facing call's end user included, who adds only their own ids. A person field's ids are judged one by one, against what the field held before:
 
 - **Adding** an id a field did not hold: every person the call is for must hold that id — it is one of
   their own ids — or hold `$person`. With a team member holding `$person` beside another person, the
@@ -350,53 +351,53 @@ reference to a record that does not exist. Linking or unlinking a record changes
 allowed when the call reads the record. A composite holds every step to these rules and rolls back as a
 whole, and so does `batch` ([`batch` under an access set](#batch-under-an-access-set)). File writes stay refused on the base.
 
-**The owner field is filled with the conversation's customer.** On a hub agent's
-[customer-facing call](#customer-facing-calls) in a conversation with a customer, and on a
-[user page](../pages.md#user-pages)'s call, whose customer is the person using it, a `create` that leaves out
-the field marked `owner` gets the customer's id (below: their person id, or their one linked contact; as one
+**The owner field is filled with the conversation's end user.** On a hub agent's
+[customer-facing call](#customer-facing-calls) in a conversation with an end user, and on a
+[user page](../pages.md#user-pages)'s call, whose end user is the person using it, a `create` that leaves out
+the field marked `owner` gets the end user's id (below: their person id, or their one linked contact; as one
 value, or a list holding it on a list field),
 then is held to the rules above like an id the call named: beside a team member who does not hold
-`$person`, such a `create` is refused. So a new customer's first record needs no lookup: the agent creates it
+`$person`, such a `create` is refused. So a new end user's first record needs no lookup: the agent creates it
 and leaves `owner` out.
 
 - **Only a new record is filled.** An update, and a `create` keyed onto a record that already exists (a full
-  replace), fill nothing, so a returning customer's records are never re-owned. A `create` that names the
+  replace), fill nothing, so a returning end user's records are never re-owned. A `create` that names the
   owner field keeps what it names.
-- **Only on a customer-facing call.** When the conversation's customer is an organization member, a hub
+- **Only on a customer-facing call.** When the conversation's end user is an organization member, a hub
   admin or a hub team member, an agent that is not customer-facing, such as a copilot, answering them makes a
   [call for team members](#person-entries) (the `requester` rows of *What a hub agent is told*, above): it
-  names no customer, so its `create` must name `owner` itself. `wayai send-message` writes as you, so with
+  names no end user, so its `create` must name `owner` itself. `wayai send-message` writes as you, so with
   your own staff account a copilot's `create` that leaves `owner` out is refused for naming no one. To test
   the fill, write as an account that is not staff on the hub, or run an
   [eval declaring `person:`](../evals.md#declare-the-persons-person).
-- **Whose id:** the contact the customer is [linked](#person-links-and-the-deny-list) to, when they are
+- **Whose id:** the contact the end user is [linked](#person-links-and-the-deny-list) to, when they are
   linked to exactly one contact the hub sees; otherwise their own person id (links to earlier person ids
-  never change it). A task delegated from a customer's conversation fills it the same way, for that
-  customer; an eval run declaring persons on a preview hub, with the first id it declares.
-- **Nothing is filled** for a customer WayAI cannot prove (by email or the API, say), who writes none of the
+  never change it). A task delegated from an end user's conversation fills it the same way, for that
+  end user; an eval run declaring persons on a preview hub, with the first id it declares.
+- **Nothing is filled** for an end user WayAI cannot prove (by email or the API, say), who writes none of the
   type's records anyway, on a [call for team members](#person-entries), on a team page's call but the one
   below, or with a [token bound to persons](#tokens-bound-to-persons): name the person the record belongs to.
 
 **Writing a person's records from a team page.** A team page's call, a hub's or an app's, is for the person
 using it alone ([What a person entry does today](#person-entries)): it reads and writes what they reach.
 
-- **Opened over a conversation**, a hub's team page fills the owner with that conversation's customer, for a
+- **Opened over a conversation**, a hub's team page fills the owner with that conversation's end user, for a
   person holding [`$person`](#every-persons-records-person): a `create` that leaves out the field marked
-  `owner` gets the customer's id, chosen as on an agent's call (above). The reception desk that took over a
-  customer's conversation books their appointment and leaves `owner` out. Only when all of these hold:
+  `owner` gets the end user's id, chosen as on an agent's call (above). The reception desk that took over an
+  end user's conversation books their appointment and leaves `owner` out. Only when all of these hold:
   - the page is opened on web from the conversation's header, as for a [`summary` note](../pages.md#the-manifest),
     and the person using it may write through it ([Who Sees a Team Page](../pages.md#who-sees-a-team-page));
-  - they may send in that conversation as a team member, and their message would reach the customer without
+  - they may send in that conversation as a team member, and their message would reach the end user without
     anyone's approval: the conversation is this hub's, not ended, not an eval run, and its contact is approved;
-  - WayAI has proven who the customer is (they wrote on a channel that vouches for them, as an agent's call
+  - WayAI has proven who the end user is (they wrote on a channel that vouches for them, as an agent's call
     requires);
   - every person the call is for holds `$person`.
 
   Otherwise nothing is filled. The fill never widens what the call reaches: it holds only an id the person
   using the page could name themselves, it fills only a new record's omitted owner field, and what the call
   reads and every other write stay theirs. An update, and a `create` naming the owner, are as above.
-- **Anywhere else** (an app's page, a page opened from no conversation, a person without `$person`, a
-  customer WayAI cannot prove), nothing is filled: the page names the people of a record it creates for
+- **Anywhere else** (an app's page, a page opened from no conversation, a person without `$person`, an
+  end user WayAI cannot prove), nothing is filled: the page names the people of a record it creates for
   someone else (a receptionist booking a patient's appointment by phone), and a `create` naming no one on a
   type with an `owner` is refused ([above](#person-writes)):
 
@@ -408,13 +409,13 @@ using it alone ([What a person entry does today](#person-entries)): it reads and
   - **By copying them:** read the patient's record and set the new record's `owner` field to the ids the
     patient's own `owner` field holds. Only a person holding `$person` adds ids that are not their own.
     WayAI tells a page only the id of the person using it
-    ([Knowing Who Uses the Page](../pages.md#knowing-who-uses-the-page)), never a customer's, so the ids come
+    ([Knowing Who Uses the Page](../pages.md#knowing-who-uses-the-page)), never an end user's, so the ids come
     from a record that already names them.
-- **A record naming a contact** (its contact id in a person field) reaches the customer only once their
+- **A record naming a contact** (its contact id in a person field) reaches the end user only once their
   person is [linked](#person-links-and-the-deny-list) to that contact, and only where the contact is seen.
 - **Choosing the person on the page:** a page that sets `pickers: [persons]` asks the person using it, when
-  they hold `$person`, to choose a contact or customer in WayAI's own dialog, and is answered the id to write
-  into the `owner` field, chosen as a customer's own owner fill chooses it
+  they hold `$person`, to choose a contact or end user in WayAI's own dialog, and is answered the id to write
+  into the `owner` field, chosen as an end user's own owner fill chooses it
   ([Asking the Person to Choose Someone](../pages.md#asking-the-person-to-choose-someone)).
 
 What such a page reads is in [What a person entry does today](#person-entries) and
@@ -436,6 +437,36 @@ Otherwise the write that would set it off is refused with `ACCESS_REFUSED`, nami
 **`{ shared: true }`** is an entry of its own, with no other key, at most once, beside dimension entries
 only (never beside a person or inherit entry). It opens the type to [customer-facing calls](#customer-facing-calls),
 held to its dimension entries; it changes nothing for any other call.
+
+#### A shared source-backed type
+
+A record type with an [external source](integrations.md#external-sources) may declare `x-access` only as
+exactly this, with no other entry:
+
+```yaml
+x-access:
+  - { shared: true }
+```
+
+Any other entry on it, a dimension entry beside this one included, is refused at config write and at
+promotion. The entry filters nothing, so **every customer-facing call reaches every row the source answers**,
+through whichever tools the toolset gives it. **Access per person to a source's rows is not available**: no
+entry holds an end user to their own.
+
+- **When the type holds personal data** (sign-ups, bookings, customers), give a customer-facing toolset a
+  `create` tool only, **never `get` or `list`**, and no `update` or `delete` either: both take any
+  `external_id`, and an `update` answers with the row it changed. A `create` takes no `external_id`, so it
+  reaches no existing row. For end users to read their own rows, keep them in a native record type with
+  [person entries](#person-entries).
+- **A write answers what the source answers**, through the endpoint's `field_mapping`; with no mapping, the
+  source's whole answer. Map only the fields an end user may see on every endpoint such a toolset uses.
+- **A refusal quotes the source in its message, which the agent reads**: the first 300 characters of the answer to an
+  HTTP error, or, when the source's `success_path` reads as a failure, the whole text at the source's
+  [`message_path`](integrations.md#external-sources). The answer itself and the request sent are left out for a customer-facing call.
+- A [query Action](toolsets.md#query-actions) reads no source-backed type, and a
+  [reviewed](toolsets.md#reviewed-record-types) type has no source, as for any call.
+- On a preview with [integrations disabled](config-as-code.md#eval-mode---integrations-disabled), the same
+  declaration serves the base's own seeded records to a customer-facing call.
 
 ### Inherit entries
 
@@ -491,8 +522,8 @@ person field ([Person writes](#person-writes)), judged on the record it referenc
 
 - **Setting** it (on a `create`, or changing it on an `update` — moving an appointment to another patient):
   every person the call is for who does not hold `$person` must reach the record it names, through that
-  record's own person fields or its own inherit entries (the same chain a read follows). So a customer links
-  a record only to their own, and beside a team member holding `$person` the customer must still reach it.
+  record's own person fields or its own inherit entries (the same chain a read follows). So an end user links
+  a record only to their own, and beside a team member holding `$person` the end user must still reach it.
 - **Keeping** it as it is: always allowed.
 - **Moving it off** a record, and a `delete` of a record holding one: some person the call is for must reach
   the record it referenced, unless every one holds `$person`.
@@ -502,7 +533,7 @@ person field ([Person writes](#person-writes)), judged on the record it referenc
   the record an inherit entry references, unless every one holds `$person`.
 
 A type with inherit entries only has no `owner`, so nothing is filled on a `create`: name the record it
-belongs to (a customer's agent names the customer's own patient record). Refusals are `ACCESS_REFUSED` (403),
+belongs to (an end user's agent names the end user's own patient record). Refusals are `ACCESS_REFUSED` (403),
 naming the field — save setting it to a record the call does not read (by that record's own type), which is
 answered as a reference to a record that does not exist, exactly as one naming no record is. As for any reference, every `x-fk` the record a write leaves holds must name a record the
 call reads, a kept one included: an update of a record a person reaches by a person field of its own, whose
@@ -529,7 +560,7 @@ reads them. On a base whose person entries are in `enforce`, taking the mark off
 ## Customer-facing calls
 
 A hub toolset call is **customer-facing** unless it is a [call for team members](#person-entries): its agent
-is customer-facing, a person of its turn is a hub user, everyone else or the conversation's customer, it is a
+is customer-facing, a person of its turn is a hub user, everyone else or the conversation's end user, it is a
 delegated task or an eval run declaring persons, it is a [user page](../pages.md#user-pages)'s call
 (for the person using it), or WayAI names no people on it. A call made with a
 [token bound to persons](#tokens-bound-to-persons) is customer-facing too. On every base, whatever
@@ -537,7 +568,7 @@ its record types enforce, such a call:
 
 - **Reaches two kinds of record type only:** one whose person or [inherit](#inherit-entries) entries are in
   `enforce`, by its people ([Person entries](#person-entries)), and one declaring `{ shared: true }`, every record,
-  held to its dimension entries. Every other record type — one declaring no `x-access`, dimension entries only, or
+  held to its dimension entries (a source-backed type only [with that entry alone](#a-shared-source-backed-type)). Every other record type — one declaring no `x-access`, dimension entries only, or
   person and inherit entries all in `report` — holds nothing for it: a `get` answers not found, a `list` and a search
   answer empty, a relationship `list` leaves its records out (and answers not found from one), a write
   answers as when the type or the record is not there, and a reference (`x-fk`) to one as a reference to a
@@ -656,7 +687,7 @@ class:
   of the people hold it, each other person must be named in a record for the call to reach it. Such a
   call writes those records too: with every person holding it, any record but a new one naming no one
   on a type with an `owner` (on a hub's team page opened over a conversation, such a `create` leaving the
-  owner out is filled with the conversation's customer: [Writing a person's records from a team page](#person-writes));
+  owner out is filled with the conversation's end user: [Writing a person's records from a team page](#person-writes));
   otherwise as [Person writes](#person-writes) allows.
 - It is always explicit, never automatic, not even for admins, and it is not a dimension: it counts
   against no dimension limit, and leaves every dimension as the assignment states it. An agent whose
@@ -670,9 +701,9 @@ class:
   write that gives it one is refused, and so is a role change, a `wayai push` or a `wayai publish`
   that would leave a customer-facing agent holding it. To move an agent holding it to such a role,
   remove `$person` first; a push that does both in one file writes the values first.
-- **In a customer's conversation, it never reaches past that customer.** The customer is always one
+- **In an end user's conversation, it never reaches past that end user.** The end user is always one
   of the people a turn is for, and never holds `$person`, so a call there reaches only records the
-  customer reaches too.
+  end user reaches too.
 - Set it in the app with the **Every person's records** switch where the values are edited, or, for an
   agent, as `$person` in `access_values` in `agents/<slug>.yaml`.
 - **For several people at once**, select them and turn **Every person's records** on or off: in
@@ -746,8 +777,8 @@ and they write on a verified channel again. `wayai send-message` writes on the a
 | Turn | Its set |
 |---|---|
 | A person's message in their own conversation | Hub ∩ that person's ∩ agent |
-| A team member's message or consult in a customer's conversation | Hub ∩ the team member's ∩ the customer's ∩ agent: never more than the customer's own turn reaches, because the agent answers into a conversation the customer reads |
-| A team member's send with no customer | Hub ∩ the team member's ∩ agent |
+| A team member's message or consult in an end user's conversation | Hub ∩ the team member's ∩ the end user's ∩ agent: never more than the end user's own turn reaches, because the agent answers into a conversation the end user reads |
+| A team member's send with no end user | Hub ∩ the team member's ∩ agent |
 | A turn no person started (a scheduled follow-up, a continuation) | Hub ∩ the conversation's person's, if it has one ∩ agent |
 | A consultant answering a consult thread | Also ∩ the thread's initiator's: a team member's set, or an agent initiator's values. A thread that is gone reaches nothing |
 | A hub automation with no person | Hub ∩ agent |
@@ -884,13 +915,13 @@ the hub.
 - It says when the set is customer-only (everyone else), when the person's own set reaches nothing (so every turn in their conversations does too, a team member's included), and when a preview hub was never published.
 - **The persons each call is for**, which [person entries](#person-entries) are matched against, in each
   kind of turn it covers. For a person: their message in their own conversation, where they are the
-  conversation's customer and never hold `$person`, and their message with no customer in the turn (a
+  conversation's end user and never hold `$person`, and their message with no end user in the turn (a
   team send, or a consult they start), where `$person` applies. With no person: a turn for no one (a hub
   automation's own), where only the agent's `$person` applies. For each turn: whether the call is for team
   members or [customer-facing](#customer-facing-calls) (held to the audience gate), each person's
   [person set](#person-links-and-the-deny-list) (their person id and the ids they are linked to) or `$person`, and whether the call has **full reach** — every person it is
-  for holds `$person`, or, on a turn for no one, the agent does. A team member's message or consult in a
-  customer's conversation is not shown as a turn of its own: it is
+  for holds `$person`, or, on a turn for no one, the agent does. A team member's message or consult in an
+  end user's conversation is not shown as a turn of its own: it is
   [customer-facing](#customer-facing-calls), whatever the agent's role.
 - **Whom a call would name on a Postgres base.** An agent of a preview hub can call the tools
   of one ([Postgres bases](README.md#postgres-bases)). For a person, the last lines show whom a call for their own message in the app would name

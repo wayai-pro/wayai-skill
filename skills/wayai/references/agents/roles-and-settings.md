@@ -50,7 +50,7 @@ A **conversation** is the runtime session between an end user and the hub (confi
 - `conversation_status`: `agent` (AI handles it) | `team` (human team handles it) | `ended` (closed + archived)
 - Status selects the active agent **track**: status `agent` → **Pilot** track replies to the end user through the channel; status `team` (with `copilot`/`pilot+copilot` mode) → **Copilot** track drafts suggestions the team sees in `/support`
 - Track switches: the `transfer_to_team` tool (agent → team) or a handback (team → agent): a team member's in the support UI, or on a preview hub `wayai conversations <id> handback`. `transfer_to_agent`/`consult_agent` move between agents *within* a track
-- Close paths: the agent's `close_conversation` tool, transitioning into an `isTerminalStatus` kanban status (any surface — agent or harness tool, team drag-drop, REST), the team UI, on a preview hub `wayai conversations <id> close`, or the hub's `auto_close_inactive_days`. Ended conversations are archived and listed in the Ended tab; within `conversation_retention_days` they still accept post-hoc `wayai conversations <id> annotate`
+- Close paths: the agent's `close_conversation` tool, transitioning into an `isTerminalStatus` kanban status (any surface — agent or harness tool, team drag-drop, REST), the team UI, [`send_back`](native-tools.md#send_back) or **Send back** on a task another hub sent, **Send to…** on one that came back, on a preview hub `wayai conversations <id> close`, or the hub's `auto_close_inactive_days`. Ended conversations are archived and listed in the Ended tab; within `conversation_retention_days` they still accept post-hoc `wayai conversations <id> annotate`
 
 Kanban status is orthogonal to all of this: it tracks *workflow stage* (custom slugs like `qualified`), not who is responding.
 
@@ -131,7 +131,7 @@ tools:
       target: Compliance Advisor
 ```
 
-**`transfer_to_team`** — agent-to-team handoff. Switches the conversation's `current_responder_type` to `team` (with `ai_mode: pilot+copilot`, the active track shifts Pilot → Copilot). Unlike `transfer_to_agent`, **the tool result returns to the calling agent** — so the caller writes the next user-facing message itself. The conversation lands, unclaimed, on one team: the delegation's `target`, or on a hub whose `support_model` is `account`, the customer's own team. On a conversation-based hub with a default team, a call whose team cannot hold it stays on the team it is on (the default team until someone transfers it), else goes to the default team, and to the queue only when nobody on either can answer. Only that team's members and hub admins on no team then see it and are notified. A team that has been deleted, or that has no enabled member who has joined, cannot hold it, so it goes to the hub's unassigned queue, which every team sees; so does anything still unclaimed on a team when its last such member leaves. A copilot's call, made with the conversation already on the team track, stays on the team only if the conversation is already on that team's list; otherwise it goes to that queue too, except on an account-mode hub, where it stays on the list it is on while someone on that team can answer, and on a hub with a default team, where it stays on the list it is on, else goes to the default team, and to the queue only when nobody on either can answer. The tool's result names where it landed, whichever `team_name` the call passed, so have the agent tell the customer from the result.
+**`transfer_to_team`** — agent-to-team handoff. Switches the conversation's `current_responder_type` to `team` (with `ai_mode: pilot+copilot`, the active track shifts Pilot → Copilot). Unlike `transfer_to_agent`, **the tool result returns to the calling agent** — so the caller writes the next user-facing message itself. The conversation lands, unclaimed, on one team: the delegation's `target`, or on a hub whose `support_model` is `account`, the end user's own team. On a conversation-based hub with a default team, a call whose team cannot hold it stays on the team it is on (the default team until someone transfers it), else goes to the default team, and to the queue only when nobody on either can answer. Only that team's members and hub admins on no team then see it and are notified. A team that has been deleted, or that has no enabled member who has joined, cannot hold it, so it goes to the hub's unassigned queue, which every team sees; so does anything still unclaimed on a team when its last such member leaves. A copilot's call, made with the conversation already on the team track, stays on the team only if the conversation is already on that team's list; otherwise it goes to that queue too, except on an account-mode hub, where it stays on the list it is on while someone on that team can answer, and on a hub with a default team, where it stays on the list it is on, else goes to the default team, and to the queue only when nobody on either can answer. The tool's result names where it landed, whichever `team_name` the call passed, so have the agent tell the end user from the result.
 
 - **Prompt rule:** call the tool, **then confirm** to the user ("You're now with our team — someone will help you shortly."). Do **not** pre-announce before the call.
 
@@ -231,10 +231,10 @@ settings:
 ```yaml
 settings:
   model: jev-latest             # jev-latest|jev-1.16.0|jev-1.14.0|jev-1.13.0 — a decisions model
-  image_input: false            # true sends images customers and team members attached — see below
+  image_input: false            # true sends images end users and team members attached — see below
 ```
 
-`image_input` reaches the model on an idle monitor's decision and a conversation evaluator's, with the newest images (up to 4) customers and team members attached. A `user_message` monitor, which the customer waits for, is sent one: the newest image attached to the customer's messages it judges (those since the last reply, a team member's message or a handoff), never an earlier one or a team member's, and only if it is ready within part of the monitor's few seconds; otherwise the monitor judges without it. A monitor that fires on `assistant_reply`, `manual` or `call_utterance` is sent none. Each image is resized or converted to what the model accepts; one it cannot take is left out, and the model is told how many were. The provider bills images as input tokens.
+`image_input` reaches the model on an idle monitor's decision and a conversation evaluator's, with the newest images (up to 4) end users and team members attached. A `user_message` monitor, which the end user waits for, is sent one: the newest image attached to the end user's messages it judges (those since the last reply, a team member's message or a handoff), never an earlier one or a team member's, and only if it is ready within part of the monitor's few seconds; otherwise the monitor judges without it. A monitor that fires on `assistant_reply`, `manual` or `call_utterance` is sent none. Each image is resized or converted to what the model accepts; one it cannot take is left out, and the model is told how many were. The provider bills images as input tokens.
 
 ### Reasoning / thinking by provider
 
@@ -258,14 +258,14 @@ Each provider exposes one or more reasoning controls, named to match its schema.
 
 ### File handling (all LLM connectors)
 
-A conversation's **earlier** files are announced to every agent as a text annotation naming each file by path — `[Attached files: conversation/report.pdf (Type: application/pdf, Size: 2048 bytes)]` — and never re-sent as content, in any mode, with one exception: a decisions model (OpenRouter Jev or TypeSafe) with `image_input` on is sent the newest images customers and team members attached on each idle monitor's or conversation evaluator's decision, and the newest image on the customer's messages a `user_message` monitor judges (see `image_input` above). Re-attaching them cost a download and a block of context per file on every turn, for content the agent can ask for by path in one call. The current message's own attachments are unaffected: they are always sent in full.
+A conversation's **earlier** files are announced to every agent as a text annotation naming each file by path — `[Attached files: conversation/report.pdf (Type: application/pdf, Size: 2048 bytes)]` — and never re-sent as content, in any mode, with one exception: a decisions model (OpenRouter Jev or TypeSafe) with `image_input` on is sent the newest images end users and team members attached on each idle monitor's or conversation evaluator's decision, and the newest image on the end user's messages a `user_message` monitor judges (see `image_input` above). Re-attaching them cost a download and a block of context per file on every turn, for content the agent can ask for by path in one call. The current message's own attachments are unaffected: they are always sent in full.
 
 | Setting | What it still does |
 |---|---|
 | `file_handling_mode` | No longer changes what the model receives. `metadata_only` still auto-enables `read_file` for the agent, unless the agent holds a disabled `read_file` — the one way, besides assigning the tool, to let it open a path it was told about. Not on a `user_message` monitor, which is offered no tools at all (see `trigger`). |
 | `max_attachment_size_mb` | Nothing. There is no attachment to cap. |
 
-Which agents see the annotations: the pilot/copilot track, `monitor`, and `conversation_evaluator` — the roles whose context is assembled from turn history. Three roles are not, so instructions that key on `[Attached files: …]` never match for them: `message_evaluator` (dispatched with a single synthesized instruction message), `summarizer` (reads its own synthesized message list), and `consultant` (its customer transcript is rendered by hand, text-only, into a `<customer_conversation>` frame). Any of them can still hold `read_file`: the auto-append gate is the per-agent `metadata_only` setting and carries no role check, so an evaluator configured that way gets the tool even though nothing in its context names a path. One exception to holding it and being able to USE it: a monitor on the `user_message` trigger is offered no tools, so the tool is on the agent and never reaches the model.
+Which agents see the annotations: the pilot/copilot track, `monitor`, and `conversation_evaluator` — the roles whose context is assembled from turn history. Three roles are not, so instructions that key on `[Attached files: …]` never match for them: `message_evaluator` (dispatched with a single synthesized instruction message), `summarizer` (reads its own synthesized message list), and `consultant` (its end-user transcript is rendered by hand, text-only, into a `<customer_conversation>` frame). Any of them can still hold `read_file`: the auto-append gate is the per-agent `metadata_only` setting and carries no role check, so an evaluator configured that way gets the tool even though nothing in its context names a path. One exception to holding it and being able to USE it: a monitor on the `user_message` trigger is offered no tools, so the tool is on the agent and never reaches the model.
 
 ### Pre-tool preamble delivery (all LLM connectors)
 
@@ -317,7 +317,7 @@ Notes:
 Notes:
 - A **round** is one step of the model that calls tools, whatever number it calls at once: three tools called together are one round, three called one after another are three.
 - Past the limit the turn ends without running the next calls, and its reply is the text the model wrote beside them, or else a fixed sentence in the hub's language: it reached its limit of steps, and part of the work may not be done. The team sees a notice that the limit was reached, and the conversation stays with the agent. An agent whose long jobs end that way needs a higher limit.
-- Keep the default for a customer chat. Raise it for back-office jobs that read and write many records, and prefer instructions that call tools together, which spend fewer rounds.
+- Keep the default for an end-user chat. Raise it for back-office jobs that read and write many records, and prefer instructions that call tools together, which spend fewer rounds.
 - A higher limit does not extend the turn's own time limit: a turn still running then is stopped and handed to the team. A longer turn also bills more operations for its time, uses more model tokens (each round re-sends the turn so far), and, with `deliver_preamble` on, can send a message per round.
 - A push or a save of an agent that has a connection refuses a value outside the range. One stored another way, such as in an experiment arm, runs at 50 when it is above 50, and at the default when it is not a whole number of at least 1.
 - An advisor answering `consult_agent` and a monitor on `user_message` run inside another agent's turn and always keep the default. A hosted agent's rounds are its provider's: `Claude Agent (Managed)` has no such setting.
@@ -338,18 +338,18 @@ settings:
 
 Notes:
 - WayAI counts the rows, as the agent's lists left them: a row whose outcome is unknown, one never sent, and, with `check_lists_block_on_refused`, one the other system refused. A row a later call settled no longer counts, nor a row of a list a person canceled: what it did not send is left to the team.
-- A refused close writes nothing: the agent is told what is open and how to finish it (`run_list` again with the same file, or one direct call of the same tool), or else to transfer the conversation to a person. From its second refusal in a turn it is told only to transfer. An agent without `transfer_to_team` is told instead to tell the customer that a person will close the conversation.
+- A refused close writes nothing: the agent is told what is open and how to finish it (`run_list` again with the same file, or one direct call of the same tool), or else to transfer the conversation to a person. From its second refusal in a turn it is told only to transfer. An agent without `transfer_to_team` is told instead to tell the end user that a person will close the conversation.
 - A close with no outcome is checked only when `check_lists_guarded_outcomes` names none.
 - Only the agent's own close in a native turn is checked. A person's close, a close for inactivity and a hosted agent's close are not. Every close that leaves rows open, checked or not, leaves the team a note with the counts.
 - A push or a save refuses an outcome that is not one of the hub's kanban outcomes ([kanban.md](../kanban.md#outcomes)), and a value of the wrong type. An outcome the setting already names stays when a later edit of the kanban drops it: it just never matches, and a save or push of the agent keeps it.
 
 ### When a list ends after its turn (all LLM connectors)
 
-When a list ([`run_list`](native-tools.md#run_list)) goes on after its turn, these say how the customer hears of its end.
+When a list ([`run_list`](native-tools.md#run_list)) goes on after its turn, these say how the end user hears of its end.
 
 | Setting | Values | Default | Effect |
 |---|---|---|---|
-| `list_end_turn` | `true` / `false` | `false` | When a list this agent left to go on ends, the agent gets a turn to tell the customer and finish the rows not done. |
+| `list_end_turn` | `true` / `false` | `false` | When a list this agent left to go on ends, the agent gets a turn to tell the end user and finish the rows not done. |
 | `list_end_template_id` | an approved WhatsApp template's id, at most 64 characters | none | Sent, with no variables, when such a list ends after the 24-hour window has closed. |
 
 ```yaml
@@ -359,16 +359,16 @@ settings:
 ```
 
 Notes:
-- **Off** (the default), WayAI tells the customer itself, in the hub's language: that all the items are done; how many of the total are done, and that the team will look at the rest; or, with none done, that the items could not be processed and the team will look at them. Done counts rows sent and accepted, rows accepted by an earlier list, and rows a look-up found. When one turn left several lists to go on, each message says which it is: "(list 2 of 3)". With rows not done, the conversation goes to the team.
-- **On**, the agent's turn is told how the list ended, by WayAI's count, with its results file and how to finish the rest. It runs only while that agent still holds the conversation and the channel takes a message now; otherwise WayAI tells the customer as when off. If the conversation goes to the team before the turn runs (another list's end, say), the turn is not run or billed, and the team's note says the customer was not told. A list the agent sends in that turn and leaves to go on may give it one more such turn: two in a row at most, after which WayAI tells the customer and the conversation goes to the team.
+- **Off** (the default), WayAI tells the end user itself, in the hub's language: that all the items are done; how many of the total are done, and that the team will look at the rest; or, with none done, that the items could not be processed and the team will look at them. Done counts rows sent and accepted, rows accepted by an earlier list, and rows a look-up found. When one turn left several lists to go on, each message says which it is: "(list 2 of 3)". With rows not done, the conversation goes to the team.
+- **On**, the agent's turn is told how the list ended, by WayAI's count, with its results file and how to finish the rest. It runs only while that agent still holds the conversation and the channel takes a message now; otherwise WayAI tells the end user as when off. If the conversation goes to the team before the turn runs (another list's end, say), the turn is not run or billed, and the team's note says the end user was not told. A list the agent sends in that turn and leaves to go on may give it one more such turn: two in a row at most, after which WayAI tells the end user and the conversation goes to the team.
 - Rows whose result is unknown go to a person, as WayAI's message says, unless the tool declares a look-up ([`list_lookup`](custom-tools.md#a-look-up-of-a-lost-answer)) that can settle them. Then the agent's turn is given as for any other rows not done, and its next `run_list` over the same file looks them up first.
-- **Outside the 24-hour window**, WhatsApp gets the template, and the next turn after the customer's reply is told how the list ended. With no template, on Instagram, and on email, the customer is not told and the conversation goes to the team, as it does when a message cannot be sent.
+- **Outside the 24-hour window**, WhatsApp gets the template, and the next turn after the end user's reply is told how the list ended. With no template, on Instagram, and on email, the end user is not told and the conversation goes to the team, as it does when a message cannot be sent.
 - Nothing is said when a close, a transfer, a claim, a cancel or the organization's used-up operations ended the list.
-- The team gets a note of what the customer was told. WayAI's message and the template bill nothing more than the list did; the agent's turn bills as a turn.
+- The team gets a note of what the end user was told. WayAI's message and the template bill nothing more than the list did; the agent's turn bills as a turn.
 
 ### Code sandbox (all LLM connectors)
 
-Lets the agent run code with the sandbox native tools, `bash`, `copy_to_sandbox`, `copy_from_sandbox` and `run_list` (add them under the agent's tools; see [Native Tools › Code Sandbox Tools](native-tools.md#code-sandbox-tools)). With them the agent edits the files customers send (spreadsheets, Word and PowerPoint documents, PDFs and images), and the documents of its Base Toolset, through Python libraries the sandbox already has, with no network needed: WayAI copies each file in and out, and a document goes back through the toolset with its version check. The sandbox is a disposable Linux container: the conversation's, or the agent's own (`sandbox_scope`, below). It starts on the first command, keeps its files between commands, and ends after 10 minutes without use, 60 minutes in all, or when the conversation closes. The next command then starts a new one with the files under `/workspace` from the last save (those of [another customer's turn](#one-customer-per-sandbox) and [hub data](#hub-data-and-the-internet) aside; made at the end of each turn that ran a command, and when a sandbox stops), but nothing that was running (see [Native Tools › bash](native-tools.md#bash) for what is kept).
+Lets the agent run code with the sandbox native tools, `bash`, `copy_to_sandbox`, `copy_from_sandbox` and `run_list` (add them under the agent's tools; see [Native Tools › Code Sandbox Tools](native-tools.md#code-sandbox-tools)). With them the agent edits the files end users send (spreadsheets, Word and PowerPoint documents, PDFs and images), and the documents of its Base Toolset, through Python libraries the sandbox already has, with no network needed: WayAI copies each file in and out, and a document goes back through the toolset with its version check. The sandbox is a disposable Linux container: the conversation's, or the agent's own (`sandbox_scope`, below). It starts on the first command, keeps its files between commands, and ends after 10 minutes without use, 60 minutes in all, or when the conversation closes. The next command then starts a new one with the files under `/workspace` from the last save (those of [another end user's turn](#one-end-user-per-sandbox) and [hub data](#hub-data-and-the-internet) aside; made at the end of each turn that ran a command, and when a sandbox stops), but nothing that was running (see [Native Tools › bash](native-tools.md#bash) for what is kept).
 
 | Setting | Values | Default | Effect |
 |---|---|---|---|
@@ -382,7 +382,7 @@ What each scope means:
 - **`agent` ("Agent", private to this agent)**: the agent's own sandbox in the conversation. No other agent sees its files, whatever that agent's scope, and its saved files are restored only into its own next sandbox. It has all of the agent's enabled skills. Set an agent that handles files others must not see to `agent`, such as a copilot working with internal documents its Base Toolset reaches. An agent with its own [access values](../bases/access.md#assigning-values) (`access_values`) must use `agent` while `code_execution_enabled` is on: an agent write that would leave it sharing the conversation's sandbox is refused.
 
 What each network setting allows:
-- **`none` ("No network")**: nothing leaves the sandbox, save what a program sends with a tool opened to it ([`callable_from_sandbox`](native-tools.md)).
+- **`none` ("No network")**: nothing leaves the sandbox, save what a program sends with a tool opened to it ([`callable_from_sandbox`](native-tools.md#calling-tools-from-a-program)).
 - **`allowlist` ("Allowlist")**: HTTP and HTTPS to the listed hosts only, through WayAI. No DNS or other protocol leaves, but data can still be sent to those hosts.
 - **`web` ("Web")**: HTTP and HTTPS to any public host, through WayAI. Data can be sent to any of them.
 
@@ -397,25 +397,25 @@ Notes:
 - **Billing**: a command runs inside the agent's turn, so its time is the turn's time, billed like any tool's; a sandbox waiting between turns is not billed.
 - Each command runs for at most 9 minutes (2 by default) and never past the turn's own time limit; long output keeps only its first and last parts.
 
-#### One customer per sandbox
+#### One end user per sandbox
 
 A sandbox keeps its files between turns for the same person, equally verified. In a turn for someone else it starts empty, whatever the settings, and the agent is told so in the first result. `copy_from_sandbox` and `run_list` read no file of someone else's sandbox. No setting changes this.
 
-- **When it happens**: in one conversation, a customer who is signed in or writes from WhatsApp, Instagram or Telegram, and then a message on a channel that does not verify its sender (an email, an API call) that names the same customer; and the other way round. What each left is not brought back later either, once the new sandbox was saved. A channel that never verifies (a conversation all by email) keeps its files as before.
-- **Copilots** follow the customer of the conversation they help with: they keep their files while the customer's verification stays the same.
-- **With no customer** (a team's conversation, a delegated task or one an automation opened for no person, an eval), files are kept from turn to turn.
+- **When it happens**: in one conversation, an end user who is signed in or writes from WhatsApp, Instagram or Telegram, and then a message on a channel that does not verify its sender (an email, an API call) that names the same end user; and the other way round. What each left is not brought back later either, once the new sandbox was saved. A channel that never verifies (a conversation all by email) keeps its files as before.
+- **Copilots** follow the end user of the conversation they help with: they keep their files while the end user's verification stays the same.
+- **With no end user** (a team's conversation, a delegated task or one an automation opened for no person, an eval), files are kept from turn to turn.
 - **What to do**: a file attached to the conversation can be copied in again with `copy_to_sandbox`. Work that must last goes to the conversation (`copy_from_sandbox`) or a base, not only to `/workspace`.
 
 #### Hub data and the internet
 
 While the hub's `sandbox_internet_hub_data` is off, the default ([Hub settings](../hub-and-agent-yaml.md)), hub data does not enter a sandbox under `allowlist` or `web`:
 
-- **Hub data** is a base's documents, the results files of lists, what a script saves with [`output_file`](native-tools.md#run_script), and any file made in a sandbox that held one of them. So is a file whose origin WayAI does not know, such as one copied out of a sandbox before this rule, or one an agent sent. What the customer or the team attached, the agent's skills, and what code downloads are not hub data.
+- **Hub data** is a base's documents, the results files of lists, what a script saves with [`output_file`](native-tools.md#run_script), and any file made in a sandbox that held one of them. So is a file whose origin WayAI does not know, such as one copied out of a sandbox before this rule, or one an agent sent. What the end user or the team attached, the agent's skills, and what code downloads are not hub data.
 - `copy_to_sandbox` refuses such a file, copying nothing, and says why. The agent still reads it with its other tools.
 - Saved `/workspace` files that hold hub data are not brought back under `allowlist` or `web`: the sandbox starts empty, and the agent is told. This happens when an agent without network shares the conversation's sandbox with one that has it, when an agent's `sandbox_network` is widened, and when the setting is turned off again. What the new sandbox saves then replaces the earlier files, so results worth keeping are copied out first with `copy_from_sandbox`.
 - A hub that needs both gives the work with hub data to an agent with `sandbox_network: none`, and the work on the internet to another agent with `sandbox_scope: agent`.
 - **Whatever the setting**, a list's results file is read, copied or sent only in a turn for the people the list was made for, or for the team. A turn for someone else, such as an unverified sender writing into the conversation, is refused it.
-- **What this does not stop**: an agent can type a value it has read into a command, and a tool opened with `callable_from_sandbox: true` gives its answers to the program, in any network setting: opening it is the consent for what it reads. Open no tool that reads such data to an agent whose sandbox has internet access. Give an agent that must not send data out `sandbox_network: none`.
+- **What this does not stop**: an agent can type a value it has read into a command, and a tool [opened with `callable_from_sandbox: true`](native-tools.md#calling-tools-from-a-program) gives its answers to the program, in any network setting: opening it is the consent for what it reads. Open no tool that reads such data to an agent whose sandbox has internet access. Give an agent that must not send data out `sandbox_network: none`.
 
 ### Performance (all LLM connectors)
 
@@ -433,7 +433,7 @@ Controls *when* a Copilot-track agent drafts its suggestion. Consulted **only** 
 
 Notes:
 - A **cost + noise lever**: a Copilot bills a foreground operation per drafted suggestion, so `on_demand` avoids paying for suggestions on messages the team can already handle.
-- `on_demand` changes only *when* the suggestion fires — the suggestion itself is the same internal, team-facing draft (never delivered to the customer).
+- `on_demand` changes only *when* the suggestion fires — the suggestion itself is the same internal, team-facing draft (never delivered to the end user).
 - No effect on Pilot agents; a Pilot always responds to the end user regardless of this setting.
 
 When the agent's connection changes, existing `settings` are sanitized against the new connector's schema — unknown keys are dropped. To see the exact schema for a specific connector at any time, run `wayai pull` and inspect a freshly pulled agent's `settings` block.
@@ -714,7 +714,7 @@ evaluation_variables:           # the fields of this monitor's own answer its co
 | Value | When the monitor runs |
 |---|---|
 | `idle` (default) | After the conversation has been quiet for `delay_seconds`. This is what a monitor does when `trigger` is omitted. |
-| `user_message` | Right after the customer's message, before the answering agent replies. The customer waits for it, so it is meant for a fast, closed-set monitor. |
+| `user_message` | Right after the end user's message, before the answering agent replies. The end user waits for it, so it is meant for a fast, closed-set monitor. |
 | `assistant_reply` | After the answering agent has drafted its reply, before any of it is sent — the **reply gate**. See [The reply gate](#the-reply-gate--assistant_reply). |
 | `manual` | Never on its own — it runs only when another monitor calls it with `run_monitor`. A hub may have any number. |
 | `call_utterance` | On a live voice call, while the call's transcript grows — it can **steer** the voice. See [Steering a live call](#steering-a-live-call--call_utterance). Refused while WayAI has voice calls turned off. |
@@ -723,15 +723,15 @@ evaluation_variables:           # the fields of this monitor's own answer its co
 
 **Every trigger runs.**
 
-A `user_message` monitor runs **inside** the customer's turn rather than as a turn of its own. Its `flag_conditions` are evaluated and the conversation flagged exactly as an idle monitor's are, and it writes no message of its own.
+A `user_message` monitor runs **inside** the end user's turn rather than as a turn of its own. Its `flag_conditions` are evaluated and the conversation flagged exactly as an idle monitor's are, and it writes no message of its own.
 
-**A reaction that starts a reply is judged too.** When a customer's emoji reaction starts the agent's reply (the hub's [`reaction_turns`](../hub-and-agent-yaml.md)), the monitor runs on it as on any customer message: the reaction is the newest line of its window, as `[Customer reacted 👍 to: "…"]`. It is sent no image on that turn.
+**A reaction that starts a reply is judged too.** When an end user's emoji reaction starts the agent's reply (the hub's [`reaction_turns`](../hub-and-agent-yaml.md)), the monitor runs on it as on any end-user message: the reaction is the newest line of its window, as `[Customer reacted 👍 to: "…"]`. It is sent no image on that turn.
 
 **The model is offered no tools.** A monitor judges the window it is given: whatever tools it holds — assigned, or `read_file` auto-enabled by `metadata_only` — are not offered to the model on this trigger, so it cannot look anything up mid-judgement. The same agent on `idle` does run its tools, because that is a turn of its own. A monitor that needs a tool to reach its verdict belongs on `idle`. Its `rules` can still CALL a tool once the verdict is in — see [`rules` and `fallback`](#rules-and-fallback) — and that is a different thing: the model chooses values, and your configuration chooses what they mean.
 
-**It adds its own latency to every reply.** The customer waits for it, so keep it on a fast model and a small window. It cannot change the reply; a rule can end the turn before the agent answers (`end_without_reply`, below). If its model is misconfigured, fails, or returns nothing usable, the monitor is skipped and the turn proceeds without it; if the model is merely slow, its call is abandoned after a few seconds and the turn proceeds without waiting for it.
+**It adds its own latency to every reply.** The end user waits for it, so keep it on a fast model and a small window. It cannot change the reply; a rule can end the turn before the agent answers (`end_without_reply`, below). If its model is misconfigured, fails, or returns nothing usable, the monitor is skipped and the turn proceeds without it; if the model is merely slow, its call is abandoned after a few seconds and the turn proceeds without waiting for it.
 
-**Only the model call is abandoned.** Reading the conversation and resolving the monitor's own instructions happen first and are not. Placeholders in a monitor's instructions are resolved for a `user_message` monitor exactly as they are for an `idle` one — so a monitor whose instructions pull in file or skill content (`{{file_content(…)}}`, `{{files()}}`, `{{previous_conversations(N)}}`) fetches that content on every customer message, before its model is called. Prefer a monitor that judges the conversation it is handed; move one that needs to look things up to `idle`.
+**Only the model call is abandoned.** Reading the conversation and resolving the monitor's own instructions happen first and are not. Placeholders in a monitor's instructions are resolved for a `user_message` monitor exactly as they are for an `idle` one — so a monitor whose instructions pull in file or skill content (`{{file_content(…)}}`, `{{files()}}`, `{{previous_conversations(N)}}`) fetches that content on every end-user message, before its model is called. Prefer a monitor that judges the conversation it is handed; move one that needs to look things up to `idle`.
 
 ### One enabled monitor per trigger
 
@@ -797,19 +797,19 @@ monitor_config:
 
 **The model never names a tool or an argument.** It produces values. Your rule decides which tool runs and which argument each value fills — either `from_variable` (something the monitor decided) or `const` (something you wrote). A value coming back as text is passed to the tool as a value and nothing else; it is validated by that tool's own schema exactly as the answering agent's tool calls are.
 
-**One call per message.** First match wins; later rules are not tried, and a monitor makes at most one tool call per customer message.
+**One call per message.** First match wins; later rules are not tried, and a monitor makes at most one tool call per end-user message.
 
-**The tool must be assigned to the monitor itself.** A rule naming a tool the monitor does not carry is refused when you save it, and refused again at run time if the tool is unassigned later. Assigning it to another agent is not enough — a monitor reaches only its own tools. The order is: create the monitor, assign its tools, then add the rule. A rule naming a tool you have disabled on the monitor still saves, but the tool does not run: the run is recorded as a failed call, and the customer is answered as usual. The rule did match, so its `fallback` does not run.
+**The tool must be assigned to the monitor itself.** A rule naming a tool the monitor does not carry is refused when you save it, and refused again at run time if the tool is unassigned later. Assigning it to another agent is not enough — a monitor reaches only its own tools. The order is: create the monitor, assign its tools, then add the rule. A rule naming a tool you have disabled on the monitor still saves, but the tool does not run: the run is recorded as a failed call, and the end user is answered as usual. The rule did match, so its `fallback` does not run.
 
-**Available actions.** `call_tool`, and `none` (evaluate and flag, but do nothing) — which is also the default `fallback`. On `user_message`, also `end_without_reply`: the customer's turn ends before the answering agent replies, nothing is sent, and the conversation stays with the agent for the customer's next message — a way to let a 👍 or a "thanks" pass without an answer. Refused on every other trigger. Holding a reply (`hold`) and asking for one revision of it (`rewrite`) belong to the reply gate (`assistant_reply`) — see [The reply gate](#the-reply-gate--assistant_reply) — and are refused on every other trigger. `steer` belongs to `call_utterance` alone, `run` and `run_with_agent` to `automation_fire` alone ([An automation's fire gate](#an-automations-fire-gate--automation_fire)), `start` and `start_with_agent` to `automation_item` alone ([An automation's item gate](#an-automations-item-gate--automation_item)), and `skip` to those two.
+**Available actions.** `call_tool`, and `none` (evaluate and flag, but do nothing) — which is also the default `fallback`. On `user_message`, also `end_without_reply`: the end user's turn ends before the answering agent replies, nothing is sent, and the conversation stays with the agent for the end user's next message — a way to let a 👍 or a "thanks" pass without an answer. Refused on every other trigger. Holding a reply (`hold`) and asking for one revision of it (`rewrite`) belong to the reply gate (`assistant_reply`) — see [The reply gate](#the-reply-gate--assistant_reply) — and are refused on every other trigger. `steer` belongs to `call_utterance` alone, `run` and `run_with_agent` to `automation_fire` alone ([An automation's fire gate](#an-automations-fire-gate--automation_fire)), `start` and `start_with_agent` to `automation_item` alone ([An automation's item gate](#an-automations-item-gate--automation_item)), and `skip` to those two.
 
 **What a rule can call.** `update_state`, `schedule_followup`, `insert_note`, `run_monitor`, `transfer_to_agent`, `transfer_to_team`, and this hub's own external HTTP and MCP tools. Nothing else — the list is what rules may call, not what they may not, so a tool is unavailable to a rule unless it is named here. A `call_utterance` rule may call fewer — see [Steering a live call](#steering-a-live-call--call_utterance).
 
-Why the others are not on it. `close_conversation` and `update_kanban_status` (a move to a status you marked terminal ends the conversation) decide whether the conversation is still open, which this turn settled before the monitor ran — so the call would change the conversation record without changing the reply the customer is about to get. `consult_agent` would run a second model call inside the customer's wait. Assign any of them to the answering agent instead, which can act on them mid-reply.
+Why the others are not on it. `close_conversation` and `update_kanban_status` (a move to a status you marked terminal ends the conversation) decide whether the conversation is still open, which this turn settled before the monitor ran — so the call would change the conversation record without changing the reply the end user is about to get. `consult_agent` would run a second model call inside the end user's wait. Assign any of them to the answering agent instead, which can act on them mid-reply.
 
 #### Briefing the answering agent — `insert_note`
 
-A monitor judges the customer's message before the answering agent replies. `insert_note` is how it passes what it found forward: **you** write the sentence, the monitor's variables are filled into it, and the answering agent reads it as context for that one reply.
+A monitor judges the end user's message before the answering agent replies. `insert_note` is how it passes what it found forward: **you** write the sentence, the monitor's variables are filled into it, and the answering agent reads it as context for that one reply.
 
 ```yaml
 # on the monitor agent
@@ -828,9 +828,9 @@ tools:
 
 **You write the note, not the model.** `template` must be a constant you wrote — it cannot come from a variable. The answering agent reads the note as guidance, so its sentences have to be yours; a note whose whole text came from a model would be instructions written by whoever sent the message being judged. Variables go *inside* your sentence as `{{variable_name}}`, where they arrive as data. A rule whose template comes from a variable is refused when you save it, and refused again at run time.
 
-**It reaches this reply only.** The note is gone once the reply is written — it is not part of the conversation and the agent never sees it again. That is what makes it safe to say something true only of this message. To leave something durable instead, use `update_state`, which the answering agent reads through `{{state(slug)}}` from the customer's *next* message onward.
+**It reaches this reply only.** The note is gone once the reply is written — it is not part of the conversation and the agent never sees it again. That is what makes it safe to say something true only of this message. To leave something durable instead, use `update_state`, which the answering agent reads through `{{state(slug)}}` from the end user's *next* message onward.
 
-**Keep a copy for your team.** Add `keep_in_history: { const: true }` and the note is also recorded in the conversation for the support team to read. **The customer never receives it or sees it**, on any channel or in any app view. It still does not come back to the agent on later replies.
+**Keep a copy for your team.** Add `keep_in_history: { const: true }` and the note is also recorded in the conversation for the support team to read. **The end user never receives it or sees it**, on any channel or in any app view. It still does not come back to the agent on later replies.
 
 **Only a monitor can hold this tool.** Assigning `insert_note` to a pilot, a specialist or any other agent is refused — in the editor, in `wayai push`, and through the API. Nothing else has a reply to brief.
 
@@ -843,7 +843,7 @@ tools:
 One monitor can run another. The caller judges every message cheaply; on the rare path its rule calls `run_monitor`, and a second monitor — one you keep on `trigger: manual` — takes a closer look and acts on **its own** rules.
 
 ```yaml
-# the caller, on every customer message
+# the caller, on every end-user message
 monitor_config:
   trigger: user_message
   rules:
@@ -867,7 +867,7 @@ monitor_config:
 
 **The callee acts on its own rules, and tells the caller nothing.** What it found is recorded against the callee, not returned to the caller — so a cascade cannot be used to let a caller do something its own rules may not. The callee's rules go through the same list of what a rule can call.
 
-**The callee must be `manual`.** That is what keeps it from also running on its own, and it is checked when you save the rule *and* again each time the rule fires — because a monitor can be renamed, disabled, deleted, re-roled or moved to another trigger long after the rule was written. When any of that has happened the run is skipped and the reason is recorded; the customer is answered exactly as if no rule had matched.
+**The callee must be `manual`.** That is what keeps it from also running on its own, and it is checked when you save the rule *and* again each time the rule fires — because a monitor can be renamed, disabled, deleted, re-roled or moved to another trigger long after the rule was written. When any of that has happened the run is skipped and the reason is recorded; the end user is answered exactly as if no rule had matched.
 
 **`monitor_name` names a monitor, and must be a `const` you write.** It chooses which monitor runs, so it cannot come from a variable. It is a *name*, not an id, which is why a cascade keeps working after `wayai push`, `wayai pull`, publishing a preview, syncing, or replicating a hub — the name means the same thing on the far side. Rename the callee and you must update the rule, exactly as you would after renaming a tool a rule calls.
 
@@ -877,11 +877,11 @@ monitor_config:
 
 **The callee is told what the caller found.** The caller's variables are passed to it as context, so the callee can look closer at a judgement already made rather than re-deriving it. It still produces its **own** variables, and its rules read those — not the caller's.
 
-**What it costs.** Each callee is another model call inside the same customer's wait — a cascade of two monitors is two calls before the reply begins. No callee starts a turn of its own, so none of them adds a *turn* to your bill — but the time they add is part of the same turn, and a turn is billed for how long it runs as well as for starting. A cascade that makes a reply take noticeably longer costs noticeably more. Prefer a cheap closed-set caller that only cascades on the rare path.
+**What it costs.** Each callee is another model call inside the same end user's wait — a cascade of two monitors is two calls before the reply begins. No callee starts a turn of its own, so none of them adds a *turn* to your bill — but the time they add is part of the same turn, and a turn is billed for how long it runs as well as for starting. A cascade that makes a reply take noticeably longer costs noticeably more. Prefer a cheap closed-set caller that only cascades on the rare path.
 
 **Handing the conversation over is the one thing a rule can change about who writes this reply.** The two transfer tools are on the list precisely because changing who responds is what they are for, and a rule's transfer takes effect on the SAME message rather than the next one:
 
-- `transfer_to_team` — the conversation becomes a person's, and the AI says nothing at all on this message. This is the escalation judge: your monitor reads the customer's message, decides it needs a human, and no AI reply is sent.
+- `transfer_to_team` — the conversation becomes a person's, and the AI says nothing at all on this message. This is the escalation judge: your monitor reads the end user's message, decides it needs a human, and no AI reply is sent.
 - `transfer_to_agent` — the AI you named answers instead of the one that would have. It answers from its own instructions, its own context and its own tools, not the original agent's.
 
 Both are declared under `tools.delegation` and assigned to the monitor — that is the only place these two tools can be declared, for a monitor exactly as for a pilot. **Where each one gets its destination differs, and it is the same difference a pilot sees:**
@@ -915,11 +915,11 @@ tools:
 
 A team handoff puts the conversation in that team's queue, unclaimed — one of its members picks it up in the support UI, exactly as for a handoff from a pilot. Other teams no longer see it. A team that is deleted or has nobody on it leaves the conversation in the hub's unassigned queue instead, or, on a hub with a default team, on the team the conversation is on, else on the default team, going to the queue only when nobody on either can answer ([`transfer_to_team`](#delegation-flow)).
 
-> **On an account-mode hub, neither the pinned target nor `team_name` chooses the team.** When the hub's `support_model` is `account`, every `transfer_to_team` — from a rule or from a pilot — lands on the customer's own assigned team, falling back to the hub's default team, and fails if the hub has neither. Set the customer's team (or a hub default) rather than expecting the delegation's `target` to route the escalation.
+> **On an account-mode hub, neither the pinned target nor `team_name` chooses the team.** When the hub's `support_model` is `account`, every `transfer_to_team` — from a rule or from a pilot — lands on the end user's own assigned team, falling back to the hub's default team, and fails if the hub has neither. Set the end user's team (or a hub default) rather than expecting the delegation's `target` to route the escalation.
 
 A transfer that cannot be carried out — an agent that is disabled, on the other track, or named by something that resolves to nothing — is recorded as a failed call and changes nothing: the original agent answers as it would have. The usual transfer rules still apply; a rule is simply another caller.
 
-**What a transfer costs.** The customer waits for two replies' worth of work rather than one: the monitor's own call, then the incoming agent's. A team handoff has no second model call — nothing answers. Neither adds an operation of its own to your bill; what they add is the time the conversation spends being handled, which is metered as one continuous stretch rather than twice over. And the monitor judges once per customer message — it does not run again on the message it handed over.
+**What a transfer costs.** The end user waits for two replies' worth of work rather than one: the monitor's own call, then the incoming agent's. A team handoff has no second model call — nothing answers. Neither adds an operation of its own to your bill; what they add is the time the conversation spends being handled, which is metered as one continuous stretch rather than twice over. And the monitor judges once per end-user message — it does not run again on the message it handed over.
 
 **An argument that is not a plain value.** A rule's arguments are text, numbers and true/false. A tool that expects an object or a list still works — write the value as JSON in a constant and it is read back as the shape the tool declares:
 
@@ -934,9 +934,9 @@ A transfer that cannot be carried out — an agent that is disabled, on the othe
 
 **A tool's own follow-on actions do not run from a rule.** If you have configured a tool with composed actions — a chain that fires after it succeeds — that chain is skipped when a rule calls it. It still runs normally when the answering agent calls the same tool. Without that, a chain ending in "close the conversation" would reach from a rule the very thing the list above excludes.
 
-**Telling the answering agent what the monitor found.** Not on this turn. The agent's instructions and its state block are both assembled before the monitor runs, so a state a rule writes is read on the customer's NEXT message. A rule is for acting — writing state, notifying a system, scheduling a follow-up, handing the conversation over — not for briefing the reply the customer is waiting for. (A transfer is the exception that proves it: the incoming agent assembles its own instructions and state from scratch, so it sees what the rule wrote.)
+**Telling the answering agent what the monitor found.** Not on this turn. The agent's instructions and its state block are both assembled before the monitor runs, so a state a rule writes is read on the end user's NEXT message. A rule is for acting — writing state, notifying a system, scheduling a follow-up, handing the conversation over — not for briefing the reply the end user is waiting for. (A transfer is the exception that proves it: the incoming agent assembles its own instructions and state from scratch, so it sees what the rule wrote.)
 
-**One reply per message, from whoever owns the conversation.** Every rule but a transfer and `end_without_reply` leaves the reply exactly as it was: the tool succeeds, fails or is refused, and the customer is answered once, by the agent this turn had already chosen. A transfer changes WHO answers, never HOW MANY times — after a handoff to an agent the customer gets one reply, from the new agent; after a handoff to a team, none. After `end_without_reply` the customer gets none either, and the agent still owns the conversation. What every rule costs is time: its tool call adds its own wait to the reply, bounded at a few seconds, after which the call is abandoned and the turn goes on without it — and a transfer abandoned that way is treated as not having happened, so the original agent still answers.
+**One reply per message, from whoever owns the conversation.** Every rule but a transfer and `end_without_reply` leaves the reply exactly as it was: the tool succeeds, fails or is refused, and the end user is answered once, by the agent this turn had already chosen. A transfer changes WHO answers, never HOW MANY times — after a handoff to an agent the end user gets one reply, from the new agent; after a handoff to a team, none. After `end_without_reply` the end user gets none either, and the agent still owns the conversation. What every rule costs is time: its tool call adds its own wait to the reply, bounded at a few seconds, after which the call is abandoned and the turn goes on without it — and a transfer abandoned that way is treated as not having happened, so the original agent still answers.
 
 **Where to see what happened.** A run records which rule matched, which tool it named, and whether the call was refused or failed, beside the monitor's own output.
 
@@ -1004,8 +1004,8 @@ With [`include_tool_results: true`](#history_messages-and-include_tool_results),
 |---|---|
 | `none` | The reply is sent as drafted. |
 | `call_tool` | The tool runs, then the reply is sent as drafted. |
-| `hold` | The reply is **not sent**. It is kept in the conversation for your support team to read — the customer never receives it or sees it, on any channel or in any app view. The conversation is flagged and moved to the team, unclaimed, where a person decides what to send: to the hub's unassigned queue, which every team sees, or on a hub whose `support_model` is `account`, to the customer's own team, or on a hub with a default team, to the team the conversation is on, else the default team (in each case the queue only when no enabled member of those teams has joined). If moving it fails, the reply is still held and the conversation still flagged. |
-| `rewrite` | The answering agent is asked **once** to revise its reply, following a `note` you write. It revises the text only: it sees what its tools returned while it answered (up to the 50 most recent results) and the files it was shown — the customer's attachments on the message it answered, and any image or PDF it opened while answering — and none of its tools runs again. The gate then judges the revision: if it passes, the **revision** is sent and the original never is. If the gate objects again — a second `rewrite` or a `hold` — or anything on the way fails, the reply is **held** as above. |
+| `hold` | The reply is **not sent**. It is kept in the conversation for your support team to read — the end user never receives it or sees it, on any channel or in any app view. The conversation is flagged and moved to the team, unclaimed, where a person decides what to send: to the hub's unassigned queue, which every team sees, or on a hub whose `support_model` is `account`, to the end user's own team, or on a hub with a default team, to the team the conversation is on, else the default team (in each case the queue only when no enabled member of those teams has joined). If moving it fails, the reply is still held and the conversation still flagged. |
+| `rewrite` | The answering agent is asked **once** to revise its reply, following a `note` you write. It revises the text only: it sees what its tools returned while it answered (up to the 50 most recent results) and the files it was shown — the end user's attachments on the message it answered, and any image or PDF it opened while answering — and none of its tools runs again. The gate then judges the revision: if it passes, the **revision** is sent and the original never is. If the gate objects again — a second `rewrite` or a `hold` — or anything on the way fails, the reply is **held** as above. |
 
 ```yaml
       action:
@@ -1022,21 +1022,21 @@ With [`include_tool_results: true`](#history_messages-and-include_tool_results),
 
 `transfer_to_team` is allowed: the reply is sent, and the conversation then belongs to the team. Nothing a gate's rule calls makes the AI answer again on this message.
 
-**It judges every reply the agent writes that would reach the customer** — including the reply of an agent a transfer just handed the conversation to, a retried reply, a scheduled follow-up, and replies in an evaluation run. It never judges a Copilot suggestion or any other reply written for your team, which the customer never sees anyway.
+**It judges every reply the agent writes that would reach the end user** — including the reply of an agent a transfer just handed the conversation to, a retried reply, a scheduled follow-up, and replies in an evaluation run. It never judges a Copilot suggestion or any other reply written for your team, which the end user never sees anyway.
 
 **What changes for a hub with a gate.**
 
 - **No token streaming, no mid-reply updates.** On a streaming app, the reply appears whole once the gate has passed it, instead of word by word. Text the agent would otherwise send while it works ("Let me check that for you…") is not sent. Neither can be taken back once shown, and the gate has not judged them yet.
-- **It adds its own latency to every reply**, as a `user_message` monitor does — keep it on a fast model. If its model fails, is misconfigured, returns nothing usable, answers without a variable its rules read, or is too slow, the gate is skipped and **the reply is sent**: a gate that could not judge never leaves the customer unanswered. (A revision the gate cannot judge is the exception: the gate already objected to the original, so it is held.)
-- **A rewrite adds a second answering-agent call and a second gate judgement** to that reply, all inside the customer's wait. The files the answering agent was shown are sent to the revision again, so the model's tokens for them are spent a second time.
+- **It adds its own latency to every reply**, as a `user_message` monitor does — keep it on a fast model. If its model fails, is misconfigured, returns nothing usable, answers without a variable its rules read, or is too slow, the gate is skipped and **the reply is sent**: a gate that could not judge never leaves the end user unanswered. (A revision the gate cannot judge is the exception: the gate already objected to the original, so it is held.)
+- **A rewrite adds a second answering-agent call and a second gate judgement** to that reply, all inside the end user's wait. The files the answering agent was shown are sent to the revision again, so the model's tokens for them are spent a second time.
 - **Cost.** The gate starts no turn of its own; the time it adds is part of the same turn, and a turn is billed for how long it runs.
 
-**What a gate does not cover.** Anything the answering agent's own **tools** send while it works — `send_files` and the message it carries, a `react_to_message` reaction, or an external tool that messages the customer — goes out before any reply exists, so the gate never sees it. Assign such tools with that in mind. And when the model provider **refuses** to answer a message, the agent writes no reply, and the gate has nothing to judge and leaves no record: on a text conversation the customer gets WayAI's fixed notice in the hub's language ("An error occurred processing your message. Please try again."); on a voice call the caller hears the voice's own apology instead (see [`../calls.md` → Answers and progress cues](../calls.md#answers-and-progress-cues)).
+**What a gate does not cover.** Anything the answering agent's own **tools** send while it works — `send_files` and the message it carries, a `react_to_message` reaction, or an external tool that messages the end user — goes out before any reply exists, so the gate never sees it. Assign such tools with that in mind. And when the model provider **refuses** to answer a message, the agent writes no reply, and the gate has nothing to judge and leaves no record: on a text conversation the end user gets WayAI's fixed notice in the hub's language ("An error occurred processing your message. Please try again."); on a voice call the caller hears the voice's own apology instead (see [`../calls.md` → Answers and progress cues](../calls.md#answers-and-progress-cues)).
 
 **On a hosted agent** (a `Claude Agent (Managed)` connection), the gate judges the reply once the agent's session finishes its turn, before the reply is sent, with the same window and actions. With `include_tool_results`, it is shown what WayAI's tools returned to the agent during the turn; what the session runs on its own (its built-in tools, a server it calls directly) is not shown. What differs:
 
 - **`rewrite` holds the reply instead.** A hosted agent writes only inside its own session, so it cannot be asked for a revision outside it; the reply is held as `hold` holds it.
-- **A held reply stays in the agent's own session.** It is held from the customer as above, and no other agent, and no session rebuilt from the conversation, reads it as something the agent said; but the agent's own session remembers writing it until that session is recreated.
+- **A held reply stays in the agent's own session.** It is held from the end user as above, and no other agent, and no session rebuilt from the conversation, reads it as something the agent said; but the agent's own session remembers writing it until that session is recreated.
 - **A held reply's turn-ending actions are not carried out.** A hosted agent's calls that close the conversation, transfer it or move it on the kanban take effect once its reply is sent; when the reply is held they never do, and the conversation goes to your team as it is.
 - **The gate's time is not billed.** A hosted agent's turn is billed for the compute its session reports, which the gate does not add to.
 

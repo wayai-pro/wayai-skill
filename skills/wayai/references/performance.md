@@ -51,7 +51,7 @@ gets written.
 
 - It runs only in a production task an automation of trigger `schedule` or `webhook` and target
   `none` opened, holding no team message and no consult thread, never in an eval run: **no
-  person's message reaches the tool's turn**, so no customer can steer it. Text inside a webhook
+  person's message reaches the tool's turn**, so no end user can steer it. Text inside a webhook
   body or another tool's result still reaches the model: the tool records only what the plan's or
   indicator's grant allows.
 - It reads a plan's objectives, key results (each with its owner's name, current value, status,

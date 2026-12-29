@@ -126,7 +126,7 @@ A new tool left on the default configuration takes its `name` from Tool Name (`M
 | `irreversible` | When `true`, a call whose outcome was lost is never repeated automatically: a person decides. Default `false`. |
 | `run_over_list` | When `true`, an agent that holds [`run_list`](native-tools.md#run_list) may call this tool once for each row of a file in its code sandbox. Default `false`, and an entry without the key turns it off. The **Run over a list** switch in the tool's form. Turn it on only for a tool that is safe to call many times in a row. A tool with `composed_tools` is never run over a list, whatever this says; nor is one with `irreversible: true`, unless an [approval rule](../approvals.md#what-happens-to-a-held-list) holds it. How fast the rows go is its connection's [`calls_per_minute`](../connections.md#rest-api). |
 | `callable_from_code` | Whether a script ([`run_script`](native-tools.md#run_script)) may call the tool: `true` or `false`. With no word, a GET (or HEAD, OPTIONS) with no `composed_tools` is open to code; any other method, or a tool with `composed_tools`, is agent only. Never from code, whatever it says: a tool whose host comes from its arguments (its connection has no base URL, or a base URL with no fixed host, so its `path` would choose the host), and a tool on a connection each person signs in to themselves. An entry without the key returns the tool to no choice, and `wayai pull` writes it back where it is set. The **Who may call it** choice on the tool's card. See [Who may call a tool from code](native-tools.md#who-may-call-a-tool-from-code). |
-| `callable_from_sandbox` | `true` lets a program the agent runs in its code sandbox call the tool, a read or a write, where WayAI has turned that on ([native tools](native-tools.md)). Off by default, and an entry without it turns it off. Its answers then reach the sandbox, whatever its network setting |
+| `callable_from_sandbox` | `true` lets a program the agent runs in its code sandbox call the tool, a read or a write ([Calling tools from a program](native-tools.md#calling-tools-from-a-program)). Off by default, and an entry without it turns it off. Its answers then reach the sandbox, whatever its network setting |
 | `list_lookup` | How WayAI settles a call whose answer was lost, by calling a tool of the same agent that only reads: `tool`, `arguments` (each of its arguments from a field of the row, or of the call), `found` (the field of its answer that proves the record) and, optionally, `absent` (`not_found` or `empty`). It serves a list's rows (see [`run_list`](native-tools.md#run_list)) and the agent's own calls of the tool ([below](#a-look-up-of-a-lost-answer)), with `run_over_list` on or off. An entry without the key clears it. The **Look-up for rows whose answer was lost** field in the tool's form, as JSON; the form shows it under the **Run over a list** switch while that is on or the field is set. |
 
 ### If a call is interrupted
@@ -134,7 +134,7 @@ A new tool left on the default configuration takes its `name` from Tool Name (`M
 A turn can be interrupted while a tool call is out (a restart, say), and then whether the call acted
 is not known. The platform records, in an agent's turn, each call that may act before it runs, and
 what came back after. An interrupted turn can resume from its last finished step, and the calls it
-finished are not run again. The turn a customer's message starts resumes this way on every channel,
+finished are not run again. The turn an end user's message starts resumes this way on every channel,
 and so do an agent's turn after a transfer to it, a Copilot suggestion your team asked for, an agent's turn when a consult it started comes back, the turn
 an automation, a scheduled trigger, a delegation from another hub or a system message starts (its
 instructions, and the data they came with, still in front of the agent), and the turn a scheduled
@@ -160,7 +160,7 @@ times. An automation's, a trigger's, a
 delegation's or a system message's turn that cannot resume is handed to your team only in the first three
 of those cases; otherwise (one already resumed three times, say) it is run again from the conversation's
 history, or, for a system message the history does not keep, it is not run again and your team is told
-it was interrupted. A customer's message's turn that cannot resume is handed to your team in those same
+it was interrupted. An end user's message's turn that cannot resume is handed to your team in those same
 three cases too; otherwise its message is answered by a new turn, as when it first arrived (also when,
 interrupted before its agent wrote its reply, the turn would have to wait behind another turn, or another
 turn has answered since), unless its voice message or files were not stored before the interruption, when
@@ -185,8 +185,8 @@ When the agent itself makes the same call again, in this turn or a later one, wh
 [If the agent repeats a call](#if-the-agent-repeats-a-call).
 
 When the interrupted turn is not resumed but its message is answered by another turn instead (run again
-from the conversation's history; a customer's message answered by a new turn, as above, alone or together
-with what arrived meanwhile; or a turn on a message the customer sent afterwards, whose conversation
+from the conversation's history; an end user's message answered by a new turn, as above, alone or together
+with what arrived meanwhile; or a turn on a message the end user sent afterwards, whose conversation
 history holds the interrupted turn's message), that turn is shown each call the interrupted turn made of
 a tool that is not a read or `replay_override: rerun`, where it was made, with what is known of it: that
 it took effect (with what your API answered), that it did not, or that its outcome is unknown. None of
@@ -295,11 +295,11 @@ one turn, such as a status the agent checks until it changes, is taken for a rep
 - `transfer_to_agent`, `transfer_to_team` and `run_list`: a repeat is always a new call.
 - `run_script`: a repeat is always a new script. Each call the script makes is judged by these rules on its own, as a call
   of the agent's, and two identical writes in one script count against each other ([see run_script](native-tools.md#run_script)).
-- `schedule_followup`, `close_conversation`, `open_page`, `consult_agent` and a `performance` call that writes: a repeat of a
+- `schedule_followup`, `close_conversation`, `send_back`, `open_page`, `consult_agent` and a `performance` call that writes: a repeat of a
   call whose outcome is unknown runs, and does only what the first had not done. It is not refused and needs no
   `confirm_repeat`.
 - `send_files`: such a repeat sends no file the first call tried to send. The answer says which files may have reached the
-  customer, and tells the agent to ask the customer first, then send them with another `message_text`.
+  end user, and tells the agent to ask the end user first, then send them with another `message_text`.
 - `start_consult_thread`: such a repeat waits for the first consult while its answer may still come, and is a new consult once
   it ended.
 - `copy_from_sandbox` without `path`: such a repeat is a new copy.
@@ -309,7 +309,7 @@ one turn, such as a status the agent checks until it changes, is taken for a rep
 - `community_tiers` and `open_pull_request`: a repeat of a call whose outcome is unknown is sent. It changes nothing twice, and
   its answer shows what is there: GitHub refuses a second open pull request for a branch.
 - `react_to_message`: a repeat of a call whose outcome is unknown is sent. On the same message it changes nothing and
-  answers the reaction as it stands; after a newer customer message it reacts on that one.
+  answers the reaction as it stands; after a newer end-user message it reacts on that one.
 
 ### When a turn ends with a write whose outcome is unknown
 
@@ -318,12 +318,12 @@ The platform, not the agent, says what is still open when a turn ends:
 - **The agent is sent back once.** Its reply is held, not sent, and the agent is told which writes of the turn have an unknown
   outcome, with their arguments and times. It can look them up, repeat one as above, or say plainly that it is not known, and
   then writes its whole reply again. Whatever it answers is sent. If that extra model call fails, or gives no answer, the
-  reply it held is sent instead. The customer waits, and sees only the reply that is sent; the time is the turn's, as any
+  reply it held is sent instead. The end user waits, and sees only the reply that is sent; the time is the turn's, as any
   other step's. This is skipped when the turn is near its time limit, has no tool round left, or the conversation was closed or handed over
   meanwhile, and a hosted agent, whose session runs at its provider, is never sent back.
 - **Your team gets a note** in the conversation, whatever the agent's last message says: each open write, when it was sent and
   its arguments, and whether the agent looked it up. It is written also when the turn was stopped, interrupted or failed. The
-  customer never sees it, the agent doesn't read it, and it bills nothing. An agent's own look-up doesn't take a write off the
+  end user never sees it, the agent doesn't read it, and it bills nothing. An agent's own look-up doesn't take a write off the
   note: check it in the system it was sent to.
 
 A write is open when its outcome is unknown, as [above](#if-the-agent-repeats-a-call), and no repeat of it was sent since. A

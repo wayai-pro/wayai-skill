@@ -12,7 +12,7 @@ Read this before creating or reshaping a hub that runs a **process**: work with 
 
 Only the items that need it go up. If 3 of 300 orders are unclear, a person sees those 3, with the facts and the question, not the whole list. Items that must be saved together go up together, as in the [worked example](#worked-example-expense-reports).
 
-This is for task hubs. In a chat hub a customer is waiting for an answer, so it is agent, then person. Even there, an exact step goes to a script or an Action, and an automation can send a scheduled message with no agent.
+This is for task hubs. In a chat hub an end user is waiting for an answer, so it is agent, then person. Even there, an exact step goes to a script or an Action, and an automation can send a scheduled message with no agent.
 
 In a task hub an [automation](automations.md) starts the work, and a [gate](automations.md#gates) can stop a run that isn't needed. When the same exact call is made for each item of a list, the automation can make it itself, with no agent: it reads the items from a tool or a webhook's delivery, calls its own tool once for each (a web tool, or a base's tool that writes the item to a base), or several tools in order, each a Step that an item passes only once the one before is proven ([More than one Step](automations.md#more-than-one-step)), counts the outcomes, and leaves what is left as open items for a person, or, with `hand_off`, sends each to a task of the team it names, shown `handed_off`, never done when it opens, and done when it closes (`unknown` if it is still open after 30 days) ([An Automation That Runs a Tool of Its Own](automations.md#an-automation-that-runs-a-tool-of-its-own)). Work that needs judgment on each item still runs inside an agent's task, with its exact steps (a script, a query Action, a [list run](#many-items-a-list-run)) done by the platform: keep the agent's own part small, report the numbers the platform gives, and hand over what is left.
 
@@ -23,7 +23,7 @@ Write the process as numbered steps in plain words, from what starts it to what 
 | The step is | Give it to |
 |---|---|
 | An exact rule (limits, dates, totals, formats, duplicates) | Over a file: a **script** in a [skill](skills.md), run in the [code sandbox](agents/native-tools.md#code-sandbox-tools). Over saved records: a [query Action](bases/toolsets.md#query-actions). On every record, whoever writes it: the record type's [field constraints](bases/records.md#field-constraints) |
-| A choice between fixed options | Before an automation runs: a [gate](automations.md#gates) on a decisions model. On a customer's message: a `user_message` [monitor](agents/roles-and-settings.md) on one. Inside the agent's work: the agent, through a field with an `enum`, so no other answer can be saved. For many items: a decision [function over a list](functions.md#over-a-list) |
+| A choice between fixed options | Before an automation runs: a [gate](automations.md#gates) on a decisions model. On an end user's message: a `user_message` [monitor](agents/roles-and-settings.md) on one. Inside the agent's work: the agent, through a field with an `enum`, so no other answer can be saved. For many items: a decision [function over a list](functions.md#over-a-list) |
 | Reading or writing free text | The agent's model. For many items: an llm [function over a list](functions.md#over-a-list) |
 | An exception the rules don't cover | The agent, with instructions for the cases you know |
 | Risk or doubt (money, law, a promise, an unclear case) | A person: `transfer_to_team`, with the facts and the question. For one tool's call (a refund past a limit, a payment), an [approval rule](approvals.md) holds the call itself until a team member says yes (or, with its `steps:`, every step's teams) |
@@ -54,7 +54,7 @@ When the script can write each call's arguments, let the platform send them: the
 3. **Key each row** by the item's stable id (step 3 below), never a line number.
 4. **Prove the result** as above: the answer says what the tool accepted, not what was saved.
 5. **Keep the success close for a finished list:** [`check_lists_before_close`](agents/roles-and-settings.md#closing-with-open-list-rows-all-llm-connectors) with your success outcome in `check_lists_guarded_outcomes` refuses that close while rows are unknown or not sent.
-6. **Choose who tells the customer** of a list that goes on after its turn: WayAI's own message by default, or the agent's turn with [`list_end_turn`](agents/roles-and-settings.md#when-a-list-ends-after-its-turn-all-llm-connectors); on WhatsApp, a `list_end_template_id` for an end after the 24-hour window.
+6. **Choose who tells the end user** of a list that goes on after its turn: WayAI's own message by default, or the agent's turn with [`list_end_turn`](agents/roles-and-settings.md#when-a-list-ends-after-its-turn-all-llm-connectors); on WhatsApp, a `list_end_template_id` for an end after the 24-hour window.
 
 ```yaml
 # hub.yaml
@@ -81,7 +81,7 @@ tools:
 
 The script writes `/workspace/stock.jsonl`, one line a product (`{"sku": "A-100", "quantity": 12}`), and prints the count. After a stop midway (a busy shop, the end of the turn), the agent calls `run_list` again with the same file, in this conversation: the rows that took effect are not sent again, and a row whose outcome is unknown goes again only when the answer tells the agent to set `resend`. Give `update_stock` a [`list_lookup`](agents/native-tools.md#run_list) (a GET of the product's stock) and WayAI settles such a row from that answer itself, sending it again only when the look-up proves it missing.
 
-**When the rows come from the agent's own reads**, a [`run_script`](agents/native-tools.md#run_script) script can hand the list to `run_list` itself, with its rows in place of a file: it reads the records, builds the rows, and calls `fns.run_list({ tool, rows, key, expected_rows })`, once. Open `run_list` to code (`{ name: run_list, callable_from_code: true }`) beside the tool's `run_over_list: true` and `callable_from_code: true`. Such a list is never sent within its turn: it goes on after the turn, so plan for the customer to hear the end later, as step 6 sets ([From a script](agents/native-tools.md#run_list)).
+**When the rows come from the agent's own reads**, a [`run_script`](agents/native-tools.md#run_script) script can hand the list to `run_list` itself, with its rows in place of a file: it reads the records, builds the rows, and calls `fns.run_list({ tool, rows, key, expected_rows })`, once. Open `run_list` to code (`{ name: run_list, callable_from_code: true }`) beside the tool's `run_over_list: true` and `callable_from_code: true`. Such a list is never sent within its turn: it goes on after the turn, so plan for the end user to hear the end later, as step 6 sets ([From a script](agents/native-tools.md#run_list)).
 
 **A spreadsheet whose rows need a look-up** (the customer's id for each tax number) takes both, and the model retypes no value. Teach the route in the instructions:
 

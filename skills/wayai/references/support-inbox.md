@@ -3,6 +3,7 @@
 What a hub's support team (**Hub Team Users**) and its **Hub Admins** do in Support: the inbox, the board, and the controls inside one conversation, on the web and in the mobile app. Use it to answer someone who handles conversations, not someone who builds the hub. Every link comes from [navigation.md](navigation.md): hand over one link, never a breadcrumb. What the end user sees on their side is in [using-the-app.md](using-the-app.md).
 
 ## Table of Contents
+- [Who Is Who](#who-is-who)
 - [Who Has Support](#who-has-support)
 - [The Inbox](#the-inbox)
 - [The Board](#the-board)
@@ -18,14 +19,24 @@ What a hub's support team (**Hub Team Users**) and its **Hub Admins** do in Supp
 - [Notifications](#notifications)
 - [Support in the Mobile App](#support-in-the-mobile-app)
 
+## Who Is Who
+
+- **End user:** a person an organization serves through WayAI: its own customer, an employee, a supplier or a student. They may have a WayAI account and use the app (chat, tasks, user pages, communities), or have none and only write through an external channel such as WhatsApp, Instagram or email. Never assume an account. A task that an automation or another hub starts may have no end user.
+- **Team member:** a person who does the organization's work in WayAI: answers in Support, uses team pages, or follows plans in Performance. The same person can be an end user elsewhere.
+- **Admin:** a person who sets up and manages a hub (hub admin) or the organization (organization owner or admin). An admin can also be a team member or an end user.
+- **WayAI user:** anyone with a WayAI account: an end user, a team member or an admin, and one person can be several of these.
+- **Customer:** on its own, the company that pays WayAI. For the people a company sells to, write "the organization's customers".
+
+Some names keep the older word: a **customer-facing** agent or call is one that serves an end user, and `customer_name` is an end user's name. In a Postgres base, `customer` is a role of its own.
+
 ## Who Has Support
 
-- **Who is who:** a **Hub User** is the end user the AI talks to (customer, lead or employee), in `/chat` ([using-the-app.md](using-the-app.md)); a **Hub Team User** handles conversations in Support; a **Hub Admin** has full access to the hub's config; an **Org Owner or Admin** works at the organization level (credentials, hubs, reading billing; only the owner changes billing, deletes a production base, or mints a base token that can write bases). Access is per level, not inherited: an org admin is not automatically a hub admin. People are managed in the app, never in YAML.
+- **Access in a hub:** a **Hub User** is an end user, in `/chat` ([using-the-app.md](using-the-app.md)); a **Hub Team User** handles conversations in Support; a **Hub Admin** has full access to the hub's config; an **Org Owner or Admin** works at the organization level (credentials, hubs, reading billing; only the owner changes billing, deletes a production base, or mints a base token that can write bases). Access is per level, not inherited: an org admin is not automatically a hub admin. People are managed in the app, never in YAML.
 - **Who sees it:** the **Support** nav shows for a person on one of a hub's teams, or a hub admin. An organization admin who is neither does not get it.
 - **Who can act on a conversation:** claiming and replying need a seat on one of the hub's teams. A hub admin on none of them sees every conversation of the hub and can **Approve**, **Block** and **Unblock** contacts, but is refused a claim ("Caller is not a team member on this hub") and a reply until they join a team on the Users tab below.
 - **Who sets it up:** hub admins, on the hub's Users tab, `https://app.wayai.pro/settings/organizations/<orgId>/hubs/<hubId>/users?subtab=teams`. It holds:
   - the hub's teams and their members;
-  - the **Support Model**: conversation-based, where any conversation can go to any team, optionally with a **Default team** that receives every new conversation first; or account-based, where each customer's conversations are owned by an assigned team;
+  - the **Support Model**: conversation-based, where any conversation can go to any team, optionally with a **Default team** that receives every new conversation first; or account-based, where each end user's conversations are owned by an assigned team;
   - who may approve new contacts (see [Approving Contacts](#approving-contacts)).
 
 ## The Inbox
@@ -42,7 +53,7 @@ What a hub's support team (**Hub Team Users**) and its **Hub Admins** do in Supp
 
 **Which conversations a team member sees:**
 - those belonging to their own teams: claimed from there, or handed to that team by a person's transfer or the AI's;
-- those not assigned to any team, such as one the AI handed to a team that was deleted or has no members, one left when a team's last member went, a reply a gate held, or one moved to the team after an AI failure. On a hub whose support model is account, a move to the team that names no team (a held reply, a move after an AI failure) keeps the customer's conversation on the list it is on, or puts it on the customer's own team, and goes to no team only when nobody on that team can answer; a hand-back to an AI agent returns it to the customer's own team. On a conversation-based hub with a **Default team**, a new conversation belongs to the default team from its first message, so other teams see it only once it is transferred to them; a move that names no team keeps it on the team it is on (a conversation from before the default was set takes the default), else puts it on the default team, and goes to no team only when nobody on either can answer;
+- those not assigned to any team, such as one the AI handed to a team that was deleted or has no members, one left when a team's last member went, a reply a gate held, or one moved to the team after an AI failure. On a hub whose support model is account, a move to the team that names no team (a held reply, a move after an AI failure) keeps the end user's conversation on the list it is on, or puts it on the end user's own team, and goes to no team only when nobody on that team can answer; a hand-back to an AI agent returns it to the end user's own team. On a conversation-based hub with a **Default team**, a new conversation belongs to the default team from its first message, so other teams see it only once it is transferred to them; a move that names no team keeps it on the team it is on (a conversation from before the default was set takes the default), else puts it on the default team, and goes to no team only when nobody on either can answer;
 - those they have claimed.
 
 A hub admin who is on none of the hub's teams sees all of the hub's conversations, but must join a team to claim or reply ([Who Has Support](#who-has-support)).
@@ -87,7 +98,7 @@ What the statuses, transitions, outcomes and lanes are, and how a builder sets t
 **`https://app.wayai.pro/support/<conversationId>`** opens one conversation. Its header names the contact and the hub, and shows badges for its status (Agent, Team or Ended), its kanban status, the outcome it was closed with, and who holds it.
 
 **A team member replies only to a conversation they hold**, and claiming needs a seat on one of the hub's teams ([Who Has Support](#who-has-support)).
-- **Claim** makes the person responsible for the conversation, and is offered on any open conversation they don't hold, including one the AI is handling. The conversation moves to the team, so the AI stops answering the customer, and the message box opens.
+- **Claim** makes the person responsible for the conversation, and is offered on any open conversation they don't hold, including one the AI is handling. The conversation moves to the team, so the AI stops answering the end user, and the message box opens.
 - **Take over** is offered when another team member holds the conversation. It asks to confirm, then moves the conversation to the person.
 - **A contact awaiting approval** is the exception: a team member allowed to approve contacts can reply without claiming, and the reply approves them ([Approving Contacts](#approving-contacts)).
 - **There is no release button.** A held conversation leaves the person through a transfer or a close.
@@ -96,7 +107,7 @@ What the statuses, transitions, outcomes and lanes are, and how a builder sets t
 
 **Transfer** is offered while the person holds the conversation:
 
-- **Transfer to Agent** hands the conversation back to one of the hub's AI agents, which answers the customer again. It is offered only on a hub whose AI answers customers (AI mode `pilot` or `pilot+copilot`).
+- **Transfer to Agent** hands the conversation back to one of the hub's AI agents, which answers the end user again. It is offered only on a hub whose AI answers end users (AI mode `pilot` or `pilot+copilot`).
 - **Transfer to Team** releases the conversation, unclaimed, to the team picked: it waits in that team's queue, where one of its members can claim it ([which conversations a team member sees](#the-inbox)). A team with no enabled member who has joined is refused: the transfer fails with an error, and the conversation stays where it is.
 
 ## Closing
@@ -105,15 +116,15 @@ What the statuses, transitions, outcomes and lanes are, and how a builder sets t
 
 - **Outcomes:** on a hub whose terminal status declares outcomes ([kanban.md → Outcomes](kanban.md#outcomes)), pick the **Outcome** first. A conversation already in the terminal status can **Keep the outcome already recorded**.
 - **No reopening:** an ended conversation is read-only and can't be reopened.
-- **What comes next:** on a chat hub, the customer's next message starts a new conversation. On a task hub, the end user starts a new task.
+- **What comes next:** on a chat hub, the end user's next message starts a new conversation. On a task hub, the end user starts a new task.
 
 ## Replying
 
 - **What it can send:** the message box works as the end user's does, with files, a photo, and voice messages on hubs that transcribe them ([using-the-app.md → Writing a Message](using-the-app.md#writing-a-message)).
-- **Every reply goes to the customer.** The only private messages are consults ([Consulting a Consultant](#consulting-a-consultant)).
-- **The 24-hour window (WhatsApp and Instagram):** these channels close it 24 hours after the customer's last message, and the box closes with it.
+- **Every reply goes to the end user.** The only private messages are consults ([Consulting a Consultant](#consulting-a-consultant)).
+- **The 24-hour window (WhatsApp and Instagram):** these channels close it 24 hours after the end user's last message, and the box closes with it.
   - **On WhatsApp**, the person holding the conversation can **Send approved template**: one of the WhatsApp connection's Meta-approved message templates, with its variables filled in. Templates are managed on the connection's page, `https://app.wayai.pro/settings/organizations/<orgId>/hubs/<hubId>/connections/<connectionId>` (see [automations.md → Message Templates](automations.md#message-templates)).
-  - **On Instagram**, wait for the customer to write again.
+  - **On Instagram**, wait for the end user to write again.
 - **Voice calls:** what a call looks like to the team is in [calls.md → What the Team Sees](calls.md#what-the-team-sees).
 
 ## Copilot Suggestions
@@ -122,7 +133,7 @@ On a hub whose AI mode is `copilot` or `pilot+copilot`, with an enabled `copilot
 
 - **Where they appear:** a suggestion arrives in the thread for the team only, marked with a robot and a headset icon under it. Clicking it copies its text into the message box (and the clipboard) to edit and send.
 - **Asking for one:** **Suggest reply** in the message box drafts one now ("Drafting a suggested reply…"). When the AI can't suggest one, it says "The Copilot can't suggest a reply for this conversation right now."
-- **When they come on their own:** a Copilot drafts a suggestion for each new customer message, unless it is set to draft only when asked ([roles-and-settings.md → Copilot suggestion trigger](agents/roles-and-settings.md#copilot-suggestion-trigger-all-llm--harness-connectors)).
+- **When they come on their own:** a Copilot drafts a suggestion for each new end-user message, unless it is set to draft only when asked ([roles-and-settings.md → Copilot suggestion trigger](agents/roles-and-settings.md#copilot-suggestion-trigger-all-llm--harness-connectors)).
 
 ## Consulting a Consultant
 
@@ -130,8 +141,8 @@ On a hub with `consultant` agents, the team can ask one a question in private.
 
 - **Asking:**
   - Switch the message box from **Reply** to **Consult**, then type `@` to tag a consultant.
-  - The box shows "Internal — not sent to the customer".
-  - The consultant's answer appears in the thread inside a consult block, for the team only. The customer never sees a consult.
+  - The box shows "Internal — not sent to the end user".
+  - The consultant's answer appears in the thread inside a consult block, for the team only. The end user never sees a consult.
 - **The Consult threads panel** above the messages keeps parallel consults apart:
   - **New thread**, with an optional name and a consultant;
   - **Rename**, **Switch consultant**, and **Reply here** to point the message box at a thread.
@@ -169,9 +180,9 @@ A flag on a row or a card means the hub's conversation evaluator, a monitor, or 
 
 | Where | What notifies the person |
 |-------|--------------------------|
-| A browser tab | Nothing, unless the person turned on **Browser notifications** in the Profile tab (`/settings/account/profile`; that browser only, not a phone's browser): then the browser's notifications for the same support work as the desktop app, never showing a customer's name or words, while a WayAI tab is open and in use. They stop once the tab has been in the background for 5 minutes or idle for 30, until the person returns to it. Otherwise the Support count and the unread counts show what is waiting. |
+| A browser tab | Nothing, unless the person turned on **Browser notifications** in the Profile tab (`/settings/account/profile`; that browser only, not a phone's browser): then the browser's notifications for the same support work as the desktop app, never showing an end user's name or words, while a WayAI tab is open and in use. They stop once the tab has been in the background for 5 minutes or idle for 30, until the person returns to it. Otherwise the Support count and the unread counts show what is waiting. |
 | The desktop app | System notifications for support work: [navigation.md → Desktop app](navigation.md#desktop-app). |
-| The mobile app, while the person has WayAI open nowhere (no app, browser tab or desktop app connected) | "Conversation transferred" when a conversation is handed to the team on a hub the person supports, and it is one their Support shows ([which conversations a team member sees](#the-inbox)): a handoff to a named team reaches that team's members and hub admins on no team, as does, on a hub whose support model is account or that has a **Default team**, a move to the team that names no team (a held reply, a move after an AI failure) that keeps the conversation on a team. Tapping it opens the conversation in Support. A customer's new message does not notify. |
+| The mobile app, while the person has WayAI open nowhere (no app, browser tab or desktop app connected) | "Conversation transferred" when a conversation is handed to the team on a hub the person supports, and it is one their Support shows ([which conversations a team member sees](#the-inbox)): a handoff to a named team reaches that team's members and hub admins on no team, as does, on a hub whose support model is account or that has a **Default team**, a move to the team that names no team (a held reply, a move after an AI failure) that keeps the conversation on a team. Tapping it opens the conversation in Support. An end user's new message does not notify. |
 
 ## Support in the Mobile App
 

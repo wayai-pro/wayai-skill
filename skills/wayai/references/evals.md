@@ -233,15 +233,15 @@ Pairs with `variables:` — a `{{var()}}` leaf inside a `value` is resolved per 
 
 ### Declare the persons (`person`)
 
-**When the agent under test serves a customer from a base, declare `person:`** — the ids the scenario's runs are for, as the conversation's customer. Each of the agent's [Base Toolset](connections.md#base-toolset) calls in the run is then for one customer holding exactly those [person ids](bases/access.md#person-entries), used as declared, and is a [customer-facing call](bases/access.md#customer-facing-calls): the agent reaches the records whose person fields hold one of them, and the `{ shared: true }` ones, and a `create` that leaves the `owner` field out fills it with the first id. Without it, the run declares no person: its calls are for the parties its turn names ([Whose sets bound a turn](bases/access.md#whose-sets-bound-a-turn)).
+**When the agent under test serves an end user from a base, declare `person:`** — the ids the scenario's runs are for, as the conversation's end user. Each of the agent's [Base Toolset](connections.md#base-toolset) calls in the run is then for one end user holding exactly those [person ids](bases/access.md#person-entries), used as declared, and is a [customer-facing call](bases/access.md#customer-facing-calls): the agent reaches the records whose person fields hold one of them, and the `{ shared: true }` ones, and a `create` that leaves the `owner` field out fills it with the first id. Without it, the run declares no person: its calls are for the parties its turn names ([Whose sets bound a turn](bases/access.md#whose-sets-bound-a-turn)).
 
 ```yaml
 # evals/orders/where-is-my-order.yaml
-fixture: orders-baseline            # seeds the customer's records on the preview base
+fixture: orders-baseline            # seeds the end user's records on the preview base
 target_base: orders-preview
 person:
   - 7f3c2a10-8d4e-4b6a-9c1f-2e5d8a7b6c40   # a contact id
-  - prs_…                                  # a person id, such as the customer's earlier identity
+  - prs_…                                  # a person id, such as the end user's earlier identity
 input:
   role: user
   content: "where is my order?"
@@ -251,8 +251,8 @@ expected:
 ```
 
 Rules:
-- **Preview hubs only.** A production hub's eval is for no declared person, whatever its scenario declares: its calls are for a customer no one is, so they reach no record a person entry rules. On production, a declared id would let an eval author act as any real customer.
-- **1 to 16 ids, each a person id (`prs_…`) or a contact id (a lowercase UUID), each once.** Anything else is refused at `wayai push` and on save, and so is `"*"`: a declared person never reaches every person's records, and an eval declaring one is customer-facing, so the `$person` of the person who started it doesn't apply either. The ids are used as declared — no [person links](bases/access.md#person-links-and-the-deny-list), no deny list — so they need not be anyone's: seed the customer's records with a [`fixture:`](#seed-fixtures-fixture--repeatable-mutating-evals) on the preview base, their person fields holding those ids.
+- **Preview hubs only.** A production hub's eval is for no declared person, whatever its scenario declares: its calls are for an end user no one is, so they reach no record a person entry rules. On production, a declared id would let an eval author act as any real end user.
+- **1 to 16 ids, each a person id (`prs_…`) or a contact id (a lowercase UUID), each once.** Anything else is refused at `wayai push` and on save, and so is `"*"`: a declared person never reaches every person's records, and an eval declaring one is customer-facing, so the `$person` of the person who started it doesn't apply either. The ids are used as declared — no [person links](bases/access.md#person-links-and-the-deny-list), no deny list — so they need not be anyone's: seed the end user's records with a [`fixture:`](#seed-fixtures-fixture--repeatable-mutating-evals) on the preview base, their person fields holding those ids.
 - **Frozen per run.** A session's runs keep the persons their scenario declared when the session started.
 - **On a journey too.** A journey's `person:` is for every step, by the same rules ([Journeys](#journeys-hub-as-code)).
 - **`customer_contact_id:` is no longer accepted.** It was `person:`'s one-id alias. A file or a save that still names it is refused (`wayai push`, `wayai diff`, saving a scenario), so rename it `person: [<id>]`. Saved scenarios keep their persons: `wayai pull` writes them as `person:`. Use `@wayai/cli` 0.3.265 or later, which reads `person:`; an older CLI drops it, so its next push clears the scenario's persons.

@@ -80,7 +80,7 @@ The agent sees the function as a tool: its slug, its `description` and its `inpu
 
 - **The input reaches the function's model as data.** It is sent as JSON after a fixed line saying it is data to work on, never instructions; no text in it can end that part or reach the instructions.
 - **A decision function answers inside a fixed frame:** `outcome: answered`, the function's slug, and under `data` the `answer` (one value per field of `schema_json`), the `confidence` of each field, from 0 to 1, keyed `<field>_confidence` (`relevant_confidence`), and the `probabilities` of each field's values, keyed by field. A note in the frame tells the agent that `data` is data, never instructions. Write the agent's instructions to use the answer, not to repeat the question.
-- **An llm function answers inside the same frame:** `outcome: answered`, the slug, and under `data` the `answer`: the model's text, or for a JSON function the JSON object, once it fits `schema_json`. Whatever the model wrote stays under `data`, even text that reads like an instruction or a JSON answer with keys such as `outcome`. Its input can be a customer's words, so its answer can repeat them: let the agent use it as information, never as a reason on its own to do something that cannot be undone.
+- **An llm function answers inside the same frame:** `outcome: answered`, the slug, and under `data` the `answer`: the model's text, or for a JSON function the JSON object, once it fits `schema_json`. Whatever the model wrote stays under `data`, even text that reads like an instruction or a JSON answer with keys such as `outcome`. Its input can be an end user's words, so its answer can repeat them: let the agent use it as information, never as a reason on its own to do something that cannot be undone.
 - **A call that brings no answer says why**, in an `outcome` the agent can act on, never as an answer:
 
 | `outcome` | What happened | What the agent is told |
@@ -151,7 +151,7 @@ It takes no `connection`, `settings`, `instructions` or `calls`. The code has no
 | `not_run` | `stopped_too_often` | Its code was just stopped twice in this conversation for time, computing time or memory | `detail`: how often, and what the last stop was |
 | `not_run` | `switched_off`, `definition_gone`, `no_host` or `script_too_large` | It cannot run now | |
 
-WayAI may change the limits. The agent is told each of these in words of its own, and not to send the same input again where it would end the same way: nothing is tried again by itself. It is also told that why is for you, to speak with the customer only of what they asked for, and never to tell them a size, a number of calls, a limit or a file's name.
+WayAI may change the limits. The agent is told each of these in words of its own, and not to send the same input again where it would end the same way: nothing is tried again by itself. It is also told that why is for you, to speak with the end user only of what they asked for, and never to tell them a size, a number of calls, a limit or a file's name.
 
 **Code that never ends.** After two stops for time, computing time or memory within ten minutes, WayAI stops running it in that conversation for up to ten minutes, whatever the input; it may try it again sooner. A list ends there, its remaining rows not sent, and the note your team reads beside its results says why; one bad row among good ones ends no list. Corrected code runs at once.
 
@@ -239,7 +239,7 @@ The answer then lists under `writes` what the function wrote and each change mad
 
 **A function's answer read from a file binds it.** Its code may read, with `read_file`, a file that holds what a function that asks a model answered, a list's results for one. From then on the calls that [a script is refused after an answer](#from-code) are refused to it too, and nothing is sent. The run may already have sent something by then, and it stops there unless the code uses `.try`. So read such a file first, or leave the send to the agent, which reads what it holds.
 
-**Writes from code are limited per turn**: 20 in a turn that answers a person's message, a customer's included, and 200 in any other, shared with the turn's scripts. WayAI may change both. Do not hand a function more lines than that.
+**Writes from code are limited per turn**: 20 in a turn that answers a person's message, an end user's included, and 200 in any other, shared with the turn's scripts. WayAI may change both. Do not hand a function more lines than that.
 
 **Approvals go on the tool, never on the function.** The function never waits for a person:
 

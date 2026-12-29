@@ -251,13 +251,13 @@ The other tools are ordinary ones, as in [the sales base](postgres-bases.md#a-co
 - `sor.new_record('parent')` always gives the id of a new one, as for a second child. A call makes one new card.
 - **Insert the card without its id**, and read it with `returning id`. The database puts in the id that you were given. A
   second card in the same call gets another id, and then the whole call is refused.
-- When your team uses the tool, both mean the customer whose talk is open beside the page. Without one both refuse, and
+- When your team uses the tool, both mean the end user whose talk is open beside the page. Without one both refuse, and
   `sor.my_record` says "Say which patient." So take the id of the patient as an argument too, as `book_visit` does.
-- A member of your team who is a customer too can start a card of their own, where no team of theirs has the tool. The answer
+- A member of your team who is an end user too can start a card of their own, where no team of theirs has the tool. The answer
   then says that it was made for them.
 
 **`people.yaml`**: `kind: outside`, with `links` as WayAI would send them, and `new` with the ids of the cards that they may
-make. `acts_for` beside a member of the staff is the customer whose talk is open. An example with such a person is for that person alone.
+make. `acts_for` beside a member of the staff is the end user whose talk is open. An example with such a person is for that person alone.
 
 **Read `who_may` before you publish.** The push says there in plain words who comes to read what, such as "message: whoever
 holds the phone, or takes over the number, reads: patients, visits", and which team can open what it does not see itself.

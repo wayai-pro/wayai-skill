@@ -371,7 +371,7 @@ A record type can hold records that only some people, hubs and agents may reach,
   "x-access": [ { "field": "class", "dimension": "class", "mode": "enforce" } ] }
 ```
 
-`mode` is `enforce` (filters the type for calls bound to a toolset; switch back to `report` to undo) or `report` (counts what enforce would hide or refuse, filters nothing), for a type that already has live users. Assign values before declaring `enforce`: a hub or person with none reaches nothing on the type. A native record type only. `x-access` also takes person entries (`{ "field": "guardian_ids", "person": true, "owner": true, "mode": "report" }`), naming the field that holds each record's people: in `enforce`, a hub toolset call reads only the records naming each person it is for and writes them only as those people allow ([Person writes](access.md#person-writes)), a customer-facing call included, and a token bound to a toolset reaches none unless it is [bound to persons](access.md#tokens-bound-to-persons) ([Person entries](access.md#person-entries)). An [inherit entry](access.md#inherit-entries) (`{ "field": "patient_id", "inherit": true, "mode": "report" }`, on an `x-fk` keyed on `id`) lets a record follow the people of the record it references instead. A customer-facing call reaches only such types and those declaring `x-access: [{ shared: true }]` ([Customer-facing calls](access.md#customer-facing-calls)). The declaration, the organization's dimensions, who is assigned which values and what an enforcing type refuses are in [access.md](access.md).
+`mode` is `enforce` (filters the type for calls bound to a toolset; switch back to `report` to undo) or `report` (counts what enforce would hide or refuse, filters nothing), for a type that already has live users. Assign values before declaring `enforce`: a hub or person with none reaches nothing on the type. A native record type only; a source-backed one may declare `[{ shared: true }]` alone ([A shared source-backed type](access.md#a-shared-source-backed-type)). `x-access` also takes person entries (`{ "field": "guardian_ids", "person": true, "owner": true, "mode": "report" }`), naming the field that holds each record's people: in `enforce`, a hub toolset call reads only the records naming each person it is for and writes them only as those people allow ([Person writes](access.md#person-writes)), a customer-facing call included, and a token bound to a toolset reaches none unless it is [bound to persons](access.md#tokens-bound-to-persons) ([Person entries](access.md#person-entries)). An [inherit entry](access.md#inherit-entries) (`{ "field": "patient_id", "inherit": true, "mode": "report" }`, on an `x-fk` keyed on `id`) lets a record follow the people of the record it references instead. A customer-facing call reaches only such types and those declaring `x-access: [{ shared: true }]` ([Customer-facing calls](access.md#customer-facing-calls)). The declaration, the organization's dimensions, who is assigned which values and what an enforcing type refuses are in [access.md](access.md).
 
 ### Reviewed records (`x-review`)
 
@@ -429,7 +429,7 @@ They are ordinary fields: `records get` and `records query` return them, and a f
 
 Notes are the short procedures and recurring issues an agent kind follows, such as "a red LOS light means the fiber signal is cut: check the green connector before anything else". A back-office or curator agent writes them as drafts, a person approves them, and each agent reads only the approved notes meant for its kind. A note's `audience` names the toolsets that read it: for each kind, the id of the toolset that holds its notes tools (step 3).
 
-**A note never holds anything about one customer:** no name, document number, phone, address, order or invoice. That is what lets a customer-facing agent read notes on every channel, including those where its customer has no person id. Facts about a customer stay in records whose [person entries](access.md#person-entries) name them.
+**A note never holds anything about one end user:** no name, document number, phone, address, order or invoice. That is what lets a customer-facing agent read notes on every channel, including those where its end user has no person id. Facts about an end user stay in records whose [person entries](access.md#person-entries) name them.
 
 **1. The record type**, `record-types/notes.yaml`, declared `shared`, open to customer-facing calls (`x-access: [{ shared: true }]`: without it a customer-facing agent's call finds no note, [access.md](access.md#customer-facing-calls)) and reviewed:
 
@@ -519,9 +519,9 @@ On a hub, connect each toolset with a [Base Toolset](../connections.md#base-tool
 
 Without that last line, an agent asked something its documents don't cover tends to answer from them alone, without searching the notes.
 
-Tell the writer what a note is and what it never holds: one procedure or recurring issue per note, the audience it is for, no customer data, `search_all_notes` before writing so it doesn't duplicate a note, and a new draft with `supersedes` to correct an approved one.
+Tell the writer what a note is and what it never holds: one procedure or recurring issue per note, the audience it is for, no end-user data, `search_all_notes` before writing so it doesn't duplicate a note, and a new draft with `supersedes` to correct an approved one.
 
-**5. What a person approves.** Signed in to WayAI (the console, or the CLI after `wayai login`), a person reads the drafts and approves each one that is right, holds no customer data, and names the right audience:
+**5. What a person approves.** Signed in to WayAI (the console, or the CLI after `wayai login`), a person reads the drafts and approves each one that is right, holds no end-user data, and names the right audience:
 
 ```bash
 wayai records query notes --base <base> --filter '{"field":"data.status","op":"eq","value":"draft"}'

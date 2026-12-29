@@ -208,7 +208,7 @@ Neon (a **Postgres base**), only where WayAI has turned that on for the organiza
 and a connect are refused. **It is an early preview, for invented data only.** It can be created and its
 preview connected, its tables, access and tools are published from files, and an agent of a preview hub can call
 its tools, those that change records too. **To build one, read [postgres-bases.md](postgres-bases.md)**: it goes from nothing to an
-agent that answers. `wayai bases promote` and the record, file and toolset commands do not work on it.
+agent that answers. The record, file and toolset commands do not work on it, and `wayai bases promote` only [rehearses](#a-production-base).
 
 ```bash
 wayai bases create <base-id> --name "<Display Name>" --storage postgres [--preview-name <slug>]
@@ -290,13 +290,15 @@ wayai bases disconnect <base-id>--dev [-y]    # cuts it off and erases the login
 A production base is for real records, in a database of its own, never the preview's. **None can be connected
 yet**: WayAI has production bases closed for everybody. Until it opens them a connect is refused, and the app says so
 on the base's page. The database will need version 11 of WayAI's kernel or a later one. Even once one is connected,
-no agent, page or automation can use it yet, and nothing can be pushed to it. Never tell a person that their
+no agent, page or automation can use it yet, and nothing can be published to it. Never tell a person that their
 production base is ready. This is how it works once WayAI opens it:
 
 | Act | Who | Where |
 |---|---|---|
 | Name and remove the base's admins | The organization's owner | The app, with a two-step code |
-| Connect the database | An admin of the base | `wayai bases connect <base-id>`, with a two-step code |
+| Make the database at Neon and connect it | An admin of the base, who is an admin of the Neon organization too | `wayai bases connect <base-id> --neon`, with a two-step code |
+| Connect a database that has WayAI's kernel already | An admin of the base | `wayai bases connect <base-id>`, with a two-step code |
+| Try a change on a copy of its database | Anyone who may push to its preview, signed in themselves: no API token | `wayai bases promote <base-id> --dry-run` ([how](postgres-bases.md#rehearse-a-change-of-production)). It publishes nothing: approving a change is not available yet |
 | Turn it on, or from off to read-only | An admin of the base | The app, with a two-step code |
 | Make it read-only, or turn it off | Anyone who manages the whole organization | The app, or `wayai bases stop <base-id> [--read-only]` |
 | Cut it off | An admin of the base | The app, or `wayai bases disconnect <base-id>`, with a two-step code |
@@ -312,9 +314,35 @@ production base is ready. This is how it works once WayAI opens it:
   connection stays, so it can be turned on again in the app. The command never opens a base further.
 - **Cutting off** stops WayAI's use of the database and erases the login. The database and its records stay as they
   are. When the login cannot be erased at once, WayAI keeps trying and both the app and `connection` say so until it
-  is done; to be sure sooner, change the password in the database.
+  is done; to be sure sooner, change the password in the database. For a key of the Neon project that can take up to
+  seven days; to be sure sooner, end it at Neon.
 - **Connecting and turning on need the Solo or the Team plan.** Closing and cutting off work on every plan.
-- **`--neon` and `--for-changes` are for previews.** A production connect takes the login of a database that is there.
+- **`--neon` makes the production database, and only a person runs it**, in a terminal of their own: it takes no `--yes`
+  and no `--json`. First it asks WayAI whether this person may connect the base and whether WayAI can keep the project's
+  key, and stops there with nothing changed when not. The person then signs in to Neon in the browser. That sign-in is
+  for this run alone: the command asks Neon to end it, checks, and says so when Neon did not. It asks where the records
+  are to be stored, which never changes (the United States, or São Paulo where they must stay in Brazil), says what it
+  will make and what to know first, and asks once. Then it makes a **new** Neon project, never the preview's, with an
+  empty database, and gives WayAI the daily login and a key of that one project. The login of the database's owner
+  never reaches WayAI, and neither WayAI nor the command keeps the password of the login that
+  changes tables.
+- **Stopped half way, run it again.** It finds the project by its name and goes on, or says which option finishes it.
+  Before it gives WayAI a new daily login of a project that is there already, with `--new-passwords` too, it says in
+  which Neon organization the project is, and asks whether that is the person's own: anybody can give a project that name.
+  `--new-passwords` makes the daily login and the key anew.
+- **Connecting again takes the key again**, even to the same database: `--neon` gives it by itself, right after the
+  login. After a `connect` without it, WayAI has no key until `--neon` runs. A change that passed its rehearsal counts
+  no more once the base is connected again or its key is replaced: rehearse it again.
+- **Its kernel is updated by the same command.** It is refused until a preview of the base has that version. Then it is
+  tried on a copy of the database at Neon, which is deleted after it, and only then done.
+- **The key opens the whole Neon project** and has no end. WayAI keeps it in its vault, for rehearsing a change and,
+  later, publishing it.
+  `wayai bases connection <base-id>` says whether WayAI has one, or still has to erase one that the base no longer uses.
+  To take it back, end it at Neon (the organization's Settings → API keys).
+- **What no approval in WayAI stops:** whoever can sign in to that Neon organization can read, change and delete every
+  record there. So can a coding agent in a browser that is signed in to it. Keep that sign-in to few people, and have
+  two admins there: WayAI cannot let anybody in. WayAI makes no backup of the database.
+- **`--for-changes` is for previews.**
 - **Deleting the base** touches nothing in the database, and WayAI keeps the login: cut it off before the delete, or
   after it with `wayai bases disconnect <base-id>`.
 
