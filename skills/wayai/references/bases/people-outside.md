@@ -20,8 +20,7 @@ push refuses. Read the guide of Postgres bases first.
 - No real person can be connected to a record yet, and no page or automation can call a tool of a Postgres base.
 - A person of `people.yaml` from outside, or with `links`, cannot be played by hand (`--as`) yet. Only the examples of a
   push run as them.
-- Somebody new cannot make a record for themself yet, such as the first visit of a new patient. Your staff makes it.
-- The database needs version 9 of WayAI's kernel. An older one refuses the new words as unknown: run
+- The database needs version 10 of WayAI's kernel or a later one. An older one refuses the new words as unknown: run
   `wayai bases connect <base>--dev --neon` again, which upgrades it and keeps every record.
 
 ## The idea
@@ -29,6 +28,9 @@ push refuses. Read the guide of Postgres bases first.
 **One record stands for a person: their card.** Ana's card is her row in `patients`. WayAI keeps which account is
 connected to which card, and gives it with each call. The database then shows Ana the records that name her card, and
 no others. A name or a phone number in a message connects nobody.
+
+**Somebody new makes a card in their own call**, where the files allow it: Nina books her first visit and is registered with
+it. The card is hers because WayAI made its id for her before the call. Nobody has checked who she is.
 
 **A word says what somebody is**: `patient`, `parent`, `driver`. A word leads to a table of cards and gives a role. One
 person can have several cards: a mother has her own and those of her children.
@@ -38,7 +40,8 @@ that phone passes. `app`: they are signed in to the WayAI app. What opens at `me
 
 ## The clinic
 
-Patients book and cancel visits by chat or on a page, for themselves and for their children. Results open only in the
+Patients book and cancel visits by chat or on a page, for themselves and for their children. Somebody new is registered
+with the first visit, and a parent can add up to four children. Results open only in the
 app, and only through a link that the clinic's team made.
 
 `tables/001_clinic.sql`
@@ -92,8 +95,8 @@ slots:    { shared: true }                        # everybody reads all of it, s
 
 ```yaml
 links:
-  patient: { to: patients, role: family, by_teams: [Reception], find: find_patients, more_people: team, rest_after: 400 days }
-  parent:  { to: patients, role: family, by_teams: [Reception], find: find_patients, more_people: team, rest_after: 400 days }
+  patient: { to: patients, role: family, start: 1, by_teams: [Reception], find: find_patients, more_people: team, rest_after: 400 days }
+  parent:  { to: patients, role: family, start: 4, by_teams: [Reception], find: find_patients, more_people: team, rest_after: 400 days }
 people:
   Reception: { role: reception }
   Doctors: { role: doctor }
@@ -101,7 +104,7 @@ roles:
   anyone:
     tools: [free_times]
   family:
-    tools: [my_people, my_visits, book_visit, cancel_visit, my_results]
+    tools: [my_people, my_visits, book_visit, add_child, cancel_visit, my_results]
     sees: { patients: { started: message }, visits: { started: message }, results: { linked: app } }
     changes: { patients: { started: message }, visits: { started: message } }
   reception:
@@ -116,9 +119,9 @@ roles:
     tools: [day_list]
     sees: { patients: all, visits: all }
 agents:
-  clinic/front-desk: { tools: [free_times, my_people, my_visits, book_visit, cancel_visit, my_results], serves: [patient, parent] }
+  clinic/front-desk: { tools: [free_times, my_people, my_visits, book_visit, add_child, cancel_visit, my_results], serves: [patient, parent] }
 apps:
-  clinic/my-visits: { tools: [free_times, my_people, my_visits, book_visit, cancel_visit, my_results], serves: [patient, parent] }   # a page for users
+  clinic/my-visits: { tools: [free_times, my_people, my_visits, book_visit, add_child, cancel_visit, my_results], serves: [patient, parent] }   # a page for users
   clinic/desk: { tools: [free_times, find_patients, day_list, book_visit, cancel_visit, write_result] }                              # a page for the team
 automations:
   clinic/visit-reminder: { role: reminder }
@@ -131,23 +134,26 @@ ex_rosa: { kind: staff, teams: [Reception], values: {} }
 ex_drlee: { kind: staff, teams: [Doctors], values: {} }
 ex_ana: { kind: outside, links: { patient: [{ id: ex_p1, by: team, level: app }] } }
 ex_mia: { kind: outside, links: { patient: [{ id: ex_p2, by: team, level: message }], parent: [{ id: ex_p3, by: team, level: message }] } }
-ex_new: { kind: outside }
+ex_new: { kind: outside, new: { patient: { id: ex_wr1, level: message }, parent: { id: ex_wr2, level: message } } }
+ex_rosa_with_new: { kind: staff, teams: [Reception], values: {}, acts_for: { id: ex_new, new: { patient: { id: ex_wr1, level: message } } } }   # the page over the talk of somebody new
 ```
 
 `tools/book_visit.sql`
 
 ```sql
--- about: Books a free time for a patient.
+-- about: Books a free time for a patient. Somebody new is registered with it.
 -- arg slot text: the id of the time, from free_times
--- arg for_whom text?: the id of the patient, from my_people or find_patients. Left out: the person asking, when they are the only one
+-- arg for_whom text?: the id of the patient, from my_people or find_patients. Left out: the person asking, or the customer whose talk is open
+-- arg name text?: the name of somebody who is not registered yet
 -- uses: patients, visits, slots
+-- starts: patient
 -- changes
 create function tools.book_visit(args jsonb) returns jsonb language plpgsql as $$
-declare who text := args ->> 'for_whom'; made text;
+declare who text := coalesce(args ->> 'for_whom', sor.my_record('patient')); made text;
 begin
-  if who is null then
-    if (select count(*) from (select 1 from crm.patients limit 2) p) <> 1 then raise 'Say for which patient.'; end if;
-    select id into who from crm.patients;
+  if args ->> 'for_whom' is null and not exists (select 1 from crm.patients where id = who) then
+    if args ->> 'name' is null then raise 'Nobody is registered yet. Ask for the name of the patient.'; end if;
+    insert into crm.patients (name, origin) values (args ->> 'name', 'self') returning id into who;
   end if;
   insert into crm.visits (patient_id, slot_id) values (who, args ->> 'slot') returning id into made;
   return jsonb_build_object('visit', made);
@@ -158,8 +164,26 @@ end $$;
 
 ```yaml
 - { as: { agent: clinic/front-desk, bound: {}, for: [ex_ana] }, args: { slot: ex_s2 } }
+- { as: { agent: clinic/front-desk, bound: {}, for: [ex_new] }, args: { slot: ex_s2, name: Nina Example } }
 - { as: { app: clinic/my-visits, bound: {}, for: [ex_mia] }, args: { slot: ex_s2, for_whom: ex_p3 } }
 - { as: { app: clinic/desk, bound: {}, for: [ex_rosa] }, args: { slot: ex_s2, for_whom: ex_p2 } }
+- { as: { app: clinic/desk, bound: {}, for: [ex_rosa_with_new] }, args: { slot: ex_s2, name: Nina Example } }
+```
+
+`tools/add_child.sql`
+
+```sql
+-- about: Registers a child of the person asking, to book visits for.
+-- arg name text: the name of the child
+-- uses: patients
+-- starts: parent
+-- changes
+create function tools.add_child(args jsonb) returns jsonb language plpgsql as $$
+declare child text := sor.new_record('parent');
+begin
+  insert into crm.patients (name, origin) values (args ->> 'name', 'self') returning id into child;
+  return jsonb_build_object('patient', child);
+end $$;
 ```
 
 The other tools are ordinary ones, as in [the sales base](postgres-bases.md#a-complete-example). `my_visits` reads
@@ -171,9 +195,10 @@ The other tools are ordinary ones, as in [the sales base](postgres-bases.md#a-co
 |---|---|
 | Ana, by chat, connected to her card | Her visits. Of her results: nothing, and the answer says that they need the app |
 | Ana, in the app, connected by Reception | Her visits and her results |
-| Mia, with her own card and her son's | Both, together. `book_visit` asks for which of the two |
-| Somebody with no card | `free_times`, and nothing else |
+| Mia, with her own card and her son's | Both, together. `book_visit` books for herself, unless she says for whom |
+| Somebody with no card | `free_times`, `book_visit` and `add_child`. The last two make their first card |
 | Reception | Every patient and visit, no result |
+| Reception, on a page over Nina's talk | The same. A new patient whom they register there with `book_visit` is Nina's card |
 | Rosa of Reception, who is a patient too | Each tool by the one role that has it. When both have it, the call asks which is meant, and nothing runs until it is said |
 | The automation `clinic/visit-reminder` | What the role `reminder` sees, for nobody |
 
@@ -197,6 +222,8 @@ The other tools are ordinary ones, as in [the sales base](postgres-bases.md#a-co
 - `links` names the words. `to` is the table of the cards, `role` the role they give (without it, the role with the word's
   own name). `by_teams` are the teams that may connect somebody, `find` the tool with which they find the card: it only
   reads, and their role has it.
+- `start: 4` lets a person make up to four records of this word for themself. **Without `start` only your team makes them.**
+  The role sees and changes the table of the cards with `{ started: … }`. A card that a team set aside counts too.
 - For later, when WayAI connects people: `more_people` (`admin`, or `team`: who adds a second account to a
   card), `rest_after` (`400 days`: a link rests when the account was silent for so long), `checks` (`desk`, `call_back`,
   `write_back`, `chat`: how a team may check who somebody is), `unseen: at_once` (see the next line).
@@ -216,7 +243,21 @@ The other tools are ordinary ones, as in [the sales base](postgres-bases.md#a-co
   short name: a new page with the same short name in the same hub gets the line of the old one.
 - A team and people outside never have the same role.
 
-**`people.yaml`**: `kind: outside`, with `links` as WayAI would send them. An example with such a person is for that person alone.
+**A tool that makes a card**
+
+- Its first lines say `-- starts: patient`, one word for each tool, so whoever approves the files sees it.
+- `sor.my_record('patient')` gives the id of the person's one card of this word. If they have none, it gives the id of a new
+  one, and you insert the record. If they have several, it refuses and says "Which one?".
+- `sor.new_record('parent')` always gives the id of a new one, as for a second child. A call makes one new card.
+- **Insert the card without its id**, and read it with `returning id`. The database puts in the id that you were given. A
+  second card in the same call gets another id, and then the whole call is refused.
+- When your team uses the tool, both mean the customer whose talk is open beside the page. Without one both refuse, and
+  `sor.my_record` says "Say which patient." So take the id of the patient as an argument too, as `book_visit` does.
+- A member of your team who is a customer too can start a card of their own, where no team of theirs has the tool. The answer
+  then says that it was made for them.
+
+**`people.yaml`**: `kind: outside`, with `links` as WayAI would send them, and `new` with the ids of the cards that they may
+make. `acts_for` beside a member of the staff is the customer whose talk is open. An example with such a person is for that person alone.
 
 **Read `who_may` before you publish.** The push says there in plain words who comes to read what, such as "message: whoever
 holds the phone, or takes over the number, reads: patients, visits", and which team can open what it does not see itself.
@@ -233,7 +274,7 @@ and some common traps. What a tool answers, and what it says when it refuses, is
 - **"Already used" can tell a secret.** When people outside write to a table with a unique rule, a refusal can tell them that somebody
   else has the same value. The push warns of it, unless they see every record behind the rule.
 - **A card's id is given once.** No tool can choose or change it, nor can a trigger or a rule: name the other columns in
-  your `insert`, and the database gives a random one after your last trigger has run. Read it from a trigger that runs
+  your `insert`, and the database gives the one from `sor.my_record` or `sor.new_record`, or else a random one, after your last trigger has run. Read it from a trigger that runs
   after the insert, or with `returning id`. Show the id of a card only where somebody needs it.
 - **Old links outlast your files.** If a file in `tables/` changes ids or makes the table anew, if a word leads to another
   table, or if a word that you took away comes back, an old link could open the record of somebody else. The push
@@ -244,6 +285,10 @@ and some common traps. What a tool answers, and what it says when it refuses, is
   still say that it has arrived. A tool that changes such a column names the tables of all these cards in `uses`.
 - **People outside set your side of a record once.** The staff owner, the team and the columns in `by` can be written on a
   new record; on one that exists only your staff changes them.
+- **What people started themselves is checked by nobody.** They wrote the name. Open with `{ started: … }` only what a stranger
+  may see and write.
+- **One call of a person outside changes at most 50 records.** One that would change more is undone.
+- **An answer names only the records that the person asking may see**, for your team too. What a rule wrote elsewhere is in the history.
 - **"Take an open job" is a request.** A driver may not make a job theirs that they cannot see. Show what is open in a
   `shared` table without names (`openings`), give drivers a tool that writes a record of their own (`requests`, with
   `whose: { drivers: driver_id }` and a link to the opening), and let your staff accept it with a tool that changes the job.
@@ -305,3 +350,6 @@ name, a refusal tells that there is one: let no tool of people outside change it
 | `not_linked` | This person is connected to no record that this tool works on. It never says whether one exists |
 | `which_word` | Two different roles of this person have the tool. `words` lists them: ask the person, and call again with `as` and a new id |
 | `not_allowed` | The agent, the page or the role does not have the tool, or it serves only the staff |
+| `card_there` | The new id was used already, by a call whose answer was lost. WayAI sends the call again with another one |
+| `too_many_changes` | The call would change more than 50 records of a person outside. Nothing was changed |
+| `23P01` | It overlaps with one that is there already, by a rule of yours (`exclude`) |

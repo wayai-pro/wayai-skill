@@ -12,6 +12,7 @@ Evals are test scenarios that verify agent behavior. Each scenario is a YAML fil
 ## Table of Contents
 - [Directory Structure](#directory-structure)
 - [Scenario File Format](#scenario-file-format)
+- [Play an invented person of a Postgres base](#play-an-invented-person-of-a-postgres-base-test_person)
 - [Filename ↔ Eval Name](#filename--eval-name)
 - [Scenario Sets (Subfolders)](#scenario-sets-subfolders)
 - [Capturing a Production Conversation](#capturing-a-production-conversation)
@@ -74,7 +75,7 @@ evaluator_instructions: |
   The agent MUST call cancel_order with the correct order_id.
 ```
 
-**Required fields:** `agent` (or `agent_id`), `input`, `expected`. `evaluator_instructions`, `variables`, `fixture`/`target_base`, `initial_state`, and `person` are optional.
+**Required fields:** `agent` (or `agent_id`), `input`, `expected`. `evaluator_instructions`, `variables`, `fixture`/`target_base`, `initial_state`, `person` and [`test_person`](#play-an-invented-person-of-a-postgres-base-test_person) are optional.
 
 **`input.role` is `user` or `system` only** — push rejects anything else. `input` is the turn *trigger*: it is what the responder answers. An `assistant` role would ask the agent to answer its own utterance, and a `tool` result arrives stripped of the `tool_call` it was answering — neither gives the agent anything to respond to. **Always declare `role`** — a role-less `input` is still accepted, but the turn kind it fires as is then the producer's default rather than something your file states. `history` is deliberately unconstrained — a `tool` result there answers a preceding assistant `tool_calls`, which is what history is for.
 
@@ -265,6 +266,30 @@ Rules:
 > **Delegation (`transfer_to_agent`) evals — scored as the *complete handoff*.** When the responder calls `transfer_to_agent`, the harness reinvokes the specialist in the same run (see [`agents/roles-and-settings.md`](agents/roles-and-settings.md) → Delegation Flow), and the eval scores the **delegated agent's continuation**, not the intermediate transfer turn. So the scored `actual` carries: `tool_calls` = the `transfer_to_agent` call **plus any calls the specialist made**, and `content` = the **specialist's final reply** (the entry agent's own pre-transfer text, if any, is *not* the scored reply — last text wins). Author `expected` for the whole handoff: assert `transfer_to_agent` in `expected.tool_calls`, and assert the specialist's outcome (its reply and/or its calls) — or push the non-deterministic specialist behavior into `evaluator_instructions`. A successful transfer alone is **not** treated as proof the specialist answered: the specialist actually runs and its reply is what's scored. (`transfer_to_team` is different — it returns to the caller with no agent continuation, so that turn is scored directly.)
 
 ---
+
+### Play an invented person of a Postgres base (`test_person`)
+
+**When the agent under test has a tool of a [Postgres base](bases/postgres-bases.md), name who it acts for with `test_person:`** — one name of the `people.yaml` that is live on the base's preview. Every call the agent makes to the base in the run is for that invented person, under the same access rules as a real one. Without it, the agent's calls to the base are refused and the run ends as an error, not as a failed answer.
+
+```yaml
+# evals/deals/my-open-deals.yaml
+test_person: ex_rep                 # a name of the base's people.yaml
+input:
+  role: user
+  content: "what are my open deals?"
+expected:
+  role: assistant
+  content: "..."                    # from the records of seed.sql that ex_rep may see
+```
+
+> **Starting such a session deletes every record of the preview.** It is emptied and filled from `seed.sql` before **each** run, as [`wayai bases reset`](bases/postgres-bases.md#push-pull-and-reset) does, and nobody is asked first. Put what the scenarios need in `seed.sql`, and push the base before you run them.
+
+- **Each run starts from the seed.** So the runs of the session go one after another, whatever `--pacing` says, those of scenarios that name nobody too. A reset takes about a second, more with a large seed or a database that sleeps: give a long session more `--timeout`.
+- **One session at a time has the preview.** A second one is refused with `test_person_unavailable`; start it again later. Meanwhile a push, a reset, a call by hand and the calls of other conversations to that preview are refused too. The preview is free again when the session ends or is stopped, and at the latest 15 minutes after the session was last heard of.
+- **Who may start one:** whoever may reset the base, which takes write access to the whole organization, as yourself. Preview hubs only.
+- **The name** must be in the live `people.yaml` of every Postgres base the agent has a tool of, as staff in all or as a customer in all. A person of `kind: outside`, or one with `links`, cannot be played yet. It cannot stand beside `person:`, and a journey's counts for every step.
+- **Trouble of the base is never the agent's failure.** When the preview could not be emptied, the database did not answer, or the call was never judged by the base, the run ends as `execution_error` and says what stood in the way. A preview that cannot be emptied ends the runs that wait too. What a tool itself refuses is the agent's to deal with, and is scored.
+- **An approval rule holds a call as in a conversation:** the agent is told that it waits, nobody is asked, and nothing is changed. Expect that answer in the scenario.
 
 ## Filename ↔ Eval Name
 

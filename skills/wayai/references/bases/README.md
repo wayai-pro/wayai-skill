@@ -225,7 +225,7 @@ wayai bases disconnect <base-id>--dev [-y]    # cuts it off and erases the login
 - **Create** makes two empty bases: the production one and a preview linked to it, `<base-id>--dev` unless
   `--preview-name` names it. The storage is chosen here and never changes. If the preview is refused, the
   production base stays: make the preview with `wayai bases create-preview`, which copies no config.
-- **Only the preview connects.** A production base is refused for now.
+- **Work on the preview.** A production base cannot be connected yet: see [A production base](#a-production-base).
 - **`--neon` makes the database.** The person installs Neon's command line (`npm install -g neon`) and signs in
   there themselves (`neon login`). The command names the Neon organization and the cost and asks once; pass
   `--yes` only after the person has agreed to what `--dry-run` says. It installs the kernel and gives WayAI both
@@ -238,7 +238,7 @@ wayai bases disconnect <base-id>--dev [-y]    # cuts it off and erases the login
   in a chat. Pushing takes a second login, of the role `wayai_publish` and the same database: `--for-changes` reads
   it the same way, on a base that is connected. Connecting again forgets it.
 - **WayAI asks the database what it is before keeping the login.** It is refused, and the login erased, unless
-  WayAI's kernel (the access code installed in the database) is there in version 5 to 9, on Postgres 18.7 or a
+  WayAI's kernel (the access code installed in the database) is there in version 5 to 11, on Postgres 18.7 or a
   later 18, and was installed as a preview's. Tools that change records need version 9: below it they are refused,
   and `wayai bases connect <preview-id> --neon` offers the upgrade of a database it made.
 - **Its tools in a hub.** Give a preview hub's **Base Toolset** connection the toolset `tools`, the one
@@ -249,9 +249,10 @@ wayai bases disconnect <base-id>--dev [-y]    # cuts it off and erases the login
   A `chat` hub with such a connection keeps one open conversation per person on each channel, not one in all.
 - **Which calls are served.** An agent's call of a tool, while it answers one person's own
   message, sent in the WayAI app by that person signed in, with nobody else in the conversation; and, by hand,
-  a tool [as an invented person](postgres-bases.md#call-a-tool-as-an-invented-person). Every other
+  a tool [as an invented person](postgres-bases.md#call-a-tool-as-an-invented-person); and an agent's call in an
+  [eval that names a `test_person`](../evals.md#play-an-invented-person-of-a-postgres-base-test_person), as that invented person. Every other
   call is refused before it is sent, nothing is read or changed, and no approval is asked for it: an agent on a person's own AI plan, a message from another channel, one in a conversation an automation moved to another channel, a voice call, a page, an automation, a delegated or routed task, a
-  consult and an eval. A tool the sync did not record as only reading counts as one that writes: sync again
+  consult and an eval that names no `test_person`. A tool the sync did not record as only reading counts as one that writes: sync again
   after a change in the base.
 - **What each person sees** is decided by the base, by who they are and the values they hold:
   `wayai access explain` shows both ([access.md](access.md#wayai-access-explain)). An answer names what was left out, and why.
@@ -282,7 +283,40 @@ wayai bases disconnect <base-id>--dev [-y]    # cuts it off and erases the login
   calls, files and attachments, imports, triggers, webhooks, stored credentials, seed fixtures, indicators and promotions.
 - **Delete** keeps the login of a connected base unless it purges, and says so: run `wayai bases disconnect`
   to erase it, before the delete or after. A base that is brought back is not connected, and its login is
-  erased: connect it again.
+  erased: connect it again. Disconnecting a production base takes one of its admins.
+
+### A production base
+
+A production base is for real records, in a database of its own, never the preview's. **None can be connected
+yet**: WayAI has production bases closed for everybody. Until it opens them a connect is refused, and the app says so
+on the base's page. The database will need version 11 of WayAI's kernel or a later one. Even once one is connected,
+no agent, page or automation can use it yet, and nothing can be pushed to it. Never tell a person that their
+production base is ready. This is how it works once WayAI opens it:
+
+| Act | Who | Where |
+|---|---|---|
+| Name and remove the base's admins | The organization's owner | The app, with a two-step code |
+| Connect the database | An admin of the base | `wayai bases connect <base-id>`, with a two-step code |
+| Turn it on, or from off to read-only | An admin of the base | The app, with a two-step code |
+| Make it read-only, or turn it off | Anyone who manages the whole organization | The app, or `wayai bases stop <base-id> [--read-only]` |
+| Cut it off | An admin of the base | The app, or `wayai bases disconnect <base-id>`, with a two-step code |
+
+- **Its admins** are the organization's owner and up to 50 members whom the owner names. The app shows them on the
+  base's page (Settings → the organization → Bases → the base), and `wayai bases connection <base-id>` lists them.
+- **The two-step code** is asked even where the organization does not require one. In a terminal the person runs
+  `wayai 2fa verify` first. It is theirs to enter: never ask for it in a chat.
+- **Off, read-only, on.** Off, WayAI sends nothing to the database. Read-only, records can be read and none changed.
+  On, both. **A database that was just connected starts off**, and an admin of the base turns it on in the app. A new
+  password of the same database leaves the state as it was.
+- **When something goes wrong, `wayai bases stop <base-id>`** turns it off at once, with no question and no code. The
+  connection stays, so it can be turned on again in the app. The command never opens a base further.
+- **Cutting off** stops WayAI's use of the database and erases the login. The database and its records stay as they
+  are. When the login cannot be erased at once, WayAI keeps trying and both the app and `connection` say so until it
+  is done; to be sure sooner, change the password in the database.
+- **Connecting and turning on need the Solo or the Team plan.** Closing and cutting off work on every plan.
+- **`--neon` and `--for-changes` are for previews.** A production connect takes the login of a database that is there.
+- **Deleting the base** touches nothing in the database, and WayAI keeps the login: cut it off before the delete, or
+  after it with `wayai bases disconnect <base-id>`.
 
 ## Connecting a hub to a base
 

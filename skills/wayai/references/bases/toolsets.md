@@ -74,7 +74,7 @@ Pick the write by what should happen to a record that already exists:
 - **A `create` by an existing `external_id` is a full replace, not a merge.** That makes it a safe retry, but a caller that sends only some fields (a page form that shows only some of them, say) erases the others. Give such a caller an `update` Action, or make its `create` create-only.
 - **The answer says which happened**: a record write answers the record with `created: true` when it made the record (a composite `update` step that found none included) and `created: false` when it wrote over one. Each record a composite or `batch` writes carries the same flag. A record type backed by an [external source](integrations.md) answers as its source does, without the flag, while the base's integrations are on; with them off, the base answers it like any record it stores.
 - A `create` without an `external_id` always creates a new record.
-- The generated `create` tool says all this to the agent, in its description and on its `external_id` parameter; a `description_override` replaces the description, never the parameter's.
+- The generated `create` tool says all this to the agent, in its description and on its `external_id` parameter; a `description_override` replaces the description, never the parameter's. A create-only one says it only creates.
 
 ## Composite Actions
 
@@ -832,7 +832,7 @@ wayai actions upsert reschedule_appointment --base my-base --record-type appoint
 }'
 ```
 
-Per field you may set `param` (rename the key the agent sets in `data`; the tool maps it back to the real field) and `description`. Fields are **top-level only** — writes merge at the top level, so a partial update changes just the fields you send and leaves the rest untouched, while nested objects are replaced whole. The record-type schema stays the validation source of truth. Omit `writable_fields` to keep the generic any-field `data` slot.
+Per field you may set `param` (rename the key the agent sets in `data`; the tool maps it back to the real field) and `description`. Fields are **top-level only** — writes merge at the top level, so a partial update changes just the fields you send and leaves the rest untouched, while nested objects are replaced whole. The record-type schema stays the validation source of truth. Omit `writable_fields` to keep the generic any-field `data` slot: the agent then reads the record type's field names, types and enums as text only, without their descriptions and formats, so list the fields on any tool whose `data` the agent fills in.
 
 A field may also be held to **which values** the tool writes, so an intent tool cannot set a value its job never needs:
 

@@ -11,7 +11,7 @@ An **approval rule** holds one tool of a hub until a person of a team you name s
 
 ## What happens to a page's held call
 
-A call a hub's own [page](pages.md) makes, of a tool a rule holds, waits for the same teams, in the same place, once WayAI has turned this on for the hub; until then it is refused, and nothing is sent.
+A call a hub's own [page](pages.md) makes, of a tool a rule holds, waits for the same teams, in the same place. Where WayAI turns this off for the hub, it is refused, and nothing is sent.
 
 - **It waits, and nothing is sent.** The page is answered an error that says so (`APPROVAL_HELD`), never a result, and hears later how the call ended: [When a Call Waits for Approval](pages.md#when-a-call-waits-for-approval). Its request names the person who used the page as who asked.
 - **Approved:** WayAI sends it once, as that person, with the arguments it was held with, whether or not the page is still open. It is not sent if by then the person could no longer make it, or the page, its tool, the connection or the rule changed.
@@ -23,12 +23,12 @@ A call a hub's own [page](pages.md) makes, of a tool a rule holds, waits for the
 
 ## What happens to an automation's held call
 
-A rule that holds every call (`mode: always`) may hold a tool an [automation](automations.md#an-automation-that-runs-a-tool-of-its-own) runs **for each item**: its Step's tool, or a later Step's. The items' calls wait once WayAI has turned this on for the hub. Until then the automation is **paused**, never run unheld: a push writes the rule and warns that the automation does not run. Where it is on for previews only, the preview's calls wait and production's automation is paused.
+A rule that holds every call (`mode: always`) may hold a tool an [automation](automations.md#an-automation-that-runs-a-tool-of-its-own) runs **for each item**: its Step's tool, or a later Step's. The items' calls wait. Where WayAI turns this off for the hub, the automation is **paused**, never run unheld: a push writes the rule and warns that the automation does not run. Where it is on for previews only, the preview's calls wait and production's automation is paused.
 
 - **It waits, and nothing is sent.** A run asks one approval for all the items it holds at one Step under one rule, as one list, and ends: the items show **Waiting for an approval** in the automation's record, and **Held for an approval** in that run. The run bills none of their wait. Later runs leave them out, and go on with other items.
 - **Who decides:** the rule's teams, in Approvals, as for a held list, where they may take rows out first. The request names the automation. Whoever started the run by hand, whoever an agent's start was for, and whoever decided an earlier Step of an item never decide it: with one person on the rule's team, a run that person starts by hand has its calls refused.
 - **Approved:** one new run sends each call left, once, with the arguments it was held with, and each item goes on through its next Steps. If the automation, its tools or the rule changed after the calls were held, or the approval is too old when that run can start, nothing is sent on it: the calls are asked for once more, as they are then. A new `deadline_hours` alone is no such change: a request already waiting stays, with the deadline it was asked with.
-- **Declined, taken out, or past its deadline:** the item is **refused** at that Step, not sent, and goes to the team its `hand_off` names, as any refused item of its first Step does. Only **Run open items again** asks for it again.
+- **Declined, taken out, or past its deadline:** the item is **refused** at that Step, not sent, and goes to the team its `hand_off` names, as any refused item of its first Step does. In an automation with `routes` it goes to no team: it stays on the automation's page (see [Sending items to another hub](automations.md#sending-items-to-another-hub-routes)). Only **Run open items again** asks for it again.
 - **An item left unknown** by an earlier run is not held: it stays unknown until its look-up or a person settles it, unless its tool is safe to repeat.
 - **A team with no one who may decide** refuses each call, unsent, with an alert in the hub's **Status** tab.
 - **On a personal hub** only its owner decides, and never on a run they started by hand: a scheduled or received run's calls can be approved, theirs are refused.
@@ -75,7 +75,7 @@ Instead of `team:`, `steps:` names who decides, in order. Each step names one to
 - **A person counts once in a request**, across its steps too: someone on Support and Finance who approves at step 1 is not counted again at step 2. A person who asked for the call never decides it.
 - A decline by any member of a team at the current step ends the request: nothing runs.
 - One step of one team counting 1 is `team:`: a pull writes `team:` for it.
-- **Not on everywhere yet.** Until approvals in steps are on for the hub, a push (and a save in the API) that adds, changes or removes a rule's steps is refused, saying so, and nothing of that rule is written; a rule of one team, and a card, still go. A publish or sync that would add, change or remove a rule's steps where they are not on is refused before anything is written (`approval_steps_not_open`).
+- **Where WayAI turns approvals in steps off** for the hub, a push (and a save in the API) that adds, changes or removes a rule's steps is refused, saying so, and nothing of that rule is written; a rule of one team, and a card, still go. A publish or sync that would add, change or remove a rule's steps where they are off is refused before anything is written (`approval_steps_not_open`).
 
 ### The card: what the person deciding reads
 
@@ -106,7 +106,7 @@ Instead of `team:`, `steps:` names who decides, in order. Each step names one to
 ## What a push refuses
 
 - a `team`, or a team in `steps:`, that is not a team of this hub (or of this file's `teams:`); both `team:` and `steps:`, or neither;
-- steps past their limits (above), or a team twice in one step; steps added, changed or removed while approvals in steps are not on for the hub;
+- steps past their limits (above), or a team twice in one step; steps added, changed or removed while approvals in steps are off for the hub;
 - a card's title that names an argument the tool does not take, a free-text string, an object or a list, or that starts like WayAI's own title ("A call of …", "A list of …"); a field naming an argument the tool does not take; for a base's tool, any argument (its input is the base's); a hidden or control character (a direction override, a zero-width space) in any of the card's texts;
 - a `deadline_hours` past the platform's maximum;
 - a rule that names a [function that calls tools](functions.md#a-function-that-calls-tools), which never waits: put the rule on the tool it calls. A publish refuses one too;
@@ -121,7 +121,7 @@ A refused rule is not written, and the rule the hub already holds for that tool 
 
 - Approvals **not on for the hub** yet: every call a rule holds is refused, never run unheld, until they are;
 - a team with **no member**: every call the rule holds is refused until one is added;
-- an automation that runs the held tool for each item, where its calls cannot wait on this hub yet: it does not run until they can, or the rule is gone;
+- an automation that runs the held tool for each item, where its calls cannot wait on this hub now: it does not run until they can, or the rule is gone;
 - the same on a personal hub, whose owner alone decides, and never on a run they started by hand;
 - a tool an organization app's page may call (a base's tool, or one on an organization connection): a page's call is not held yet;
 - a limit no schema here can be checked against (a base's tool): a call whose value is not a number waits for approval;
@@ -170,7 +170,7 @@ free_form_asks: true            # also allow asking without a type; no effect on
 
 - **Absent key, `[]`.** A file with no `approval_types:` key leaves the hub's types as they are; `approval_types: []` deletes them all; a list is the set the hub keeps (up to 50). An absent `free_form_asks:` leaves the setting as it is.
 - **Which type an entry is:** the stored one of the same name (upper and lower case alike), else the one its `id` (set by `wayai pull`) names, which renames it. Questions already asked keep their type's name, team and answers.
-- **Steps go with Approve and Decline.** A type decided by more than one approval takes no `answers:`. Steps are refused while approvals in steps are not on for the hub, as a rule's are.
+- **Steps go with Approve and Decline.** A type decided by more than one approval takes no `answers:`. Steps are refused while approvals in steps are off for the hub, as a rule's are.
 - **A team a type names is not deleted**, by a push or in the console, until the type names another team or is deleted.
 - **A publish or sync copies the types** and the setting to production, each type with production's own teams.
 - **`ask_team` names no type:** an agent's question keeps the team and answers its tool states.

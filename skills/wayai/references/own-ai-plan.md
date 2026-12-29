@@ -55,7 +55,7 @@ Refused: a customer channel in the hub, app access for a channel's users (`chann
 
 ## Personal hub
 
-A hub that only its owner can change. Organization admins can read it and its conversations, and delete it. It is chosen when the hub is created, by the person who will own it: **Personal hub** in the app, or `wayai create --personal`, where WayAI has turned it on. An existing hub cannot become one. Its previews and production hub are personal too.
+A hub that only its owner can change. Organization admins can read it and its conversations, and delete it. It is chosen when the hub is created, by the person who will own it: **Personal hub** in the app, or `wayai create --personal`. Where WayAI turns personal hubs off, the app does not offer it and the command is refused; one that exists stays personal. An existing hub cannot become one. Its previews and production hub are personal too.
 
 The owner changes it in the app or with `wayai login`, never with an API token.
 
@@ -231,7 +231,7 @@ On a Mac, run it in a window of your own session, not over SSH or as a service.
 
 Of WayAI's [own tools](agents/native-tools.md), the agent gets only: hand-over to the team, or to another agent on this connection; closing the conversation; kanban status; states; reading conversations; files; and reading skills.
 
-It gets the custom, [Base Toolset](connections.md#base-toolset) and MCP tools you assign, but not [functions](functions.md), nor a tool that:
+It gets the custom, [Base Toolset](connections.md#base-toolset) and MCP tools and the [functions](functions.md) you assign, but not a function that [calls tools](functions.md#a-function-that-calls-tools), nor a tool that:
 
 - is of a [Postgres base](bases/README.md#postgres-bases);
 - deletes (a Base Toolset tool), uses the DELETE method (HTTP) or is marked destructive (MCP; an unmarked one is given);
@@ -244,7 +244,7 @@ One answer has at most 50 calls of WayAI tools, 100 permission requests and 10 a
 
 ## Billing
 
-The model runs on your plan. WayAI bills 1 operation for each message you send, answered or not, plus the time its own tools take to run.
+The agent's model runs on your plan; a [function](functions.md)'s model is paid through the function's own connection. WayAI bills 1 operation for each message you send, answered or not, plus the time its own tools take to run.
 
 ## Evals
 

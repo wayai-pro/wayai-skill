@@ -316,7 +316,7 @@ Notes:
 
 Notes:
 - A **round** is one step of the model that calls tools, whatever number it calls at once: three tools called together are one round, three called one after another are three.
-- Past the limit the turn ends without running the next calls, and its reply is the text the model wrote beside them, or else a fixed apology for too many tool calls. An agent whose long jobs end that way needs a higher limit.
+- Past the limit the turn ends without running the next calls, and its reply is the text the model wrote beside them, or else a fixed sentence in the hub's language: it reached its limit of steps, and part of the work may not be done. The team sees a notice that the limit was reached, and the conversation stays with the agent. An agent whose long jobs end that way needs a higher limit.
 - Keep the default for a customer chat. Raise it for back-office jobs that read and write many records, and prefer instructions that call tools together, which spend fewer rounds.
 - A higher limit does not extend the turn's own time limit: a turn still running then is stopped and handed to the team. A longer turn also bills more operations for its time, uses more model tokens (each round re-sends the turn so far), and, with `deliver_preamble` on, can send a message per round.
 - A push or a save of an agent that has a connection refuses a value outside the range. One stored another way, such as in an experiment arm, runs at 50 when it is above 50, and at the default when it is not a whole number of at least 1.
@@ -368,7 +368,7 @@ Notes:
 
 ### Code sandbox (all LLM connectors)
 
-Lets the agent run code with the sandbox native tools, `bash`, `copy_to_sandbox`, `copy_from_sandbox` and `run_list` (add them under the agent's tools; see [Native Tools › Code Sandbox Tools](native-tools.md#code-sandbox-tools)). With them the agent edits the files customers send (spreadsheets, Word and PowerPoint documents, PDFs and images), and the documents of its Base Toolset, through Python libraries the sandbox already has, with no network needed: WayAI copies each file in and out, and a document goes back through the toolset with its version check. The sandbox is a disposable Linux container: the conversation's, or the agent's own (`sandbox_scope`, below). It starts on the first command, keeps its files between commands, and ends after 10 minutes without use, 60 minutes in all, or when the conversation closes. The next command then starts a new one with the files under `/workspace` from the last save ([hub data](#hub-data-and-the-internet) aside; made at the end of each turn that ran a command, and when a sandbox stops), but nothing that was running (see [Native Tools › bash](native-tools.md#bash) for what is kept).
+Lets the agent run code with the sandbox native tools, `bash`, `copy_to_sandbox`, `copy_from_sandbox` and `run_list` (add them under the agent's tools; see [Native Tools › Code Sandbox Tools](native-tools.md#code-sandbox-tools)). With them the agent edits the files customers send (spreadsheets, Word and PowerPoint documents, PDFs and images), and the documents of its Base Toolset, through Python libraries the sandbox already has, with no network needed: WayAI copies each file in and out, and a document goes back through the toolset with its version check. The sandbox is a disposable Linux container: the conversation's, or the agent's own (`sandbox_scope`, below). It starts on the first command, keeps its files between commands, and ends after 10 minutes without use, 60 minutes in all, or when the conversation closes. The next command then starts a new one with the files under `/workspace` from the last save (those of [another customer's turn](#one-customer-per-sandbox) and [hub data](#hub-data-and-the-internet) aside; made at the end of each turn that ran a command, and when a sandbox stops), but nothing that was running (see [Native Tools › bash](native-tools.md#bash) for what is kept).
 
 | Setting | Values | Default | Effect |
 |---|---|---|---|
@@ -382,7 +382,7 @@ What each scope means:
 - **`agent` ("Agent", private to this agent)**: the agent's own sandbox in the conversation. No other agent sees its files, whatever that agent's scope, and its saved files are restored only into its own next sandbox. It has all of the agent's enabled skills. Set an agent that handles files others must not see to `agent`, such as a copilot working with internal documents its Base Toolset reaches. An agent with its own [access values](../bases/access.md#assigning-values) (`access_values`) must use `agent` while `code_execution_enabled` is on: an agent write that would leave it sharing the conversation's sandbox is refused.
 
 What each network setting allows:
-- **`none` ("No network")**: nothing leaves the sandbox.
+- **`none` ("No network")**: nothing leaves the sandbox, save what a program sends with a tool opened to it ([`callable_from_sandbox`](native-tools.md)).
 - **`allowlist` ("Allowlist")**: HTTP and HTTPS to the listed hosts only, through WayAI. No DNS or other protocol leaves, but data can still be sent to those hosts.
 - **`web` ("Web")**: HTTP and HTTPS to any public host, through WayAI. Data can be sent to any of them.
 
@@ -397,16 +397,25 @@ Notes:
 - **Billing**: a command runs inside the agent's turn, so its time is the turn's time, billed like any tool's; a sandbox waiting between turns is not billed.
 - Each command runs for at most 9 minutes (2 by default) and never past the turn's own time limit; long output keeps only its first and last parts.
 
+#### One customer per sandbox
+
+A sandbox keeps its files between turns for the same person, equally verified. In a turn for someone else it starts empty, whatever the settings, and the agent is told so in the first result. `copy_from_sandbox` and `run_list` read no file of someone else's sandbox. No setting changes this.
+
+- **When it happens**: in one conversation, a customer who is signed in or writes from WhatsApp, Instagram or Telegram, and then a message on a channel that does not verify its sender (an email, an API call) that names the same customer; and the other way round. What each left is not brought back later either, once the new sandbox was saved. A channel that never verifies (a conversation all by email) keeps its files as before.
+- **Copilots** follow the customer of the conversation they help with: they keep their files while the customer's verification stays the same.
+- **With no customer** (a team's conversation, a delegated task or one an automation opened for no person, an eval), files are kept from turn to turn.
+- **What to do**: a file attached to the conversation can be copied in again with `copy_to_sandbox`. Work that must last goes to the conversation (`copy_from_sandbox`) or a base, not only to `/workspace`.
+
 #### Hub data and the internet
 
 While the hub's `sandbox_internet_hub_data` is off, the default ([Hub settings](../hub-and-agent-yaml.md)), hub data does not enter a sandbox under `allowlist` or `web`:
 
-- **Hub data** is a base's documents, the results files of lists, and any file made in a sandbox that held either. So is a file whose origin WayAI does not know, such as one copied out of a sandbox before this rule, or one an agent sent. What the customer or the team attached, the agent's skills, and what code downloads are not hub data.
+- **Hub data** is a base's documents, the results files of lists, what a script saves with [`output_file`](native-tools.md#run_script), and any file made in a sandbox that held one of them. So is a file whose origin WayAI does not know, such as one copied out of a sandbox before this rule, or one an agent sent. What the customer or the team attached, the agent's skills, and what code downloads are not hub data.
 - `copy_to_sandbox` refuses such a file, copying nothing, and says why. The agent still reads it with its other tools.
 - Saved `/workspace` files that hold hub data are not brought back under `allowlist` or `web`: the sandbox starts empty, and the agent is told. This happens when an agent without network shares the conversation's sandbox with one that has it, when an agent's `sandbox_network` is widened, and when the setting is turned off again. What the new sandbox saves then replaces the earlier files, so results worth keeping are copied out first with `copy_from_sandbox`.
 - A hub that needs both gives the work with hub data to an agent with `sandbox_network: none`, and the work on the internet to another agent with `sandbox_scope: agent`.
 - **Whatever the setting**, a list's results file is read, copied or sent only in a turn for the people the list was made for, or for the team. A turn for someone else, such as an unverified sender writing into the conversation, is refused it.
-- **What this does not stop**: an agent can type a value it has read into a command. Give an agent that must not send data out `sandbox_network: none`.
+- **What this does not stop**: an agent can type a value it has read into a command, and a tool opened with `callable_from_sandbox: true` gives its answers to the program, in any network setting: opening it is the consent for what it reads. Open no tool that reads such data to an agent whose sandbox has internet access. Give an agent that must not send data out `sandbox_network: none`.
 
 ### Performance (all LLM connectors)
 

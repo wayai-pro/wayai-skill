@@ -223,7 +223,8 @@ those stop occupying storage rather than lingering. Its records stop counting to
 record limit when it is purged. Deleting a production
 base is the organization owner's alone (a 403 for any other member); a preview stays open to every member.
 A connected [Postgres base](README.md#postgres-bases) deleted without `--purge` also keeps its login, until
-`wayai bases disconnect <id>` erases it or the base is brought back, which leaves it not connected.
+`wayai bases disconnect <id>` erases it (for a production base, run by one of its
+[admins](README.md#a-production-base)) or the base is brought back, which leaves it not connected.
 
 A purged id is **retired while that deletion runs** — recreating it is refused, because the previous
 base's rows are still out there and would otherwise be served to the new one — and **frees itself

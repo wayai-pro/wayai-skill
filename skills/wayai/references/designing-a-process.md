@@ -115,6 +115,30 @@ return { rows: rows.length, missing };
 
 `find_customers` is a [query Action](bases/toolsets.md#parameters-timezone-and-limit) with an `Array(String)` parameter and `limit: 200`, the most rows one call answers: look up at most 200 keys a call, and stop when an answer says `truncated`, since a row it left out would read as not found. A list takes at most 300 rows, and a script hands over one: past that, run the script again for the next rows. Give the agent `list_files` too, so it can find an attachment, or a file it kept, whose path it no longer has.
 
+**When the look-up is large and the work after it is Python's** (an Excel file of 3,000 orders, a reconciliation), let the script save what it read as a file in the sandbox, where WayAI has turned that on ([`output_file`](agents/native-tools.md#run_script)). The model types no row in either direction:
+
+1. One `run_script` call with `output_file: /workspace/orders.jsonl` reads every page, counts them, and returns the rows as `file`:
+
+```js
+const rows = [];
+let pages = 0, total = null;
+for (let page = 1; page !== null; ) {
+  const got = await fns.list_orders({ page });
+  rows.push(...got.orders);
+  total = got.total;       // what the source says it holds
+  page = got.next_page;    // null on the last page
+  pages += 1;
+}
+if (rows.length !== total) throw new Error(`read ${rows.length} of ${total} orders in ${pages} pages`);
+return { value: { pages, rows: rows.length }, file: rows };
+```
+
+2. The agent checks that the answer says the file is saved, with that many rows.
+3. `bash` runs the skill's Python on `/workspace/orders.jsonl`, makes the Excel file and prints its own count, which must be the same.
+4. `copy_from_sandbox` keeps the Excel file, and `send_files` delivers it.
+
+Count against the source, inside the script: a page that failed to come, or a loop that ended early, leaves a file that looks whole. A source that gives no total needs another count, such as a query Action that counts.
+
 ## 3. Make a second run harmless
 
 The same file arrives twice, a turn is interrupted, a person asks again. Give each item a **stable id** made from the input (an invoice number, employee plus receipt), built by the script and never invented by the model, and save it as the record's `external_id`. A create with no `external_id` always adds a new record.
@@ -183,6 +207,12 @@ record_type: expenses
 operation: create
 description: Save one checked expense line, always with its external_id. Never replaces a saved one.
 precondition: { field: version, op: is_null }
+writable_fields:   # types `data` for the agent, which else reads the fields as plain text
+  - { field: report_id }
+  - { field: date }
+  - { field: category }
+  - { field: description }
+  - { field: amount_cents }
 ---
 # actions/check_report_saved.yaml
 id: check_report_saved

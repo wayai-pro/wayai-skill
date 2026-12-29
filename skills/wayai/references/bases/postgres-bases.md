@@ -18,12 +18,14 @@ connected, and which calls WayAI serves: [README.md](README.md#postgres-bases).
 
 ## What works today
 
-- **Only a preview, only with invented data.** Nothing can be pushed or promoted to the production base yet.
+- **Only a preview, only with invented data.** The production base cannot be connected yet, and nothing can be pushed or
+  promoted to it: [what is planned for it](README.md#a-production-base).
 - **An agent can read and change records**, for the one person whose message in the WayAI app it answers. A change
   is made at most once, and an approval rule can hold it ([README.md](README.md#postgres-bases)).
 - **People outside your staff**, such as patients or suppliers: a push takes who they are and what they reach, and its
   examples run as them. No real one can be connected yet: [what works today](people-outside.md#what-works-today).
-- **Evals do not reach these bases yet.** Prove a tool with its examples, and
+- **An eval reaches the preview as an invented person**, and empties the preview before each run:
+  [`test_person`](../evals.md#play-an-invented-person-of-a-postgres-base-test_person). Prove each tool first with its examples, and
   [call it by hand as an invented person](#call-a-tool-as-an-invented-person).
 
 ## From nothing to an agent that answers
@@ -368,6 +370,9 @@ What was published another way than `wayai push` cannot be pulled.
 the published `tables/` and `seed.sql` put in. It asks first. It takes the records of the version that is live,
 not of your local files, so push first.
 
+**While an [eval](../evals.md#play-an-invented-person-of-a-postgres-base-test_person) runs on the preview** it has the preview to
+itself: a push, a dry run, a reset, a call by hand and an agent's calls in other conversations are refused with "try again later" until it is over.
+
 WayAI keeps the text of the files that are live and of your last rehearsal, a dry run's too, comments included.
 **Write nobody's real name, email or phone number in a file, comments included.**
 
@@ -406,7 +411,8 @@ hub and that agent may reach.
 ## The rules of each file
 
 - **Names.** Every table, tool and role is `[a-z][a-z0-9_]*`, at most 63 characters. A tool is `tools/<name>.sql`,
-  holds `create function tools.<name>`, and has its examples in `examples/<name>.yaml`.
+  holds `create function tools.<name>`, and has its examples in `examples/<name>.yaml`. The names `run_sql`, `change_sql`
+  and `sql_tables` are kept for WayAI's own.
 - **YAML.** Quote whatever must stay a text and does not look like one: `"007"`, `"1.50"`, `"True"`, `"*"`. No
   anchors and aliases, and no key twice.
 
@@ -418,7 +424,23 @@ number the same length.
 - A `team` column, and one under `by`, is text and `not null`. So make the owner's and the customer's too, unless a
   record may be nobody's: then no `own` and no customer reaches it.
 - A generated column that a rule reads must be `stored`.
-- A table file cannot create an extension. No table or type is called `file`.
+- **It takes two files to delete a column or a table that holds something**, or a part of a composite type that a
+  column has: one that empties it, and a later one that deletes it. Else the push is refused, because the history would
+  not have what was there. A `not null` column first needs `alter column … drop not null`. Both may go in one push.
+  Where a ready-made rule names what goes (a gapless number, a closed month, a kept total, a credit limit), the refusal
+  lists its triggers: the first file drops them. A closed month can also refuse to empty a column and still be needed:
+  then the first file drops its trigger, and writes the rule again at its end.
+- **Another type for a column** is fine as long as every record says the same afterwards, as with a bigger number type.
+  One that changes values (rounds, cuts, empties) is refused: make a new column, fill it with an `update`, and delete
+  the old one in the two steps above.
+- No table is `unlogged`: Postgres empties such a table when its server ends without warning.
+- A file that deletes something, or has Postgres write a table anew, runs twice inside the push, once to see what it
+  does. Write it so that it does the same each time.
+- A file that a preview took already cannot change. When one stands in the way of a base for real records, mend the
+  files and make a new preview.
+- A table file cannot create an extension, and a base has only these: `btree_gist`, `btree_gin`, `pg_trgm`, `unaccent`,
+  `fuzzystrmatch`, `citext`, `pgcrypto` and `pg_stat_statements`. Any other one in the database, in whatever schema, stops
+  every push until it is dropped. No table or type is called `file`.
 - Make no range type of your own: use one of Postgres (`daterange`, `tstzrange` and the like), or two columns.
 - A function of yours is never `immutable`: declare it `stable`. So an index and a generated column cannot use it: write
   what it does into them, or index a column that a trigger fills.
@@ -560,6 +582,8 @@ A reset deletes these rows: write them again after it. This is no way to run a r
 | No page, or no automation, of a hub that this base is bound to is called so | The same: bind the hub first, then write one of the names it lists |
 | WayAI takes no more requests from you for now | Wait as long as it says, then run the same command again. Exit code 3: nothing was changed; 5: run it again to learn whether the push is live |
 | The tool … has no example | Every tool needs one, run on `seed.sql` |
+| Migration … would lose records or values | Empty the column or table in one file, delete it in a later one |
+| … writes the table … anew, and its records do not say the same | Make a new column and fill it, in place of another type for the old one |
 | It has the tool …, but may neither see nor change … | Give the role the table under `sees`, or take the tool from it |
 | Another version is live | `wayai pull`, or `--over-live` if you mean it |
 | This person is not in the people.yaml that is live | Write one of the names it lists, or add the person and push |
