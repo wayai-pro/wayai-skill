@@ -97,7 +97,7 @@ A person who joined an organization's community reads and writes in its rooms an
 
 ## The Mobile App
 
-The iOS and Android apps hold the same agents and conversations as the web. This describes the app as it is built today: an older install may lack parts of it (such as the Community tab, the camera and Photo library, links in a message opening in the app, **Withdraw AI consent**, or **Appearance**, where it shows a **Dark mode** switch) until it is updated.
+The iOS and Android apps hold the same agents and conversations as the web. This describes the app as it is built today: an older install may lack parts of it (such as the Community tab, the camera and Photo library, **Check in** and **Send location**, links in a message opening in the app, **Withdraw AI consent**, or **Appearance**, where it shows a **Dark mode** switch) until it is updated.
 
 - **Tabs:** **Chat**, **Support** and **You**, plus **Community** for a member of a community, **Apps** for someone offered a page, or an owner, admin or team member of an organization, whether or not one of its apps admits them (**Pages** in an older install), and **Cases** for a member of a case space. With all four of Support, Community, Apps and Cases, **More** takes the place of **You**, holding **Cases** and **You**.
   - **Chat** is the list at `/chat`.
@@ -112,6 +112,7 @@ The iOS and Android apps hold the same agents and conversations as the web. This
   - **New task**.
   - Each task opens as its own thread titled `agent › task`, the agent's name leading back to the list.
 - **Attaching:** the paperclip offers **Photo library** and **Files**, and the camera button takes a photo. A single file can be at most 20 MB, and the same 20 files and about 7 MB per message apply.
+- **Check in** (a task agent) and **Send location** (a chat agent), in the paperclip's menu, send where the phone is, never in the background, and ask for permission the first time. With no permission nothing is sent, and the app says how to allow it. **Send location** reads the phone once and sends at the tap. **Check in** opens a small screen first: it shows how close the position is, takes up to 5 photos with the camera (optional), and sends nothing before **Send check-in**. A send that fails keeps the screen and its photos, as they are, for another try, which never makes a second check-in. Not offered on the web or in the desktop app, which show what was sent. What the team and the agent read, and what it proves: [support-inbox.md → Check-ins and Locations](support-inbox.md#check-ins-and-locations).
 - **Voice messages:** the microphone replaces the send button while the box is empty, on hubs that transcribe voice messages.
 - **Links inside an agent's message:**
   - A link to a WayAI screen the app has opens that screen in the app, and other pages of the web app open in the phone's browser ([navigation.md → Mobile app](navigation.md#mobile-app)). A new-task link opens the agent's task list.

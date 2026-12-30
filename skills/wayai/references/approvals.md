@@ -102,6 +102,7 @@ Instead of `team:`, `steps:` names who decides, in order. Each step names one to
 - **Absent key, `[]`.** A file with no `approval_rules:` key leaves the hub's rules as they are (so an older CLI never lifts a hold). `approval_rules: []` deletes every rule. A list is the set the hub keeps.
 - **One rule per tool.** An entry is matched to the stored rule holding the same tool, else to the one its `id` names (a rule moved to another tool). A refused entry never lifts a hold: every stored rule it may mean (by its `id`, or by its tool's name) stays where it is.
 - **A team a rule names is kept.** `teams: []` does not delete a team a kept rule names: the push says so for that team. Point the rule at another team, or remove it, in the same push.
+- **A base a rule names is not left.** A connection is not moved to another base or toolset, unbound or removed while a rule names what it leaves and no other connection of the hub reaches it: the rule would hold nothing, and the call would run with nobody asked. A push, a save in the app, a publish and an organization connection's change are each refused, naming the rule. Change the connection and the rule's `base:` in the same push, or add a rule for the new base first.
 - **Order.** A push writes rules after the teams and connections they name and before any tool, and removes them after the tools it removes: a tool is never there unheld while its rule is on its way.
 
 ## What a push refuses
@@ -138,6 +139,8 @@ A member of the rule's team decides each request (with `steps:`, the teams of th
 ## Publishing
 
 A publish or sync copies the rules to production with the tools they hold, each naming production's own connection and teams (its steps' too) and keeping its card, before any tool; a sync removes a rule the preview no longer holds after the tools. A rule whose team production deleted stops the sync, naming it, so its tool never reaches production unheld.
+
+A rule on a base's tool names the preview's base, and holds the tool in production too. There, a tool the hub reaches through an organization connection is held by a rule on **any** base whose toolset and tool have the same names. So where two of your bases share both names, a rule on one also holds the other's in production, and no push warns of it: give their toolsets different names to keep them apart.
 
 ## Without the CLI
 

@@ -923,7 +923,7 @@ the hub.
   for holds `$person`, or, on a turn for no one, the agent does. A team member's message or consult in an
   end user's conversation is not shown as a turn of its own: it is
   [customer-facing](#customer-facing-calls), whatever the agent's role.
-- **Whom a call would name on a Postgres base.** An agent of a preview hub can call the tools
+- **Whom a call would name on a Postgres base.** An agent can call the tools
   of one ([Postgres bases](README.md#postgres-bases)). For a person, the last lines show whom a call for their own message in the app would name
   there: their person id, as a staff member (with the ids of their organization teams) or a customer. It
   is always their own person id: an id they are linked to is not named there. It names nobody when their own is on the

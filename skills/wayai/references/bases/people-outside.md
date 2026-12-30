@@ -13,6 +13,7 @@ push refuses. Read the guide of Postgres bases first.
 - [Traps](#traps)
 - [Rules that work by a link](#rules-that-work-by-a-link)
 - [An automation](#an-automation)
+- [An agent that works alone](#an-agent-that-works-alone)
 - [When a call is refused](#when-a-call-is-refused)
 
 ## What works today
@@ -20,6 +21,7 @@ push refuses. Read the guide of Postgres bases first.
 - **You can push the files below to a preview**, and the examples of the push run as such people.
 - No real person can be connected to a record yet, and no page can call a tool of a Postgres base.
 - An automation of a preview hub can, once WayAI opens it: [An automation](#an-automation). Until then its calls are refused, and nothing is sent.
+  The same goes for [an agent that works alone](#an-agent-that-works-alone).
 - **An eval can play them**, somebody new too: name one as the scenario's
   [`test_person`](../evals.md#play-an-invented-person-of-a-postgres-base-test_person).
 - A person of `people.yaml` from outside, or with `links`, cannot be played by hand (`--as`) yet.
@@ -370,13 +372,62 @@ started, only what they reach too.
 - A script that calls the automation's tools cannot use a Postgres base yet: each such call is refused, a read too, and nothing is sent. Use a tool Step.
 - An automation that sends messages or opens tasks for a list of people cannot read that list from a Postgres base yet.
 
+## An agent that works alone
+
+An agent that a schedule or an event starts, with nobody writing to it, can call the base's tools for itself: it looks
+for public tenders each morning, say, and saves one record for each. It needs all three:
+
+- **`alone` on its line in `access.yaml`**, with a role. Without it the base refuses the call, and the answer says so.
+- **Its own data access**, as for any other base. While that was never set, it calls nothing. `{}` counts as set.
+- **An automation that opens a task and starts the agent** (`run_agent`), or an automation's Route or item that opens one for it.
+
+```yaml
+roles:
+  collector:
+    tools: [find_tenders, save_tender]
+    sees: { tenders: all }
+    changes: { tenders: all }
+agents:
+  tenders/radar: { alone: collector }                              # works alone, and serves nobody
+  tenders/desk: { tools: [find_tenders], alone: collector }        # serves people with find_tenders, and works alone too
+```
+
+A call reaches only what the hub's values, the agent's values and the role all allow, and in a task opened for an
+item, only what its automation reaches too.
+
+**Give this role as little as you can.** Alone, the agent reads web pages, files and event data that strangers wrote, and such a text can
+tell it what to do. It can then do all that the role allows, and nothing more. So let it add records, not change or delete those
+of others, and leave out tables with names, prices or notes that it does not need. Hold what must not go wrong with an approval rule:
+the card says that the agent acts for nobody.
+
+What the agent remembers from one task to the next is such a text too: a state with the scope `user`, which all tasks of the automation share, and
+the summaries of earlier conversations. Somebody who wrote in one task can be in them, and the next task still works alone.
+Leave both out for such an agent, or give it a role that this cannot harm.
+
+**With a person, this role is gone.** In a talk, what the person may do counts, never the role of `alone`. In the agent's
+own task the role ends for good as soon as one of these happens, and each later call is refused:
+
+- somebody writes in the task, or answers a question that the agent asked the team;
+- somebody changes the task's state from outside, through the API;
+- somebody moves its card to a status that starts a turn;
+- the agent consults another agent, or a call is made there;
+- a person holds the task. When they give it back without a word, the agent goes on.
+
+It never works alone in a task that another agent started (`start_automation`), in a consult, in a voice call, as Copilot, on a person's own AI
+plan, or in an eval. The next task that the automation opens is a new one, with nobody in it.
+
+- A list that the agent sends is one call for each row, each saved once.
+- When nobody can say whether a change was made, the agent finds out with exactly the same call, in the same task, within a day.
+- A script of the agent (`tool_script`) calls the base as the agent does.
+- It may put a file that it downloaded onto a record: which one, [Files of a conversation](postgres-bases.md#files-of-a-conversation) says. It cannot open the file of a record.
+
 ## When a call is refused
 
 | Code | Means |
 |---|---|
 | `not_linked` | This person is connected to no record that this tool works on. It never says whether one exists |
 | `which_word` | Two different roles of this person have the tool. `words` lists them: ask the person, and call again with `as` and a new id |
-| `not_allowed` | The agent, the page or the role does not have the tool, or it serves only the staff |
+| `not_allowed` | The agent, the page or the role does not have the tool, or it serves only the staff. Of an agent that works alone: its line does not say `alone`, or that role does not have the tool |
 | `card_there` | The new id was used already, by a call whose answer was lost. WayAI sends the call again with another one |
 | `too_many_changes` | The call would change more than 50 records of a person outside. Nothing was changed |
 | `23P01` | It overlaps with one that is there already, by a rule of yours (`exclude`) |

@@ -20,8 +20,8 @@ connected, and which calls WayAI serves: [README.md](README.md#postgres-bases).
 
 ## What works today
 
-- **Only a preview, only with invented data.** The production base cannot be connected yet, and nothing can be published
-  to it: [what is planned for it](README.md#a-production-base).
+- **Work on a preview, with invented data.** A production base can be connected, published to and used by production hubs
+  only once WayAI has opened that for the organization: [how to tell, and how it works](README.md#a-production-base).
 - **An agent can read and change records**, for the one person whose message in the WayAI app it answers. A change
   is made at most once, and an approval rule can hold it ([README.md](README.md#postgres-bases)).
 - **People outside your staff**, such as patients or suppliers: a push takes who they are and what they reach, and its
@@ -426,8 +426,15 @@ approves it in the web app: base settings → **Approvals**, signed in as themse
 | Published, and something else is live now | 4 | Another change came after it, or the database was taken back: look at what is live |
 | Not known | 5 | It may be live, and it may not. Look in the database before anything else, and count on neither |
 
+- **The base first, then its hub.** Publishing or syncing a hub is refused, with nothing changed, while an agent of it has a tool that the production base
+  does not have, or has with other arguments. The refusal names each tool. To take a tool away, publish the hub without it first, then the base.
 - **A rehearsal does not prove everything.** It does not call the tools on the real records, so an older tool that needs a column the change deletes can pass and
   then fail. It does not test two people at the same moment either. Tell the person so when the change touches either.
+- **While a change is published, the calls of the base wait**, a few seconds at most as the rehearsal measured. One that waits too long is
+  ended and changes nothing. After it, a call of a tool that is gone, takes other arguments, or changes records where it only read
+  is refused with nothing changed, until the hub has its new tools.
+- **Production hubs get the new tools by themselves**, within a few minutes: WayAI reads the tools of the base again for each production hub that is bound to
+  it. It takes away a tool that is gone, and gives no agent one: a tool that is new in the base, or that it has again, reaches an agent when its hub is published or synced.
 - **There is no way back by command.** To undo a change, push the older files to the preview, rehearse and approve them. What a change deleted does not come back that way.
 - **When the page or a mail asks to reset a password in Neon**, the person does it soon: WayAI could not close its own login for publishing. Without that notice there is
   nothing to do about it.
@@ -499,8 +506,8 @@ number the same length.
   every push until it is dropped.
 - A column of the type `file` holds the id of one file: `alter table orders add photo file; create index on orders
   (photo);`. It needs that index, and it is never a list, a part of another type or a computed column: for several files
-  make a table with a record for each. It needs version 12 of WayAI's kernel. No tool can take a file of a conversation
-  yet, so don't promise one. No table or type of yours is called `file`. A rule that copies a file into a shared table
+  make a table with a record for each. It needs version 12 of WayAI's kernel. A tool puts one there with
+  [an argument of the kind `file`](#files-of-a-conversation). No table or type of yours is called `file`. A rule that copies a file into a shared table
   lets everybody who reads that table open the file.
 - Make no range type of your own: use one of Postgres (`daterange`, `tstzrange` and the like), or two columns.
 - A function of yours is never `immutable`: declare it `stable`. So an index and a generated column cannot use it: write
@@ -525,6 +532,7 @@ number the same length.
 - `agents` and `apps` only narrow. A tool must be in the person's role and in the agent's line.
 - **A hub with no value for a dimension reaches nothing** in the tables limited by it. Give the hub a value or
   "every value"; a preview hub uses its production hub's values.
+- `alone: <role>` on an agent's line is the role of [an agent that works alone](people-outside.md#an-agent-that-works-alone), with nobody writing to it.
 - `links`, `serves`, `automations`, `{ linked: app }` and the role `anyone` are for
   [people outside your staff](people-outside.md): patients, families, suppliers.
 
@@ -591,7 +599,7 @@ person may see, and refuses a change of any other. Its first lines are what the 
 |---|---|
 | `-- about: …` | What it is for: the agent chooses by it |
 | `-- only: …` | What it gives, when that is not all: `-- only: open deals`. The description then ends with it |
-| `-- arg name kind: …` | An argument. Kinds: `text`, `integer`, `number`, `boolean`, `date`, `date-time`, `list`, `object`, or choices, `new\|won\|"in progress"`. A `?` after the kind: it may be left out |
+| `-- arg name kind: …` | An argument. Kinds: `text`, `integer`, `number`, `boolean`, `date`, `date-time`, `list`, `object`, [`file`](#files-of-a-conversation), or choices, `new\|won\|"in progress"`. A `?` after the kind: it may be left out |
 | `-- pages` | It takes `limit` and `next`, and answers with `sor.page` |
 | `-- uses: a, b` | Every table it reads or writes, also through a trigger. **For a child table, its parent too** |
 | `-- optional: a` | A table it does without when the person may not see it |
@@ -638,6 +646,56 @@ person may see, and refuses a change of any other. Its first lines are what the 
 base. For a trial with invented data only, the database's owner can write the link by hand, one row for each
 person, in Neon's SQL editor: `insert into sor.customer (id, contact_id) values ('<person id>', '<contact id>');`.
 A reset deletes these rows: write them again after it. This is no way to run a real base, and it will be replaced.
+
+### Files of a conversation
+
+**Not open to everybody yet.** Where it is closed, a call that names a file is refused in plain words and nothing is sent; the
+tool still works without the file. **A production base takes no files yet**, so give the argument a `?` when production hubs use the tool.
+
+`-- arg photo file?: the photo that the customer sent` takes one file, and `-- arg photos list: …` with
+`-- arg photos[] file: …` several. The agent names a file of this conversation, `conversation/lid.jpg`. WayAI
+copies it to the base first, and the tool gets its id: write that into a column of the type `file`.
+
+- **Which file.** One of this same conversation, and only these two:
+  - one that a person attached: the person it is with, or the team in a message to them;
+  - one that the agent downloaded or made in its sandbox and copied out with `copy_from_sandbox`, before anything of the hub went into that sandbox.
+- **What counts as something of the hub:** a list's or a script's results, a document, an answer that a program in the sandbox got from a tool, and any file
+  copied in that could not go on a record itself, such as one of another conversation. After that, no file from this sandbox goes on a record, until a new, empty sandbox
+  starts. So let the agent download and copy out first. What it only reads, such as a tool's answer in the talk, changes nothing.
+- **Never** a file that the agent sent, a skill's, a library's, or one of another conversation.
+- **What WayAI doesn't check** in a file from the sandbox: where it was downloaded from, and whether the agent typed something into it that it had read. A file of a skill
+  can be copied out too. So put nothing in a skill that the readers of your records may not see.
+- **Who sends one.** An agent's own call, one at a time, also of [one that works alone](people-outside.md). Not a list, a script, the sandbox, an automation's
+  own Step, an eval, a voice call or a call by hand: those can call the tool only without a file, so give it a `?` when they use the tool.
+- **In an example** write an invented name, `args: { order: o1, photo: lid }`: a preview takes it for a file, and nothing is copied.
+- **How much.** 25 MiB for one file; 10 files and 50 MiB for one call.
+- **If a file cannot be copied, the call is not made**: the agent is told that nothing was sent.
+- **With an approval rule**, whoever decides sees the name, type, size and time of each file. The bytes are copied once it is approved, so a
+  file deleted from the conversation before that is not sent.
+- **Never put an id of a file together in SQL, or take one as `text`.** WayAI refuses such an id in any argument that is not of the kind
+  `file`. The base takes only the id of a file that came with the call, or of one on a record that this person may see.
+
+**A file comes back out** when a tool answers with a column of the type `file`. The agent never gets the file's id: it gets a short
+name, `base-file/…`, with the file's own name, type and size. The name opens for 15 minutes, for that agent, in that conversation, for
+the person the tool was called for. After that the agent calls the tool again. The name stops sooner when that person's access or the
+base's connection changes, or the file is erased. It doesn't stop because a tool changed the record since: the database decides who
+sees a file when the tool runs, not when the name is opened. A file that this person may not see reads "(a file that
+does not open here)". A tool that answers with more than 50 files is told to ask for fewer.
+
+- **The agent looks at it** with `read_file` and the short name: a text, a picture (up to 3.7 MB) or a PDF (up to 8 MB). A hosted
+  agent reads only texts. In one turn it can look at about 12 MB of such pictures and PDFs. It is told
+  which files it could not look at, so that it can tell the person.
+- **Your staff get it in the app** with `send_files`: a card with the file's name. Only the person who asked can open it, while the short
+  name lasts. The rest of the team see its name alone.
+- **A customer gets a copy** with `send_files`, when the tool was called for that customer. If the copy fails, nothing is sent. Later the agent
+  can send that copy again, or read it if it is a text, only for the same customer and while the base still holds the file.
+- **Not from anywhere else:** not in the sandbox, a script, a list, an automation, an eval, a page or by hand. A record's file also goes
+  onto no other record and into no library.
+- **Whoever got a copy keeps it.** Deleting the record doesn't take it back from the chat. A text that the agent read stays in the
+  conversation's history, like any other answer of a tool.
+- **Files are not checked for viruses.** Tell your staff.
+- **A rule that copies a file into a shared table lets everybody who reads that table open the file.**
+- Never search in a column of files: it holds ids, not names. Keep the file's name or subject in a text column beside it.
 
 ## Speed
 

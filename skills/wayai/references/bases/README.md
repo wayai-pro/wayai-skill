@@ -205,8 +205,8 @@ export` and `wayai bases import run` ([records.md](records.md#bulk-import)).
 
 A base keeps its records in WayAI (a **built-in base**, the default) or in the customer's own Postgres on
 Neon (a **Postgres base**), only where WayAI has turned that on for the organization: elsewhere a create
-and a connect are refused. **It is an early preview, for invented data only.** It can be created and its
-preview connected, its tables, access and tools are published from files, and an agent of a preview hub can call
+and a connect are refused. **It is an early preview: work with invented data until WayAI has also opened [production bases](#a-production-base) for the organization.** It can be created and its
+preview connected, its tables, access and tools are published from files, and an agent of a hub can call
 its tools, those that change records too. **To build one, read [postgres-bases.md](postgres-bases.md)**: it goes from nothing to an
 agent that answers. The record, file and toolset commands do not work on it, and `wayai bases promote` only [rehearses](#a-production-base) and says how a publish stands.
 
@@ -225,7 +225,7 @@ wayai bases disconnect <base-id>--dev [-y]    # cuts it off and erases the login
 - **Create** makes two empty bases: the production one and a preview linked to it, `<base-id>--dev` unless
   `--preview-name` names it. The storage is chosen here and never changes. If the preview is refused, the
   production base stays: make the preview with `wayai bases create-preview`, which copies no config.
-- **Work on the preview.** A production base cannot be connected yet: see [A production base](#a-production-base).
+- **Work on the preview.** When a production base can be connected, and how: [A production base](#a-production-base).
 - **`--neon` makes the database.** The person installs Neon's command line (`npm install -g neon`) and signs in
   there themselves (`neon login`). The command names the Neon organization and the cost and asks once; pass
   `--yes` only after the person has agreed to what `--dry-run` says. It installs the kernel and gives WayAI both
@@ -245,13 +245,14 @@ wayai bases disconnect <base-id>--dev [-y]    # cuts it off and erases the login
   every Postgres base has, and bind it to the preview base
   ([`../connections.md`](../connections.md#base-toolset)). A tool sync then asks the database for its
   published tools and their arguments. A tool that writes says "Changes records in the base." at the start
-  of its description. A production hub and an organization connection cannot be bound to one yet.
+  of its description. A production hub is bound to the production base, once
+  WayAI has opened it ([A production base](#a-production-base)). An organization connection cannot be bound to one.
   A `chat` hub with such a connection keeps one open conversation per person on each channel, not one in all.
 - **Which calls are served.** An agent's call of a tool, while it answers one person's own
   message, sent in the WayAI app by that person signed in, with nobody else in the conversation; and, by hand,
   a tool [as an invented person](postgres-bases.md#call-a-tool-as-an-invented-person); and an agent's call in an
-  [eval that names a `test_person`](../evals.md#play-an-invented-person-of-a-postgres-base-test_person), as that invented person; and, once WayAI opens it, an [automation's run](people-outside.md#an-automation) on a preview hub, for itself. Every other
-  call is refused before it is sent, nothing is read or changed, and no approval is asked for it: an agent on a person's own AI plan, a message from another channel, one in a conversation an automation moved to another channel, a voice call, a page, a delegated or routed task, a
+  [eval that names a `test_person`](../evals.md#play-an-invented-person-of-a-postgres-base-test_person), as that invented person; and, once WayAI opens it, an [automation's run](people-outside.md#an-automation) on a preview hub, for itself, and there [an agent that works alone](people-outside.md#an-agent-that-works-alone). Every other
+  call is refused before it is sent, nothing is read or changed, and no approval is asked for it: an agent on a person's own AI plan, a message from another channel, one in a conversation an automation moved to another channel, a voice call, a page, a delegated task, a
   consult and an eval that names no `test_person`. A tool the sync did not record as only reading counts as one that writes: sync again
   after a change in the base.
 - **What each person sees** is decided by the base, by who they are and the values they hold:
@@ -271,10 +272,11 @@ wayai bases disconnect <base-id>--dev [-y]    # cuts it off and erases the login
   the organization, or for which the hub has no value (those tables will give nothing), each role that has
   `all` on such a table, and tools an agent still has that the base no longer does. It also compares the
   access file with the hub, and names each agent the file does not have and each tool an agent has that the
-  file does not give it: those calls are refused. For an agent whose tools are `as_person` it does **not**
+  file does not give it, for people or for its work alone: those calls are refused. For an agent whose tools are `as_person` it does **not**
   check that the people it acts for have a role with the tool, and says so. It compares what agents have at
   that moment, and a push syncs before it assigns: sync again after giving an agent a tool.
-- **Publishing the hub** works, and leaves the production connection unbound: its tools are refused there.
+- **Publishing the hub** copies no binding. Until its production connection is [bound to the production base](#a-production-base),
+  its tools are refused there.
 - **Another database cuts the hubs off.** Connecting again with a new password of the same database (the same
   host and database name) keeps every binding. Any other database cuts off everything bound to the base, also
   after a `disconnect`: `connect` says how many hubs that is, never which, and asks. A script passes the number
@@ -287,11 +289,10 @@ wayai bases disconnect <base-id>--dev [-y]    # cuts it off and erases the login
 
 ### A production base
 
-A production base is for real records, in a database of its own, never the preview's. **None can be connected
-yet**: WayAI has production bases closed for everybody. Until it opens them a connect is refused, and the app says so
-on the base's page. The database will need version 12 of WayAI's kernel or a later one. Even once one is connected,
-no agent, page or automation can use it yet. Never tell a person that their
-production base is ready. This is how it works once WayAI opens it:
+A production base is for real records, in a database of its own, never the preview's. **WayAI opens
+them for an organization; until then none can be connected or used.** To tell, run `wayai bases connection <base-id>`: it says so
+while production databases can't be connected, and so does the base's page in the app. The database needs version 12 of WayAI's kernel or a later
+one. Never tell a person that their production base is ready before that command says that it is connected and on. How it works once it is open:
 
 | Act | Who | Where |
 |---|---|---|
@@ -311,6 +312,11 @@ production base is ready. This is how it works once WayAI opens it:
 - **Off, read-only, on.** Off, WayAI sends nothing to the database. Read-only, records can be read and none changed.
   On, both. **A database that was just connected starts off**, and an admin of the base turns it on in the app. A new
   password of the same database leaves the state as it was.
+- **Its hubs.** A production hub uses the production base, and a preview hub the preview base, never the other way round. The order: publish the base,
+  turn it on, publish the hub, then bind its production connection, in the app or with `wayai bind-toolset-connection --hub <production-hub>
+  --connection "<name>"`. Binding reads the base's tools. Which calls are served is as on a preview, without the invented people:
+  an agent, while it answers one person's own message in the WayAI app. From another channel, from an automation, from an agent
+  that works alone or from a page they are refused.
 - **When something goes wrong, `wayai bases stop <base-id>`** turns it off at once, with no question and no code. The
   connection stays, so it can be turned on again in the app. The command never opens a base further.
 - **Cutting off** stops WayAI's use of the database and erases the login. The database and its records stay as they

@@ -15,6 +15,7 @@ What a hub's support team (**Hub Team Users**) and its **Hub Admins** do in Supp
 - [Consulting a Consultant](#consulting-a-consultant)
 - [Approving Contacts](#approving-contacts)
 - [The Contact's Context and History](#the-contacts-context-and-history)
+- [Check-ins and Locations](#check-ins-and-locations)
 - [Flags](#flags)
 - [Notifications](#notifications)
 - [Support in the Mobile App](#support-in-the-mobile-app)
@@ -171,6 +172,19 @@ A hub that asks permission for new contacts (its `non_app_permission` and `acces
 - **The contact's name** in the conversation header opens **User context**. It shows the contact's identity and the hub's saved state about them and about this conversation. Hub admins can rename the contact and clear a saved value.
 - **Conversation History**, in the conversation header's menu (**⋮**), lists the contact's ended conversations with the hub.
 - **On a chat hub**, scrolling up also shows earlier conversations.
+
+## Check-ins and Locations
+
+A person sends where they are with **Check in** or **Send location** in the mobile app ([using-the-app.md → The Mobile App](using-the-app.md#the-mobile-app)), or shares a location on WhatsApp. No hub setting turns it on.
+
+- **The card** says who, the time, how close the phone said the position is ("Phone reported: within 12 m"), and **Open map**, which opens the place in Google Maps. No map is drawn, and no map service is asked before that tap. A WhatsApp location shows its name and address when it has them, and no accuracy.
+- **Photos on a check-in:** up to 5, optional, taken with the app's camera and sent in the same message. The card says "Photos taken at the check-in, according to the app" over them. A photo sent any other way, the composer's camera included, carries no mark. The phone's own position data is taken out of every photo that the app's camera takes.
+- **The agent** reads the coordinates, the accuracy and the time on its next turn, told that WayAI did not verify the place. With photos, it reads them in the same message, told that the app reported them as taken at the check-in and that WayAI did not verify that. It sees them as it sees any photo a person sends, so this needs a model that takes images: one that takes none may refuse the message. An agent on a Claude Agent (Managed) connection is told how many photos came, and is not shown them. To keep a check-in in a base, let the agent save it with its own tools. Say in its instructions what to do with an approximate one: a phone that shares only its approximate location reports a radius of kilometers. A position from the app with a radius of a kilometer or more can be up to 20 minutes old, which the agent is told too; a closer one is at most a minute old.
+- **What it proves:** the person's own signed-in app sent it, at that time, which is WayAI's and not the phone's. Text that a person types, whatever it says, is never marked as a check-in.
+- **What it does not prove:** that the person was there. The phone reports the place, and a fake-GPS app or a modified app can fool it, and a modified app can send any picture as a photo taken there. A WhatsApp location is weaker: the person can pick any place on the map. Where being there matters, ask for photos at the check-in too, or have a person confirm.
+- **Where it lives:** with its message, and it is erased with it. WayAI never puts the coordinates in the message's text, so its line in the conversation lists, its notification and its analytics do not hold them. What an agent writes or saves from them (a reply, a summary, a record) is kept where the agent puts it.
+- **Not carried:** a test made from a conversation (`wayai eval capture`) keeps the message's short text and leaves the coordinates and the photos' mark out, and so does a task handed to another hub.
+- An app too old to draw the card shows a short text in its place, with no coordinates, and the photos under it, unmarked.
 
 ## Flags
 
