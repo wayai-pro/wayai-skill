@@ -217,7 +217,7 @@ Paths match case-insensitively but must be **canonical and complete** — the sa
 
 > **A comma ends the path.** Arguments are comma-separated, so `{{file_content(skills/pricing/Plans, 2026.md)}}` addresses `skills/pricing/Plans` and resolves to nothing — quoting does not help. Rename such a file, or reach it with `read_file`, which takes the path as a tool argument rather than as placeholder syntax.
 
-> **Note:** content is inlined **raw and unescaped** into the system prompt (like `{{state()}}`), so only reference skills you trust — a skill holding externally-authored text places it verbatim into the agent's instructions.
+> **Note:** content is inlined **raw and unescaped** into the system prompt, so only reference skills you trust — a skill holding externally-authored text places it verbatim into the agent's instructions. The values of `{{user_name()}}`, `{{user_info()}}`, `{{state()}}` and `{{previous_conversations()}}` are inlined as they are too, except that a tag WayAI uses in its own notes to the agent (such as `<system>`) has its `<` written as `&lt;`.
 
 > **Retired spelling:** `{{resource_content(NAME)}}`, which took a resource *name*, is retired with knowledge resources: the platform rewrote each stored one whose name matched exactly one skill to `{{file_content(skills/<slug>)}}`, and a save or `wayai push` that writes it is refused.
 

@@ -4,6 +4,7 @@ An **approval rule** holds one tool of a hub until a person of a team you name s
 
 ## What happens to a held call
 
+- **In a [script](automations.md#script-steps) no call waits.** A rule on a tool in a script's `calls` pauses the automation until the rule is gone or the call is a Step of its own.
 - **It waits, and nothing is sent.** The agent is told the call waits for a team's answer. The request has a deadline (`deadline_hours`).
 - **A member of the rule's team decides it** (with [`steps:`](#steps-more-than-one-approval-or-more-than-one-team), each step's teams in turn, as many approvals as each counts), in Approvals: see [Who decides, and where](#who-decides-and-where). Never the end user whose conversation asked it.
 - **Approved:** the call runs once, with the arguments it was frozen with. **Declined:** nothing runs. **Past its deadline:** it expires, and is never approved. **Closed:** a person's close of the conversation ends every request waiting in it (the close dialog counts them); the agent's own close is refused while one waits.
@@ -109,7 +110,7 @@ Instead of `team:`, `steps:` names who decides, in order. Each step names one to
 - steps past their limits (above), or a team twice in one step; steps added, changed or removed while approvals in steps are off for the hub;
 - a card's title that names an argument the tool does not take, a free-text string, an object or a list, or that starts like WayAI's own title ("A call of …", "A list of …"); a field naming an argument the tool does not take; for a base's tool, any argument (its input is the base's); a hidden or control character (a direction override, a zero-width space) in any of the card's texts;
 - a `deadline_hours` past the platform's maximum;
-- a rule that names a [function that calls tools](functions.md#a-function-that-calls-tools), which never waits: put the rule on the tool it calls. A publish refuses one too;
+- a rule that names a [function that calls tools](functions.md#a-function-that-calls-tools) or a [program](functions.md#a-program), which never waits: put the rule on the tool it calls. A publish refuses one too;
 - a `limit_field` the tool does not take, or one that is not a number in the tool's input;
 - a tool **each person signs in to** themselves, or one on a **vendor-direct** MCP connection: WayAI never makes that call, so it cannot hold it;
 - a connection whose host an agent's [code sandbox](agents/roles-and-settings.md#code-sandbox-all-llm-connectors) may reach (`sandbox_allowed_hosts`): remove the host first. The sandbox's gateway also never adds a held connection's credential to a request;

@@ -1,6 +1,6 @@
 # Functions
 
-A **function** is one question to a model, set up once in a hub under a name, with a fixed input and a fixed answer. An agent that has it will call it as a tool; an automation that holds it asks it about each item as one of its Steps ([In an automation](#in-an-automation)). Two more kinds ask no model: [code that works out an answer and calls nothing](#a-script-function), and [code that calls the agent's tools](#a-function-that-calls-tools).
+A **function** is one question to a model, set up once in a hub under a name, with a fixed input and a fixed answer. An agent that has it will call it as a tool; an automation that holds it asks it about each item as one of its Steps ([In an automation](#in-an-automation)). Three more kinds ask no model: [code that works out an answer and calls nothing](#a-script-function), [code that calls the agent's tools](#a-function-that-calls-tools), and [a Python program](#a-program), which makes files and works through heavy data. [Test any of them](#testing-a-function) with `wayai function test`.
 
 ## Files
 
@@ -72,7 +72,7 @@ tools:
 
 `keep_in_history` and `enabled` change only when stated: leaving one out keeps what the agent has. Write `keep_in_history: true` on a new [function that calls tools](#a-function-that-calls-tools) ([State vs tool-history](agents/prompt-principles.md) says why, and when not to). `run_over_list` and `list_max_usd` are kept in the file: an entry without them, `- judge_tender` included, turns `run_over_list` off and returns `list_max_usd` to the platform's limit, and `wayai pull` writes them back when they are set. `list_max_usd` is the most, in US dollars above 0 and at most 1,000, that one list of the function, or one script's calls of it, may spend ([Over a list](#over-a-list), [From code](#from-code)). `callable_from_code: true` lets a script the agent runs call the function ([From code](#from-code)); `false` keeps it to the agent, as no word does. An entry without it returns the grant to no word, and `wayai pull` writes it back where it is set.
 
-An agent of any answering role, an advisor or a consultant can have a decision, an llm or a script function; a voice agent, only a decision (who may have [one that calls tools](#a-function-that-calls-tools) is said there). An agent cannot have a function and another tool of the same name.
+An agent of any answering role, an advisor or a consultant can have a decision, an llm or a script function; a voice agent, only a decision (who may have [one that calls tools](#a-function-that-calls-tools) or [a program](#a-program) is said there). An agent cannot have a function and another tool of the same name.
 
 ## When an agent calls one
 
@@ -95,7 +95,7 @@ The agent sees the function as a tool: its slug, its `description` and its `inpu
 | `not_run` | The function is gone, or the agent's role can no longer have it. [Code](#a-script-function) has more reasons, and outcomes of its own | Do not call it again in this conversation |
 
 - **What a call costs** is a row of its own in the conversation's analytics, under the function's model and connection, not the agent's ([Analytics](analytics.md#raw-sql--cost-analysis)), also when the answer did not fit or the model declined. A call is part of the agent's turn: its time counts in the turn's, and it bills nothing of its own.
-- **A hosted agent**, on Claude Agent (Managed) or [your own AI plan](own-ai-plan.md), gets decision, llm and [script](#a-script-function) functions; not one [that calls tools](#a-function-that-calls-tools). The function's own connection pays for its model, never the person's Claude plan.
+- **A hosted agent**, on Claude Agent (Managed) or [your own AI plan](own-ai-plan.md), gets decision, llm and [script](#a-script-function) functions; not one [that calls tools](#a-function-that-calls-tools) or [a program](#a-program). The function's own connection pays for its model, never the person's Claude plan.
 - **Left out of a hosted agent**, on either connection: a function whose `input_schema` Claude Agent (Managed) refuses. That is one with a `$ref`, with `oneOf`, `anyOf` or `allOf` at its top level, or with a property name of anything but letters without accents, digits, `_`, `.` and `-`, or over 64 characters. The grant is kept; the agent does not see it.
 
 ## A script function
@@ -249,6 +249,129 @@ The answer then lists under `writes` what the function wrote and each change mad
 
 **Publishing is its only approval.** `wayai publish` and the console's publish window show, for each one the publish adds or changes, the code before and after, the tools it calls, and which of them write ("may write" when WayAI cannot tell). Read it there. When the publish would be refused for the hub's functions, both say so and why before you confirm.
 
+## A program
+
+`kind: program` is a folder of Python kept in the hub under a name: it takes an input, runs in a container of its own with no internet, and gives back files, rows or a small answer. Use it for a PDF or a spreadsheet, a plan, or a calculation too heavy for a script function. An agent calls it as a tool; it changes nothing but the files it leaves in the conversation. WayAI turns programs on hub by hub; a push that adds or changes one is refused until then.
+
+```
+functions/
+├── quote_pdf.yaml     # what it takes and gives back
+└── quote_pdf/         # its files: main.py is what runs
+    ├── main.py
+    ├── quote.html
+    └── tests/         # its test cases: never pushed
+        └── basic.json
+```
+
+```yaml
+# functions/quote_pdf.yaml
+kind: program
+description: Makes the PDF of a quote.
+input_schema:
+  type: object
+  properties:
+    customer: { type: string }
+    total: { type: number }
+  required: [customer, total]
+# files:, reads:                what it is given besides its input, below
+outputs:                      # what it gives back, by name: at most 10
+  document: { type: pdf }     # pdf, docx, xlsx, pptx, png, jpg, gif, webp, zip, csv, txt, json or xml
+  lines:                      # or rows, each checked against its schema
+    type: rows
+    schema:
+      type: object
+      properties:
+        item: { type: string }
+      required: [item]
+response_format:              # optional: a small answer beside them
+  type: json_schema
+  schema_json:
+    type: object
+    properties:
+      pages: { type: integer }
+```
+
+```python
+# functions/quote_pdf/main.py
+import wayai
+
+order = wayai.input
+if order['total'] <= 0:
+    wayai.stop('The quote has no value.')   # ends here, with a sentence for the person who asked
+wayai.pdf('document', wayai.html('quote.html', customer=order['customer'], total=order['total']))
+wayai.rows('lines', [{'item': 'Freight'}])
+wayai.answer({'pages': 1})
+```
+
+- **What the code has:** `wayai.input`; `wayai.file(name)`, the path of a file it was given, and `wayai.data(name)`, what a read gave; `wayai.html(path, **values)` fills a template of the program's own (every value is escaped); `wayai.pdf(name, html)` lays out a PDF; `wayai.rows(name, rows)` gives back rows; `wayai.output(name)` is the path to write any other output to; `wayai.answer(value)`; `wayai.stop(message)`. Python's own library is there, with pandas, openpyxl, python-docx, python-pptx, Pillow, pypdf, ReportLab, WeasyPrint, Jinja2 and the HiGHS solver.
+- **What it does not have:** internet, tools, secrets, any data but its input, files and reads, or anything from an earlier run.
+- **Every declared output is required**, and checked by its content: a program that does not write one, or writes a file of another type, gives nothing back. An output file is named by its name and type, `document.pdf`.
+- **Limits:** 40 files of text, 750 KB together, and 8 MB for all programs of a hub; no file or folder named `wayai`. A run has 60 seconds; its outputs 25 MB together, its rows 5 MB, one `json` output or one row 1 MB, its answer 7 KB.
+- It takes no `connection`, `settings`, `instructions` or `calls`. Hidden files and `__pycache__` in its folder are not pushed.
+- **Publishing is its only approval:** `wayai publish` and the console's publish window show its files before and after.
+
+### Files and lists for a program
+
+```yaml
+# functions/check_statement.yaml, in part
+input_schema:
+  type: object
+  properties:
+    statement: { type: string, description: The path of the bank statement. }
+    month: { type: string }
+  required: [statement, month]
+files:
+  statement: { types: [pdf, xlsx] }   # an input that is a file's path, and the types it may have
+reads:
+  payments:                           # wayai.data("payments")
+    tool: list_payments               # a tool of the agent's own
+    args: { month: $input.month }     # an input's value, at any depth, or a fixed one
+```
+
+- **`files`** (at most 10, 25 MB together) names inputs, each a string property of `input_schema`. The agent gives the path of a file of this conversation, as it gives one to `read_file`, and the code opens `wayai.file("statement")`. A file of an earlier conversation, a skill's file or a document of a base is refused: copy it into the conversation first.
+- **`reads`** (at most 5) names what WayAI reads before the program starts, with the agent's own tool, access and limits, so the model never copies rows. The tool must only read and be [open to code](agents/native-tools.md#who-may-call-a-tool-from-code), and the agent must have it: a push that gives the program to an agent without it is refused. An input that `args` uses must be in `required`.
+- **A list is read whole or not at all.** WayAI follows `next_cursor` from page to page and gives the program the tool's answer with every row in it: `wayai.data("payments")["data"]` for a base's list. Over 100 pages or 5 MB for all reads, or when one answer is too large to take whole, or a tool says there is more and gives no cursor to reach it, nothing runs and the answer names the read. Narrow it with `args`. WayAI follows `next_cursor` alone, at the top of the answer or under `meta`. It takes these as a word that there is more: `truncated`, `has_more` or `has_next_page` true, a `next_page`, a page token, an address under `next`, or a `total` past the rows beside a `limit` or an `offset`. A list cut in any other way, as by a `limit` of yours, looks whole: leave `limit` out, or as large as the tool takes, and test with a list longer than one page.
+- **A read with no cursor** gives the tool's answer as it is; text that is JSON, as many MCP servers answer, is given parsed.
+
+### When an agent calls a program
+
+- **Who can have one:** a pilot, a copilot or their specialists, under `tools.functions`. It runs only when the agent calls it itself, in its own turn: never from a list, a script, another function, a hosted agent, a voice call, a consult, a page or an automation. `run_over_list`, `list_max_usd` and `callable_from_code: true` are refused on it.
+- **The agent gets paths, never contents.** Its answer holds, under `data`, the small `answer` and for each output its `path`, its size and, of rows, how many. Each is a file of the conversation, noted for the team and not sent: the agent reads it with `read_file` and sends it with `send_files`. Rows are kept as JSON Lines, a `.jsonl` file: with `copy_to_sandbox` and then [`run_list`](agents/native-tools.md#run_list), an agent hands on many of them without writing one.
+- **A file it makes is for the people of that turn**, as a list's results file is: it can hold what the turn may read, so an agent's turn for somebody else in the same conversation cannot open it.
+- **`wayai.stop(message)`** ends it with no answer, and the agent reads the message as the program's words. Its error, if it fails, comes the same way.
+- **With no answer nothing changed**, and no file is kept, unless storing one of several failed: those stored before it stay. After a run that was cut, or no room for another program just then, the agent may call it once more; after a failure, a time-out or an answer that does not fit, it carries on without it.
+- **What it costs:** its time, the reads and the start included, is part of the agent's turn, and it bills nothing of its own. It needs about 75 seconds left in the turn to start.
+
+## Testing a function
+
+`wayai function test <name>` runs a function on sample inputs you keep beside it, whatever its kind. It runs **what the preview hub holds**: push first. Nothing is stored, and no agent or conversation takes part.
+
+```json
+// functions/quote_freight/tests/sao_paulo.json, without this line
+{ "input": { "weight_kg": 10, "state": "SP" } }
+```
+
+A program reads nothing in a test, so its case also holds a sample of each read, as the program is given it (JSON, not a text that holds it), and of each file, by its name in the `tests/` folder (about 7 MB in all). The input that is a file's path is filled in:
+
+```json
+{ "input": { "month": "2026-11" }, "data": { "payments": { "data": [{ "id": 1, "value": 10 }] } }, "files": { "statement": "november.pdf" } }
+```
+
+```bash
+wayai function test quote_freight                    # every case in functions/quote_freight/tests/
+wayai function test quote_freight --case sao_paulo   # one
+wayai function test quote_pdf --out ./made           # also write a program's outputs to ./made/<case>/
+wayai function test reserve_order --agent "Seller"   # whose tools it calls, when several agents have it
+```
+
+It prints each case's answer, or why there is none: the error's class, its message, and the file and line of your code. It exits 1 when a case gives no answer. A case does not say which answer is right: read it.
+
+- **A function that calls tools reads for real and changes nothing.** A tool known to only read is called; any other, one WayAI cannot tell included, is not sent: it is listed with its arguments, and the code is given `{}` as its answer, so what the code does after that rests on an answer nobody gave. A base is read with your own access, not the agent's, only by an owner or an admin of the organization, and never a production base or a Postgres one. A tool that reads the conversation is refused, and so is a read of a web or MCP tool under an approval rule with a limit, whatever the amount; a call not sent does not say whether such a limit would hold it. A test does not start when the function names a tool the agent does not have or its model does not see, one closed to code, a function, or one an approval rule always holds: an agent could not start it either.
+- **A decision or an llm function asks its model**, on the hub's connection: the provider charges for it, and the test shows how much. It is not in the hub's analytics.
+- **Who may:** whoever may push to the preview hub, 30 tests a minute.
+- **What it bills:** 1 operation a case, and 1 more for each extra 10 seconds the function took. A case refused before it ran (an input that does not fit `input_schema`, a kind not turned on), or whose provider gave no answer, bills nothing.
+- A program's outputs over 10 MB together come with their sizes alone.
+
 ## Over a list
 
 An agent that holds [`run_list`](agents/native-tools.md#run_list) can ask a function once for each row of a file, when its grant has `run_over_list: true`: `tool` is the function's slug, and each row is the input the agent would send. The rules of `run_list` apply; what differs:
@@ -280,7 +403,7 @@ A script the agent runs with [`run_script`](agents/native-tools.md#run_script) c
 
 An [automation that runs a tool of its own](automations.md#an-automation-that-runs-a-tool-of-its-own) holds functions of the hub under its `tools.functions`, by slug, or with its caps: `{ name: lead_qualifier, list_max_usd: 0.5, day_max_usd: 5 }`. A [function Step](automations.md#function-steps) asks one about each item, and a later tool Step reads its answer (`$steps.<id>.answer.<field>`); a decision or script function's Step can gate the item (`choose`). Step `main` always comes first, so the Steps run read → decide → write: `main` reads each item (a `GET`, writing nothing), the function Step decides on it, and a later tool Step writes. Any automation but one that runs a tool can also ask a decision or script function before each run, as its [fire gate](automations.md#function-gates) (`gate: { function, map, choose }`), without holding it. What differs from an agent's call:
 
-- **Only its own functions.** It never uses an agent's grant, and an agent never uses its entry. A decision, an llm or a [script function](#a-script-function) runs; one that calls tools does not. A model WayAI has no price for is refused at push, and so is a function Step last, a `map` that misses a required input or names one the `input_schema` lacks, and a `$steps.` reference to a field the function does not answer.
+- **Only its own functions.** It never uses an agent's grant, and an agent never uses its entry. A decision, an llm or a [script function](#a-script-function) runs; a [program](#a-program) does not, and neither does one that calls tools: an automation's own code that calls tools is a [script Step](automations.md#script-steps), which can ask a decision or an llm function too. A model WayAI has no price for is refused at push, and so is a function Step last, a `map` that misses a required input or names one the `input_schema` lacks, and a `$steps.` reference to a field the function does not answer.
 - **A script function** asks no model, so what follows about a provider, a pace, a second try and caps does not apply: `list_max_usd` and `day_max_usd` are refused on it, and so are `min_confidence`, `true_at` and a reference to a confidence, which its answer does not have. Its items run one at a time, and one it brings no answer for is refused at the Step, in words that say why ([Function Steps](automations.md#function-steps)).
 - **Each item's mapped values go to the function's model provider**, as an agent's input does, test runs included.
 - **Each Step is one pass over the run's items**, six at a time, at the connection's `calls_per_minute`: a provider failure or time-out is asked once more, and three in a row stop the pass (`provider_down`).
@@ -299,7 +422,8 @@ An [automation that runs a tool of its own](automations.md#an-automation-that-ru
 - **Pull also writes `connection_id`, and the id wins** over the name while the hub holds it. To move a function to another connection, change both, or change `connection` and remove `connection_id`.
 - **A connection a function runs on is not deleted either**: move or delete the function first.
 - A publish carries both to production, each function on production's own connection of the same name.
-- A hub has at most 100 functions, and each holds up to 64 KB with its instructions.
+- A hub has at most 100 functions, and each holds up to 64 KB with its instructions ([a program](#a-program) more).
+- **A function's `tests/` folder** (`functions/<name>/tests/`) stays on your computer: a push does not send it and a pull does not touch it.
 
 ## In the app
 
@@ -308,7 +432,7 @@ A hub's **Functions** tab (`/settings/organizations/<orgId>/hubs/<hubId>/functio
 - **New decision function** creates one: its slug, description, instructions, input and answer schemas as JSON, one of the hub's model connections and its model. **Edit** changes all but the slug; **Delete** asks first, and is refused while an agent or an automation has the function, naming them.
 - **Give it to an agent** grants it to an agent that does not have it; each agent that has it has a switch to turn it off or on, **Who may call it** (off, agent only, or agent and code; with no choice it is the agent's alone; none on an llm function that answers text, whose call from a script is refused, [From code](#from-code)), and **Take away** removes it. Its `keep_in_history` is set in files only.
 - The tab refuses what a push refuses (an agent whose role cannot have it, a slug that had the other kind, the limits above) and says why.
-- **A script function** shows its code.
+- **A script function** shows its code, and **a program** its files, what it is given and its outputs.
 - **A function that calls tools** shows its code and the tools it calls. Giving it to an agent that lacks one of them is refused, naming the tool; an agent that has the function and lost a tool is marked.
 - **Read-only:** the definition of any function but a decision one, which changes with `wayai push` (who has it changes here too), and every function on a production hub, which changes on its preview hub and reaches production by publish.
 - A change made here is in the hub: `wayai pull` before editing its files.

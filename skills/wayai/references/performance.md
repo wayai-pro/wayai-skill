@@ -50,7 +50,7 @@ gets written.
 ## What the tool may do
 
 - It runs only in a production task an automation of trigger `schedule` or `webhook` and target
-  `none` opened, holding no team message and no consult thread, never in an eval run: **no
+  `none` opened for no named person (`for`), holding no team message and no consult thread, never in an eval run: **no
   person's message reaches the tool's turn**, so no end user can steer it. Text inside a webhook
   body or another tool's result still reaches the model: the tool records only what the plan's or
   indicator's grant allows.

@@ -231,7 +231,7 @@ On a Mac, run it in a window of your own session, not over SSH or as a service.
 
 Of WayAI's [own tools](agents/native-tools.md), the agent gets only: hand-over to the team, or to another agent on this connection; closing the conversation; kanban status; states; reading conversations; files; and reading skills.
 
-It gets the custom, [Base Toolset](connections.md#base-toolset) and MCP tools and the [functions](functions.md) you assign, but not a function that [calls tools](functions.md#a-function-that-calls-tools), nor a tool that:
+It gets the custom, [Base Toolset](connections.md#base-toolset) and MCP tools and the [functions](functions.md) you assign, but not a function that [calls tools](functions.md#a-function-that-calls-tools) or a [program](functions.md#a-program), nor a tool that:
 
 - is of a [Postgres base](bases/README.md#postgres-bases);
 - deletes (a Base Toolset tool), uses the DELETE method (HTTP) or is marked destructive (MCP; an unmarked one is given);

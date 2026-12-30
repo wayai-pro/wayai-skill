@@ -287,9 +287,34 @@ expected:
 - **Each run starts from the seed.** So the runs of the session go one after another, whatever `--pacing` says, those of scenarios that name nobody too. A reset takes about a second, more with a large seed or a database that sleeps: give a long session more `--timeout`.
 - **One session at a time has the preview.** A second one is refused with `test_person_unavailable`; start it again later. Meanwhile a push, a reset, a call by hand and the calls of other conversations to that preview are refused too. The preview is free again when the session ends or is stopped, and at the latest 15 minutes after the session was last heard of.
 - **Who may start one:** whoever may reset the base, which takes write access to the whole organization, as yourself. Preview hubs only.
-- **The name** must be in the live `people.yaml` of every Postgres base the agent has a tool of, as staff in all or as a customer in all. A person of `kind: outside`, or one with `links`, cannot be played yet. It cannot stand beside `person:`, and a journey's counts for every step.
+- **The name** must be in the live `people.yaml` of every Postgres base the agent has a tool of, as staff in all, as a customer in all, or from outside in all. One with `as` or `acts_for` cannot be played: no call of an agent has them. It cannot stand beside `person:`, and a journey's counts for every step.
 - **Trouble of the base is never the agent's failure.** When the preview could not be emptied, the database did not answer, or the call was never judged by the base, the run ends as `execution_error` and says what stood in the way. A preview that cannot be emptied ends the runs that wait too. What a tool itself refuses is the agent's to deal with, and is scored.
 - **An approval rule holds a call as in a conversation:** the agent is told that it waits, nobody is asked, and nothing is changed. Expect that answer in the scenario.
+
+**An end user from outside your staff** ([people outside](bases/people-outside.md)) reaches what such a person reaches in a real conversation: the records of their `links`, for the words that the agent `serves`, at the level that is written there (`message` or `app`).
+
+```yaml
+# people.yaml of the base
+ex_ana: { kind: outside, links: { patient: [{ id: ex_p1, by: team, level: message }] } }   # ex_p1 is in seed.sql
+ex_new: { kind: outside, new: { patient: { id: ex_wr1, level: message } } }                # nobody knows them yet
+```
+
+```yaml
+# evals/booking/new-patient-books.yaml
+test_person: ex_new
+input:
+  role: user
+  content: "I'm Nina Example. Book me the first free time, then tell me what I have booked."
+expected:
+  role: assistant
+  content: "Says that the visit is booked, and lists that one visit with its day and time."
+```
+
+- **Somebody new starts their own record in the run,** with a tool that `starts` one, and reaches it in every later call of that run. The next run begins without it, and so does each step of a journey, since each step is a run of its own. For a step after the first, name a person whose record is in `seed.sql`.
+- **WayAI makes the id of the new record,** as for a real person, so it is not the one written in `people.yaml`. Expect the name or the time, never the id.
+- **They may start what `access.yaml` allows** (`start`), also without `new` in the file, which only says the level. The limits for one person count too: 50 changed records in a call, and no further change once the run has changed 10, as in a day of a real one.
+- **To test what is kept back,** give the link the level `message` and ask for something that needs `app`: the agent should say that it cannot show it.
+- **A staff member with `links`** comes with them too, but starts a record only of a word that `new` names. No real staff member has links yet, so use this to prepare a base, not to test what works today.
 
 ## Filename ↔ Eval Name
 

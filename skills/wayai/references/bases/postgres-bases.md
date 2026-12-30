@@ -10,6 +10,7 @@ connected, and which calls WayAI serves: [README.md](README.md#postgres-bases).
 - [A complete example](#a-complete-example)
 - [Push, pull and reset](#push-pull-and-reset)
 - [Rehearse a change of production](#rehearse-a-change-of-production)
+- [Publish a change to production](#publish-a-change-to-production)
 - [Call a tool as an invented person](#call-a-tool-as-an-invented-person)
 - [The rules of each file](#the-rules-of-each-file)
 - [Writing tools](#writing-tools)
@@ -24,7 +25,7 @@ connected, and which calls WayAI serves: [README.md](README.md#postgres-bases).
 - **An agent can read and change records**, for the one person whose message in the WayAI app it answers. A change
   is made at most once, and an approval rule can hold it ([README.md](README.md#postgres-bases)).
 - **People outside your staff**, such as patients or suppliers: a push takes who they are and what they reach, and its
-  examples run as them. No real one can be connected yet: [what works today](people-outside.md#what-works-today).
+  examples run as them, and so can an eval. No real one can be connected yet: [what works today](people-outside.md#what-works-today).
 - **An eval reaches the preview as an invented person**, and empties the preview before each run:
   [`test_person`](../evals.md#play-an-invented-person-of-a-postgres-base-test_person). Prove each tool first with its examples, and
   [call it by hand as an invented person](#call-a-tool-as-an-invented-person).
@@ -44,6 +45,7 @@ Some things only the person does, and the agent stops and asks for them:
 | Say yes to a push, after the agent has told what it changes, what it deletes and who may do what | Step 6 |
 | Say yes to a reset, after the agent has told that every record of the preview is deleted | Step 6 |
 | Ask the finished agent something in the WayAI app, and judge the answer | Step 8 |
+| Read each change of the production base in the web app, and approve it with their own sign-in and two-step code | [Once WayAI opens production](#publish-a-change-to-production) |
 | Run `wayai bases connect sales --neon` for the production base, sign in to Neon for it, and answer its questions | [Once WayAI opens production](README.md#a-production-base) |
 
 **The agent adds `--yes` only after the person said yes to that very step**, and never asks for a password, a
@@ -402,6 +404,34 @@ real records. It runs them on a short-lived copy of the production database, und
 
 Exit codes: 0 passed; 1 failed or refused, mend it; 3 no result, run it again later; 5 not known.
 
+## Publish a change to production
+
+**No command publishes to production, and no agent can approve.** Once WayAI opens production bases, a change goes live only when an admin of the base
+approves it in the web app: base settings → **Approvals**, signed in as themselves, with the two-step code.
+
+1. Rehearse the change with `wayai bases promote <base-id> --dry-run`. When it passes, it prints the page's address, and WayAI mails the admins of the base.
+2. Give the person that address, and tell them what you changed and why. The page shows them what the change adds, alters and deletes, how many records it
+   touches, who may do what before and after, and what was not tested. If they ask what something means, explain it: the decision stays theirs.
+3. The person approves within 24 hours of the rehearsal. Approving publishes at once.
+4. `wayai bases promote <base-id> --status` says how it stands. Ask again after a few minutes, never in a tight loop.
+
+| It says | Exit code | Do |
+|---|---|---|
+| Live | 0 | Nothing |
+| Waiting for an admin to approve it | 3 | Give the person the address |
+| The rehearsal has no result that counts | 3 | Do what the sentence below it says, then rehearse again. No file is wrong |
+| Being published, or the rehearsal runs | 5 | Ask again in a few minutes |
+| Not published, and the same change can be approved again | 3 | Ask the person to approve it again |
+| Not published, or the rehearsal did not pass | 1 | Nothing of it is live. Mend what it names, push, rehearse again |
+| Published, and something else is live now | 4 | Another change came after it, or the database was taken back: look at what is live |
+| Not known | 5 | It may be live, and it may not. Look in the database before anything else, and count on neither |
+
+- **A rehearsal does not prove everything.** It does not call the tools on the real records, so an older tool that needs a column the change deletes can pass and
+  then fail. It does not test two people at the same moment either. Tell the person so when the change touches either.
+- **There is no way back by command.** To undo a change, push the older files to the preview, rehearse and approve them. What a change deleted does not come back that way.
+- **When the page or a mail asks to reset a password in Neon**, the person does it soon: WayAI could not close its own login for publishing. Without that notice there is
+  nothing to do about it.
+
 ## Call a tool as an invented person
 
 ```bash
@@ -415,7 +445,7 @@ hub and that agent may reach.
 - **Before the first call:** bind the hub, push, run `wayai bases reset`, and sync the hub's tools (steps 4 to 7). Without the reset the
   preview has no records, and an invented customer reaches none.
 - **`--as` takes a name of the `people.yaml` that is live**, not of your local file: push first. A person of
-  `kind: outside`, or one with `links`, cannot be played yet: only the examples of a push run as them. Nobody else can be played, a real
+  `kind: outside`, or one with `links`, cannot be played by hand yet: an [eval](../evals.md#play-an-invented-person-of-a-postgres-base-test_person) and the examples of a push run as them. Nobody else can be played, a real
   person never.
 - **`--agent`** names the agent when `access.yaml` names several of this hub, written as in that file: `--agent sales/assistant`. The call
   does not check that the agent was given the tool in the hub.
@@ -466,7 +496,12 @@ number the same length.
   files and make a new preview.
 - A table file cannot create an extension, and a base has only these: `btree_gist`, `btree_gin`, `pg_trgm`, `unaccent`,
   `fuzzystrmatch`, `citext`, `pgcrypto` and `pg_stat_statements`. Any other one in the database, in whatever schema, stops
-  every push until it is dropped. No table or type is called `file`.
+  every push until it is dropped.
+- A column of the type `file` holds the id of one file: `alter table orders add photo file; create index on orders
+  (photo);`. It needs that index, and it is never a list, a part of another type or a computed column: for several files
+  make a table with a record for each. It needs version 12 of WayAI's kernel. No tool can take a file of a conversation
+  yet, so don't promise one. No table or type of yours is called `file`. A rule that copies a file into a shared table
+  lets everybody who reads that table open the file.
 - Make no range type of your own: use one of Postgres (`daterange`, `tstzrange` and the like), or two columns.
 - A function of yours is never `immutable`: declare it `stable`. So an index and a generated column cannot use it: write
   what it does into them, or index a column that a trigger fills.

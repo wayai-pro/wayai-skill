@@ -12,14 +12,17 @@ push refuses. Read the guide of Postgres bases first.
 - [The new words](#the-new-words)
 - [Traps](#traps)
 - [Rules that work by a link](#rules-that-work-by-a-link)
+- [An automation](#an-automation)
 - [When a call is refused](#when-a-call-is-refused)
 
 ## What works today
 
 - **You can push the files below to a preview**, and the examples of the push run as such people.
-- No real person can be connected to a record yet, and no page or automation can call a tool of a Postgres base.
-- A person of `people.yaml` from outside, or with `links`, cannot be played by hand (`--as`) yet. Only the examples of a
-  push run as them.
+- No real person can be connected to a record yet, and no page can call a tool of a Postgres base.
+- An automation of a preview hub can, once WayAI opens it: [An automation](#an-automation). Until then its calls are refused, and nothing is sent.
+- **An eval can play them**, somebody new too: name one as the scenario's
+  [`test_person`](../evals.md#play-an-invented-person-of-a-postgres-base-test_person).
+- A person of `people.yaml` from outside, or with `links`, cannot be played by hand (`--as`) yet.
 - The database needs version 10 of WayAI's kernel or a later one. An older one refuses the new words as unknown: run
   `wayai bases connect <base>--dev --neon` again, which upgrades it and keeps every record.
 
@@ -31,6 +34,12 @@ no others. A name or a phone number in a message connects nobody.
 
 **Somebody new makes a card in their own call**, where the files allow it: Nina books her first visit and is registered with
 it. The card is hers because WayAI made its id for her before the call. Nobody has checked who she is.
+
+**This is called a person's own records:** the card that they made, and what names it in a table that you open with
+`{ started: … }`. Another account outside reaches them only where your team connects it to the same card, or where the
+record names a card of its own too. Whoever holds the person's phone writes from their account, as the levels below say.
+**They also see what your team adds to that card there:** a visit that Reception books for Nina is in her list. She typed
+her name herself, so check who she is before your team adds anything to that card.
 
 **A word says what somebody is**: `patient`, `parent`, `driver`. A word leads to a table of cards and gives a role. One
 person can have several cards: a mother has her own and those of her children.
@@ -219,9 +228,9 @@ The other tools are ordinary ones, as in [the sales base](postgres-bases.md#a-co
 
 **`access.yaml`**
 
-- `links` names the words. `to` is the table of the cards, `role` the role they give (without it, the role with the word's
-  own name). `by_teams` are the teams that may connect somebody, `find` the tool with which they find the card: it only
-  reads, and their role has it.
+- `links` names the words (`staff`, `customer`, `anyone` and `nothing` are taken). `to` is the table of the cards,
+  `role` the role they give (without it, the role with the word's own name). `by_teams` are the teams that may connect somebody, `find` the tool with which they find the card: it only
+  reads, and their role has it. Leave both out where people only make their own records.
 - `start: 4` lets a person make up to four records of this word for themself. **Without `start` only your team makes them.**
   The role sees and changes the table of the cards with `{ started: … }`. A card that a team set aside counts too.
 - For later, when WayAI connects people: `more_people` (`admin`, or `team`: who adds a second account to a
@@ -342,6 +351,24 @@ event_id)`, where nothing but `customer_id` limits the bookings. With a seller b
 Two things the push cannot see. A trigger that copies a part of a link into another column, with a unique rule on that
 column, tells the same: leave such copies out of unique rules. And when a tool changes a code or an id that other records
 name, a refusal tells that there is one: let no tool of people outside change it.
+
+## An automation
+
+An automation of a hub that is bound to the base calls the base's tools for itself, with nobody asking. It needs both:
+
+- **A line in `access.yaml`**, under `automations`, with its role. Without the line the base refuses every call.
+- **Its data access**, as for any other base. While that was never set, it calls nothing.
+
+A call reaches only what the hub's values, the automation's access and the role all allow, and in a run that a person or an agent
+started, only what they reach too.
+
+- An answer comes as `{ "data": … }`. To read items from a tool, write its `path` from there: `data`, or `data.visits`.
+- Each item's change is made once, however often it is sent. When nobody can say whether it was made, the item stays
+  unknown. **Run open items again** then asks the base about a change of Step `main`, for 29 days. One of a later Step, or one
+  made before the connection was bound to another base, waits for a person: look at the records.
+- An approval rule holds its calls as any other tool's.
+- A script that calls the automation's tools cannot use a Postgres base yet: each such call is refused, a read too, and nothing is sent. Use a tool Step.
+- An automation that sends messages or opens tasks for a list of people cannot read that list from a Postgres base yet.
 
 ## When a call is refused
 

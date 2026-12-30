@@ -208,7 +208,7 @@ Neon (a **Postgres base**), only where WayAI has turned that on for the organiza
 and a connect are refused. **It is an early preview, for invented data only.** It can be created and its
 preview connected, its tables, access and tools are published from files, and an agent of a preview hub can call
 its tools, those that change records too. **To build one, read [postgres-bases.md](postgres-bases.md)**: it goes from nothing to an
-agent that answers. The record, file and toolset commands do not work on it, and `wayai bases promote` only [rehearses](#a-production-base).
+agent that answers. The record, file and toolset commands do not work on it, and `wayai bases promote` only [rehearses](#a-production-base) and says how a publish stands.
 
 ```bash
 wayai bases create <base-id> --name "<Display Name>" --storage postgres [--preview-name <slug>]
@@ -238,7 +238,7 @@ wayai bases disconnect <base-id>--dev [-y]    # cuts it off and erases the login
   in a chat. Pushing takes a second login, of the role `wayai_publish` and the same database: `--for-changes` reads
   it the same way, on a base that is connected. Connecting again forgets it.
 - **WayAI asks the database what it is before keeping the login.** It is refused, and the login erased, unless
-  WayAI's kernel (the access code installed in the database) is there in version 5 to 11, on Postgres 18.7 or a
+  WayAI's kernel (the access code installed in the database) is there in version 5 to 12, on Postgres 18.7 or a
   later 18, and was installed as a preview's. Tools that change records need version 9: below it they are refused,
   and `wayai bases connect <preview-id> --neon` offers the upgrade of a database it made.
 - **Its tools in a hub.** Give a preview hub's **Base Toolset** connection the toolset `tools`, the one
@@ -250,8 +250,8 @@ wayai bases disconnect <base-id>--dev [-y]    # cuts it off and erases the login
 - **Which calls are served.** An agent's call of a tool, while it answers one person's own
   message, sent in the WayAI app by that person signed in, with nobody else in the conversation; and, by hand,
   a tool [as an invented person](postgres-bases.md#call-a-tool-as-an-invented-person); and an agent's call in an
-  [eval that names a `test_person`](../evals.md#play-an-invented-person-of-a-postgres-base-test_person), as that invented person. Every other
-  call is refused before it is sent, nothing is read or changed, and no approval is asked for it: an agent on a person's own AI plan, a message from another channel, one in a conversation an automation moved to another channel, a voice call, a page, an automation, a delegated or routed task, a
+  [eval that names a `test_person`](../evals.md#play-an-invented-person-of-a-postgres-base-test_person), as that invented person; and, once WayAI opens it, an [automation's run](people-outside.md#an-automation) on a preview hub, for itself. Every other
+  call is refused before it is sent, nothing is read or changed, and no approval is asked for it: an agent on a person's own AI plan, a message from another channel, one in a conversation an automation moved to another channel, a voice call, a page, a delegated or routed task, a
   consult and an eval that names no `test_person`. A tool the sync did not record as only reading counts as one that writes: sync again
   after a change in the base.
 - **What each person sees** is decided by the base, by who they are and the values they hold:
@@ -289,8 +289,8 @@ wayai bases disconnect <base-id>--dev [-y]    # cuts it off and erases the login
 
 A production base is for real records, in a database of its own, never the preview's. **None can be connected
 yet**: WayAI has production bases closed for everybody. Until it opens them a connect is refused, and the app says so
-on the base's page. The database will need version 11 of WayAI's kernel or a later one. Even once one is connected,
-no agent, page or automation can use it yet, and nothing can be published to it. Never tell a person that their
+on the base's page. The database will need version 12 of WayAI's kernel or a later one. Even once one is connected,
+no agent, page or automation can use it yet. Never tell a person that their
 production base is ready. This is how it works once WayAI opens it:
 
 | Act | Who | Where |
@@ -298,7 +298,8 @@ production base is ready. This is how it works once WayAI opens it:
 | Name and remove the base's admins | The organization's owner | The app, with a two-step code |
 | Make the database at Neon and connect it | An admin of the base, who is an admin of the Neon organization too | `wayai bases connect <base-id> --neon`, with a two-step code |
 | Connect a database that has WayAI's kernel already | An admin of the base | `wayai bases connect <base-id>`, with a two-step code |
-| Try a change on a copy of its database | Anyone who may push to its preview, signed in themselves: no API token | `wayai bases promote <base-id> --dry-run` ([how](postgres-bases.md#rehearse-a-change-of-production)). It publishes nothing: approving a change is not available yet |
+| Try a change on a copy of its database | Anyone who may push to its preview, signed in themselves: no API token | `wayai bases promote <base-id> --dry-run` ([how](postgres-bases.md#rehearse-a-change-of-production)). It publishes nothing |
+| Read a change and approve it, which publishes it | An admin of the base | The app alone, on the base's Approvals page, with a two-step code ([how](postgres-bases.md#publish-a-change-to-production)) |
 | Turn it on, or from off to read-only | An admin of the base | The app, with a two-step code |
 | Make it read-only, or turn it off | Anyone who manages the whole organization | The app, or `wayai bases stop <base-id> [--read-only]` |
 | Cut it off | An admin of the base | The app, or `wayai bases disconnect <base-id>`, with a two-step code |

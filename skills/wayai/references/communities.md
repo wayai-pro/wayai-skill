@@ -213,7 +213,7 @@ What the tool does, and what bounds it:
   email first when the list does not hold it), and links the members whose verified email that is,
   as an entry write does. Both actions are safe to repeat.
 - It runs only in a production task an automation of trigger `webhook` or `schedule` and target
-  `none` opened, holding no team message and no consult thread, never in an eval run. **No person's
+  `none` opened for no named person (`for`), holding no team message and no consult thread, never in an eval run. **No person's
   message reaches the tool's turn.**
 - **Text inside the webhook body or another tool's result can still steer which email the model
   picks, bounded by the hub's listed tiers, and the tool never revokes.** It changes only the tiers

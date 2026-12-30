@@ -731,7 +731,7 @@ Give (`add_tiers`) or take away (`remove_tiers`) a community's tiers on the acce
 Assign it in YAML (`tools.native` in `agents/<slug>.yaml`), to a `pilot` or `pilot_specialist`; it is not served to a hosted agent. A call runs only when every one of these holds, and is refused otherwise:
 
 - the hub is a **production task hub**, and the turn is no eval run;
-- the conversation is a task an automation opened, of trigger `webhook` or `schedule` and target `none` ([automations.md](../automations.md#webhook-triggers)), holding no team message and no consult thread — so **no person's message reaches the tool's turn**;
+- the conversation is a task an automation opened, of trigger `webhook` or `schedule` and target `none` ([automations.md](../automations.md#webhook-triggers)), no named person's (`for`), holding no team message and no consult thread — so **no person's message reaches the tool's turn**;
 - the community belongs to the hub's organization, and its `tier_managers` setting lists this hub with every tier named.
 
 **Text inside the webhook body or another tool's result can still steer which email the model picks, bounded by the hub's listed tiers, and the tool never revokes.**
@@ -756,7 +756,7 @@ For an automation's agent that records a number another system holds on an organ
 Read the plans and indicators the organization gave this hub, check in on key results and enter indicator values. Assign it in YAML (`tools.native`), to a `pilot` or `pilot_specialist` of a task hub; it is not served to a hosted agent. A call runs only when every one of these holds, and is refused otherwise:
 
 - the hub is a **production task hub**, and the turn is no eval run;
-- the conversation is a task an automation opened, of trigger `webhook` or `schedule` and target `none`, holding no team message and no consult thread — so **no person's message reaches the tool's turn**;
+- the conversation is a task an automation opened, of trigger `webhook` or `schedule` and target `none`, no named person's (`for`), holding no team message and no consult thread — so **no person's message reaches the tool's turn**;
 - the area is one the agent's `performance_areas` setting lists ([roles-and-settings.md](roles-and-settings.md#performance-all-llm-connectors)), on the published hub;
 - the plan or indicator is active and gives this hub access: a plan, on the key results its grant names (to check in); an indicator, with entering allowed (to enter values). An admin of the plan or indicator gives that access, and only to a production hub of the organization whose agents list the item's area.
 

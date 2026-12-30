@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.962
+version: 7.0.973
 description: |
   Set up and run WayAI, where AI agents and people serve end users and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -541,7 +541,7 @@ One reference per domain, in hub navigation order; when to open one: [How to use
 | **Agents** | [`references/agents/tool-principles.md`](references/agents/tool-principles.md) | Designing a tool surface a fallible agent calls reliably — surface curation > validation > prompt, one-tool-one-intent, fail-loud, guarded atomic ops |
 | **Agents** | [`references/agents/instructions.md`](references/agents/instructions.md) | Placeholder syntax (`{{now()}}`, `{{state()}}`, etc.) for `agents/<slug>.md` |
 | **Agents** | [`references/agents/prompt-principles.md`](references/agents/prompt-principles.md) | Placing & structuring context for reliable execution — context-to-slot-lifetime, cache hygiene, state vs tool-history, flow-before-style, positive framing, voice as its own section |
-| **Functions** | [`references/functions.md`](references/functions.md) | Files, grants, each `outcome`, calling tools, lists, reuse, the tab |
+| **Functions** | [`references/functions.md`](references/functions.md) | Files, grants, `outcome`, tools, programs, tests, lists, reuse, tab |
 | **Approvals** | [`references/approvals.md`](references/approvals.md) | Holding a tool for a yes (`approval_rules:`), push refusals and warnings; `ask_team`; `approval_types:` for people's asks |
 | **Kanban** | [`references/kanban.md`](references/kanban.md) | Kanban field specs: flags, transitions, followups, additional-context schema/instructions, lanes, constraint matrix, warnings |
 | **States** | [`references/states.md`](references/states.md) | State JSON Schemas, scope, agent read/write, initial values |
