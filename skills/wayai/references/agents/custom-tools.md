@@ -295,9 +295,8 @@ one turn, such as a status the agent checks until it changes, is taken for a rep
 - `transfer_to_agent`, `transfer_to_team` and `run_list`: a repeat is always a new call.
 - `run_script`: a repeat is always a new script. Each call the script makes is judged by these rules on its own, as a call
   of the agent's, and two identical writes in one script count against each other ([see run_script](native-tools.md#run_script)).
-- `schedule_followup`, `close_conversation`, `send_back`, `open_page`, `consult_agent` and a `performance` call that writes: a repeat of a
-  call whose outcome is unknown runs, and does only what the first had not done. It is not refused and needs no
-  `confirm_repeat`.
+- `schedule_followup`, `close_conversation`, `send_back`, `open_page` and `consult_agent`: a repeat of a call whose outcome is
+  unknown runs, and does only what the first had not done. It is not refused and needs no `confirm_repeat`.
 - `send_files`: such a repeat sends no file the first call tried to send. The answer says which files may have reached the
   end user, and tells the agent to ask the end user first, then send them with another `message_text`.
 - `start_consult_thread`: such a repeat waits for the first consult while its answer may still come, and is a new consult once

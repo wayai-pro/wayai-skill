@@ -42,14 +42,14 @@ Some things only the person does, and the agent stops and asks for them:
 |---|---|
 | Sign in to WayAI: the agent runs `wayai login`, the person approves it in the browser | Before step 1 |
 | Make an account at Neon (neon.com), and approve its sign-in in the browser, after the agent runs `neon login` | Step 1, at Neon |
-| Say yes to what the database may cost, after the agent has told what `--neon --dry-run` says | Step 1, at Neon |
+| Say yes to making the database, after the agent has told what `--neon --dry-run` says | Step 1, at Neon |
 | Decide who is on which team and who holds which value, and set it in the web app | Steps 2 and 3 |
 | Say yes to publishing the hub once, and pick a plan when it needs a paid one | Step 3 |
 | Say yes to a push, after the agent has told what it changes, what it deletes and who may do what | Step 6 |
 | Say yes to a reset, after the agent has told that every record of the preview is deleted | Step 6 |
 | Ask the finished agent something in the WayAI app, and judge the answer | Step 8 |
 | Read each change of the production base in the web app, and approve it with their own sign-in and two-step code | [Once WayAI opens production](#publish-a-change-to-production) |
-| Run `wayai bases connect sales --neon` for the production base, sign in to Neon for it, and answer its questions | [Once WayAI opens production](README.md#a-production-base) |
+| Run `wayai bases connect sales --neon` for the production base, sign in to Neon for it, and answer its question. The agent [settles the region](README.md#a-production-base) with them first | [Once WayAI opens production](README.md#a-production-base) |
 
 **The agent adds `--yes` only after the person said yes to that very step**, and never asks for a password, a
 connection string or a key: no step needs one in the chat.
@@ -63,7 +63,7 @@ connection string or a key: no step needs one in the chat.
    wayai bases create sales --name "Sales" --storage postgres    # makes sales, and its preview sales--dev
    npm install -g neon                                           # Neon's own command line
    neon login                                                    # the person approves it in the browser
-   wayai bases connect sales--dev --neon --dry-run               # says what it will make, where, and what that may cost
+   wayai bases connect sales--dev --neon --dry-run               # says what it will make, and where
    wayai bases connect sales--dev --neon --yes                   # after the person's yes; makes and connects the database
    ```
    The logins go straight to WayAI: nobody sees or copies one. Stopped half way, run the last line again.
@@ -76,7 +76,7 @@ connection string or a key: no step needs one in the chat.
    ```bash
    wayai bases create sales --name "Sales" --storage postgres --host wayai   # makes sales and sales--dev, and connects sales--dev
    ```
-   No account, no login and no question about cost.
+   No account and no login.
 
    In both, `wayai bases connection sales--dev` says whether the preview is connected. **From here on every step is the same.**
 2. **Make the organization teams** that `access.yaml` names, in the web app: Organization settings → Teams.
@@ -127,6 +127,7 @@ Neon. This differs:
 | Extensions | None, not even those that a base in your own Postgres may have. A file that needs one (`citext`, `pg_trgm`, `btree_gist`, …) is refused |
 | How long a push may work | About 35 seconds; one that takes more is undone whole. Start with a few tables |
 | Calls while a push or a dry run works | Told to try again. An agent's call and a page's first try again by themselves for up to 25 seconds (a page's call that a person approved, for about 3); a list and an automation's Step wait and go on, while an automation whose Source is read just then ends its run with nothing sent. A call by hand is told so at once |
+| New versions of the kernel | WayAI brings your base up to date by itself, right after a call. For a few seconds other calls are told to try again, as while a push works. Never run `connect` for it |
 | The version's number | May jump, say from 1 to 34, when the base was at rest between two pushes. Nothing is missing |
 | **Not there yet** | Its production base: it cannot be connected, so nothing said here of production works for it |
 
@@ -163,6 +164,8 @@ create table contacts (
   region text not null
 );
 create index on contacts (name, id);
+create index on contacts (owner_id);
+create index on contacts (region);
 
 create table deals (
   id text primary key default gen_random_uuid(),
@@ -392,8 +395,8 @@ live, or nothing.
 
 - **`--dry-run`** stops before the question. It does run in the preview's database: the table files, the tools, `seed.sql`
   and every example (in your own Postgres 30 seconds at most), and then the database undoes all of it. No record, table or tool changes, only
-  the number of the next version may jump. WayAI charges nothing for it. At Neon it counts as time in which the
-  database runs, and wakes one that sleeps. An agent's call that comes in meanwhile waits, and fails if that takes too long.
+  the number of the next version may jump. WayAI charges nothing for it. It wakes a database that sleeps. An agent's call
+  that comes in meanwhile waits, and fails if that takes too long.
 - `--yes` publishes without the question: read a dry run first.
 - **`based_on` in `base.yaml`** is the version your files are based on. `push` and `pull` write it: commit it.
   When somebody else has published since, `push` says that yours would undo it, and asks; with `--yes`, or in a
@@ -612,6 +615,9 @@ roles:
 **`examples/<tool>.yaml`** holds at least one call for each tool: `as` (the agent, its `bound`, and `for` whom) and
 `args`, nothing else. The bound is what the hub and the agent may reach: `{ region: { read: ["*"], write: ["*"] } }`. The
 records it needs go into `seed.sql`. An example proves that the call works, not what it answers.
+A tool that only an automation uses needs no agent: `- { as: { automation: sales/weekly-digest, bound: {} }, args: {} }`, with a line
+of `automations` in `access.yaml` and no `for`. A real run reaches what the hub and the automation's own access let it reach, and
+nothing while that access is unset: `bound` is what you say they will be, for this example alone.
 
 **`seed.sql`** holds invented records. It cannot use a team's name: write the id, or an invented one such as
 `ex_team`, which no `own_team` will match. A push looks for one thing only: the WayAI id of a real person, in
@@ -770,6 +776,8 @@ WayAI's staff can't do it. It works on a preview and on a production base.
 - **The row rules read columns too**: the owner, team, customer and `by` columns of the table, whoever asks. An
   index saves a sum from reading the table only if it holds them all: `deals_by_region` in the example.
 - Index what limits the records, together with what orders the list: `(owner_id, updated_at)`.
+- **A push warns of each table that has no such index**: `deals: no index begins with contact_id`. It refuses nothing. It names the
+  file to write, such as `tables/003_deals_index.sql`: `create index on deals (contact_id);`. A small table may stay without one.
 - The first call after the database slept takes one to two seconds.
 
 ## Instructions for the agent
@@ -798,6 +806,7 @@ WayAI's staff can't do it. It works on a preview and on a production base.
 | Another version is live | `wayai pull`, or `--over-live` if you mean it |
 | This person is not in the people.yaml that is live | Write one of the names it lists, or add the person and push |
 | The access.yaml that is live names several agents of this hub | Add `--agent` with one of the names it lists |
+| You may not write this record in … with this … | One of those values is outside what the caller may write. Most often the hub itself does not have it ([step 3](#from-nothing-to-an-agent-that-answers)): `wayai access explain` shows both |
 | You may write no record in … here, whatever its values | Most often the hub's values: it holds none to write for a dimension, also one that this table has no column for ([step 3](#from-nothing-to-an-agent-that-answers)). Else the person's role or values: `wayai access explain` |
 | WayAI calls the tools of a Postgres base only for one person at a time | Somebody else wrote in this conversation, or the person is not signed in. Start a new conversation: a new message in this one does not help |
 | An agent's answer says a table was left out | `wayai access explain`: the person or the hub lacks a value or a role |

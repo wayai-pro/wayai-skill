@@ -23,7 +23,7 @@ What a hub's support team (**Hub Team Users**) and its **Hub Admins** do in Supp
 ## Who Is Who
 
 - **End user:** a person an organization serves through WayAI: its own customer, an employee, a supplier or a student. They may have a WayAI account and use the app (chat, tasks, user pages, communities), or have none and only write through an external channel such as WhatsApp, Instagram or email. Never assume an account. A task that an automation or another hub starts may have no end user.
-- **Team member:** a person who does the organization's work in WayAI: answers in Support, uses team pages, or follows plans in Performance. The same person can be an end user elsewhere.
+- **Team member:** a person who does the organization's work in WayAI: answers in Support, or uses team pages. The same person can be an end user elsewhere.
 - **Admin:** a person who sets up and manages a hub (hub admin) or the organization (organization owner or admin). An admin can also be a team member or an end user.
 - **WayAI user:** anyone with a WayAI account: an end user, a team member or an admin, and one person can be several of these.
 - **Customer:** on its own, the company that pays WayAI. For the people a company sells to, write "the organization's customers".

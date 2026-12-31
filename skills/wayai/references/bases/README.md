@@ -30,7 +30,7 @@ The records are kept in one of two places. Tables, access, tools, tests and comm
 | Connect the preview | `wayai bases connect sales--dev --neon`, after a sign-in at Neon | Nothing to do: it is ready |
 | Login of the database | WayAI holds it, and nobody has to see it | None |
 | `base.yaml` | `storage: postgres` | `storage: postgres` and `host: wayai` |
-| Paying for the database | What Neon asks: `--neon --dry-run` says it before | Nothing at Neon |
+| Neon account | Your own | None |
 | Where it is | US East, or São Paulo when the records must stay in Brazil | You cannot choose |
 | Size | That of your Neon plan | None is promised yet: start with a few tables |
 | Many people at once | Up to a few calls at the same moment | One call after another. A few wait; more are told to try again, an agent's call and a page's only after up to 25 seconds |
@@ -107,7 +107,7 @@ wayai bases connection <base-id>--dev         # the connection and the published
 - **Publishing the hub** copies no binding. Until its production connection is [bound to the production base](#a-production-base),
   its tools are refused there.
 - **Not there yet, in either place:** a library of documents ([files.md](files.md) is for those), an import of a whole file of
-  records, triggers, webhooks that come in, stored credentials and [indicators](indicators.md). Records come in by the base's
+  records, triggers, webhooks that come in and stored credentials. Records come in by the base's
   tools, called by an agent, a page or an [automation](people-outside.md#an-automation), and on a preview from `seed.sql`.
   A command for one of these is refused, is not charged, and says what to do instead.
 
@@ -120,7 +120,7 @@ wayai bases connect <base-id>--dev --neon          # makes the database and conn
 wayai bases disconnect <base-id>--dev [-y]         # cuts it off, and erases the login that WayAI holds
 ```
 
-- **`--neon` makes the database.** The command names the Neon organization and the cost and asks once; pass
+- **`--neon` makes the database.** The command names the Neon organization and the region and asks once; pass
   `--yes` only after the person has agreed to what `--dry-run` says. It installs the kernel (WayAI's access code in the
   database) and gives WayAI both logins, shown to nobody. If it stops half way, or the kernel is older than the CLI's, run it
   again. It works only in a project that it made itself and says why it refuses another. A base that has both logins keeps
@@ -131,7 +131,7 @@ wayai bases disconnect <base-id>--dev [-y]         # cuts it off, and erases the
   for in a chat. Pushing takes a second login, of the role `wayai_publish`: `--for-changes` reads it the same way. Connecting
   again forgets that one.
 - **WayAI asks the database what it is before keeping the login.** It is refused, and the login erased, unless
-  WayAI's kernel (the access code installed in the database) is there in version 5 to 15, on Postgres 18.7 or a
+  WayAI's kernel (the access code installed in the database) is there in version 5 to 16, on Postgres 18.7 or a
   later 18, and was installed as a preview's. Tools that change records need version 9: below it they are refused,
   and `wayai bases connect <preview-id> --neon` offers the upgrade of a database it made.
 - **Another database cuts the hubs off.** Connecting again with a new password of the same database (the same
@@ -191,12 +191,21 @@ one. Never tell a person that their production base is ready before that command
 - **`--neon` makes the production database, and only a person runs it**, in a terminal of their own: it takes no `--yes`
   and no `--json`. First it asks WayAI whether this person may connect the base and whether WayAI can keep the project's
   key, and stops there with nothing changed when not. The person then signs in to Neon in the browser. That sign-in is
-  for this run alone: the command asks Neon to end it, checks, and says so when Neon did not. It asks where the records
-  are to be stored, which never changes (the United States, or São Paulo where they must stay in Brazil), says what it
-  will make and what to know first, and asks once. Then it makes a **new** Neon project, never the preview's, with an
+  for this run alone: the command asks Neon to end it, checks, and says so when Neon did not. It says in a few lines what
+  it makes, where, and who can read the records, and asks once. Then it makes a **new** Neon project, never the preview's, with an
   empty database, and gives WayAI the daily login and a key of that one project. The login of the database's owner
   never reaches WayAI, and neither WayAI nor the command keeps the password of the login that
   changes tables.
+- **Settle the region with the person before they run it**, since the command does not ask and the region can never be
+  changed. It is US East. Only when the records must stay in Brazil, give them the command with `--region sa-east-1`
+  (São Paulo): each action then takes a little longer.
+- **How far one can go back.** On a paid Neon plan the new project keeps the changes of the last 7 days; on the free one, which
+  is for trying out, 6 hours at most. WayAI makes no backup: later than that only one of your own helps. A project that was there
+  already keeps its own history window. The database stops when a limit of the free plan is used up, or a spending limit that is set to
+  suspend it is reached.
+- **Keep "IP Allow" off** for the project at Neon: WayAI's servers have no fixed address.
+- **If the base's project was renamed, or somebody else made it where the person cannot see it**, the command makes a second one: say no
+  to "New Neon project" then.
 - **Stopped half way, run it again.** It finds the project by its name and goes on, or says which option finishes it.
   Before it gives WayAI a new daily login of a project that is there already, with `--new-passwords` too, it says in
   which Neon organization the project is, and asks whether that is the person's own: anybody can give a project that name.
@@ -227,6 +236,6 @@ knowledge base, a base of its own for documents only. [files.md](files.md) sets 
 A base whose `base.yaml` does not say `storage: postgres`, with folders such as `record-types/` and `actions/`, is of the
 earlier form, which some messages call a **built-in base**. It keeps working as it is. Build nothing new on it: new work
 goes into a Postgres base, and nothing moves its records there by itself. This guide teaches it only where a Postgres base has nothing yet: for
-[documents](files.md) and [indicators](indicators.md). For the rest its commands explain themselves: `wayai bases --help`,
+[documents](files.md). For the rest its commands explain themselves: `wayai bases --help`,
 `wayai record-types --help`, `wayai records --help`, `wayai toolsets --help`. Its configuration changes in a preview alone, and
 `wayai bases promote` takes it to production, on the user's yes to its dry run.

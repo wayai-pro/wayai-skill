@@ -417,12 +417,6 @@ While the hub's `sandbox_internet_hub_data` is off, the default ([Hub settings](
 - **Whatever the setting**, a list's results file is read, copied or sent only in a turn for the people the list was made for, or for the team. A turn for someone else, such as an unverified sender writing into the conversation, is refused it.
 - **What this does not stop**: an agent can type a value it has read into a command, and a tool [opened with `callable_from_sandbox: true`](native-tools.md#calling-tools-from-a-program) gives its answers to the program, in any network setting: opening it is the consent for what it reads. Open no tool that reads such data to an agent whose sandbox has internet access. Give an agent that must not send data out `sandbox_network: none`.
 
-### Performance (all LLM connectors)
-
-| Setting | Values | Default | Effect |
-|---|---|---|---|
-| `performance_areas` | list of area ids | — | The organization's Performance areas this agent reaches with the [`performance`](native-tools.md#performance) tool, at most 5. Read from the published hub. Only a production hub whose agents list an area can be given that area's plans and indicators. |
-
 ### Copilot suggestion trigger (all LLM + harness connectors)
 
 Controls *when* a Copilot-track agent drafts its suggestion. Consulted **only** for an agent running on the Copilot track (status `team` under `copilot` / `pilot+copilot`); ignored for Pilot and background agents.
