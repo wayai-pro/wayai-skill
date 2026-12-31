@@ -1,11 +1,12 @@
 # Build a Postgres base
 
-Open this to build a base whose records live in the customer's own Postgres on Neon: its tables, who may see
-and do what, and the tools an agent calls. You need to know SQL. What a Postgres base is, how it is created and
+Open this to build a base whose records live in the customer's own Postgres on Neon, or in one that WayAI hosts: its
+tables, who may see and do what, and the tools an agent calls. You need to know SQL. What a Postgres base is, how it is created and
 connected, and which calls WayAI serves: [README.md](README.md#postgres-bases).
 
 ## Table of Contents
 - [What works today](#what-works-today)
+- [When WayAI hosts the database](#when-wayai-hosts-the-database)
 - [From nothing to an agent that answers](#from-nothing-to-an-agent-that-answers)
 - [A complete example](#a-complete-example)
 - [Push, pull and reset](#push-pull-and-reset)
@@ -31,6 +32,46 @@ connected, and which calls WayAI serves: [README.md](README.md#postgres-bases).
   [`test_person`](../evals.md#play-an-invented-person-of-a-postgres-base-test_person). Prove each tool first with its examples, and
   [call it by hand as an invented person](#call-a-tool-as-an-invented-person).
 
+## When WayAI hosts the database
+
+The quickest way to try a Postgres base: no Neon account, no login, nothing to pay at Neon. **Only where WayAI has turned it on for the organization**: elsewhere
+`create` refuses it. **Only the preview works today, with invented records**: never put a real person's data in it. It needs `@wayai/cli` 0.3.589
+or later (`wayai --version`; `wayai update` on the person's yes).
+
+**The whole way, with one agent of one preview hub.** The numbers are the steps [below](#from-nothing-to-an-agent-that-answers), which say more of each:
+
+```bash
+wayai bases create sales --name "Sales" --storage postgres --host wayai   # 1. makes sales, and its preview sales--dev, connected
+wayai bases connection sales--dev                                         #    says so. Not connected? wayai bases connect sales--dev
+# 2, 3. In the web app: the organization teams, and the hub's values (step 3: without them a change can be refused)
+# 4. In the preview hub's files: a Base Toolset connection with the toolset `tools` and the base sales--dev. Then:
+wayai push hubs/<hub>
+wayai bind-toolset-connection --hub <hub> --connection "<name>"
+# 5. Write wayai-ws/bases/sales--dev/, with `host: wayai` under `storage: postgres` in base.yaml
+wayai push bases/sales--dev --dry-run                                     # 6. shows everything, publishes nothing
+wayai push bases/sales--dev --yes                                         #    after the person's yes
+wayai bases reset sales--dev --yes                                        #    after another yes: loads seed.sql
+wayai sync-mcp --hub <hub> --connection "<name>"                          # 7. reads the tools. Give them to the agent, push the hub, sync again
+wayai call-toolset-tool --hub <hub> --connection "<name>" --tool <tool> --args '{}' --as <person of people.yaml>
+# 8. Ask the agent in the WayAI app, in a conversation where nobody else has written
+```
+
+**The same as at Neon:** the files, tools and examples, push, pull, reset, calls by hand, agents, evals and pages (where WayAI has opened them).
+**What differs:**
+
+| | A base that WayAI hosts |
+|---|---|
+| Neon, and the logins | None. In the table below, the rows about Neon fall away. Never run `connect` with `--neon`, `--login-stdin` or `--for-changes` |
+| `base.yaml` | Also says `host: wayai`; `wayai pull` writes it. The host never changes: to move to Neon, make another base |
+| Looking into the database | Nobody can, not even its owner. Read and change records with the base's tools, called [as an invented person](#call-a-tool-as-an-invented-person) |
+| Extensions | None, not even those that a base in your own Postgres may have. A file that needs one (`citext`, `pg_trgm`, `btree_gist`, …) is refused |
+| How long a push may work | About 35 seconds; one that takes more is undone whole. Start with a few tables |
+| Calls while a push or a dry run works | Told to try again. An agent's call and a call by hand are told so at once; a page's call first tries again by itself for about 3 seconds |
+| Many people at once | The base answers one call after another. A few wait their turn; more are told to try again |
+| The version's number | May jump, say from 1 to 34, when the base was at rest between two pushes. Nothing is missing |
+| Disconnecting | It cannot be. [Deleting it](README.md#a-postgres-base-that-wayai-hosts) can keep its records or end them for good |
+| **Not there yet** | Its production base: it cannot be connected, so nothing said here of production works for it |
+
 ## From nothing to an agent that answers
 
 **A person who never opens a terminal can build a base with a coding agent beside them.** The agent installs the
@@ -40,8 +81,8 @@ Some things only the person does, and the agent stops and asks for them:
 | Only the person | When |
 |---|---|
 | Sign in to WayAI: the agent runs `wayai login`, the person approves it in the browser | Before step 1 |
-| Make an account at Neon (neon.com), and approve its sign-in in the browser, after the agent runs `neon login` | Step 1 |
-| Say yes to what the database may cost, after the agent has told what `--neon --dry-run` says | Step 1 |
+| Make an account at Neon (neon.com), and approve its sign-in in the browser, after the agent runs `neon login` | Step 1, at Neon |
+| Say yes to what the database may cost, after the agent has told what `--neon --dry-run` says | Step 1, at Neon |
 | Decide who is on which team and who holds which value, and set it in the web app | Steps 2 and 3 |
 | Say yes to a push, after the agent has told what it changes, what it deletes and who may do what | Step 6 |
 | Say yes to a reset, after the agent has told that every record of the preview is deleted | Step 6 |
@@ -52,7 +93,7 @@ Some things only the person does, and the agent stops and asks for them:
 **The agent adds `--yes` only after the person said yes to that very step**, and never asks for a password, a
 connection string or a key: no step needs one in the chat.
 
-1. **Make the base and its database.**
+1. **Make the base and its database.** This is the way at Neon; when WayAI hosts it, it is [one command](#when-wayai-hosts-the-database).
    ```bash
    wayai bases create sales --name "Sales" --storage postgres    # makes sales, and its preview sales--dev
    npm install -g neon                                           # Neon's own command line
@@ -68,7 +109,12 @@ connection string or a key: no step needs one in the chat.
    A role is given to a team, never to one person: for one person, make a team of one.
 3. **Make the dimensions** your tables are limited by, if any (`wayai dimensions create region --label Region`,
    then `wayai dimensions add-value region south --label South`). Who holds which value is set in the web app,
-   for people and for the hub ([access.md](access.md)).
+   for people and for the hub ([access.md](access.md#assigning-values)).
+   **Give the hub its values too, to read and to write.** Without a value to write, changes are refused, whoever asks: an organization
+   admin does it under Settings → Organization → Access → Hubs → **Hub values**, on the **production** hub, whose values its
+   preview uses. A preview hub that was never published has none, so publish it once first.
+   This matters **even when no table here uses the dimension**: a hub that holds only some values of `region`, or may
+   only read them, is refused in a table without a column `region`. Give it every value of that dimension, to read and to write.
 4. **Bind the hub before you push.** Give the preview hub a **Base Toolset** connection with the toolset
    `tools` and the base `sales--dev`, push the hub, then
    `wayai bind-toolset-connection --hub <hub> --connection "<name>"`. The access file can only name agents of
@@ -350,7 +396,7 @@ again, shows what that would change, delete and allow, and asks. Then it publish
 live, or nothing.
 
 - **`--dry-run`** stops before the question. It does run in the preview's database: the table files, the tools, `seed.sql`
-  and every example, 30 seconds at most, and then the database undoes all of it. No record, table or tool changes, only
+  and every example (in your own Postgres 30 seconds at most), and then the database undoes all of it. No record, table or tool changes, only
   the number of the next version may jump. WayAI charges nothing for it. At Neon it counts as time in which the
   database runs, and wakes one that sleeps. An agent's call that comes in meanwhile waits, and fails if that takes too long.
 - `--yes` publishes without the question: read a dry run first.
@@ -538,7 +584,8 @@ number the same length.
 - For the role `customer` write `customer`, and `parent` for a child table. `all`, `own`, `own_team` and a column under `by` are
   refused. It gets `shared` tables too.
 - `agents` and `apps` only narrow. A tool must be in the person's role and in the agent's line.
-- **A hub with no value for a dimension reaches nothing** in the tables limited by it. Give the hub a value or
+- **A hub with no value for a dimension reaches nothing** in the tables limited by it, and one with only some values reaches nothing in the tables without its
+  column, `shared` ones aside. Give the hub a value or
   "every value"; a preview hub uses its production hub's values.
 - `alone: <role>` on an agent's line is the role of [an agent that works alone](people-outside.md#an-agent-that-works-alone), with nobody writing to it.
 - `links`, `serves`, `automations`, `{ linked: app }` and the role `anyone` are for
@@ -756,4 +803,6 @@ WayAI's staff can't do it. It works on a preview and on a production base.
 | Another version is live | `wayai pull`, or `--over-live` if you mean it |
 | This person is not in the people.yaml that is live | Write one of the names it lists, or add the person and push |
 | The access.yaml that is live names several agents of this hub | Add `--agent` with one of the names it lists |
+| You may write no record in … here, whatever its values | Most often the hub's values: it holds none to write for a dimension, also one that this table has no column for ([step 3](#from-nothing-to-an-agent-that-answers)). Else the person's role or values: `wayai access explain` |
+| WayAI calls the tools of a Postgres base only for one person at a time | Somebody else wrote in this conversation, or the person is not signed in. Start a new conversation: a new message in this one does not help |
 | An agent's answer says a table was left out | `wayai access explain`: the person or the hub lacks a value or a role |

@@ -238,7 +238,7 @@ wayai bases disconnect <base-id>--dev [-y]    # cuts it off and erases the login
   in a chat. Pushing takes a second login, of the role `wayai_publish` and the same database: `--for-changes` reads
   it the same way, on a base that is connected. Connecting again forgets it.
 - **WayAI asks the database what it is before keeping the login.** It is refused, and the login erased, unless
-  WayAI's kernel (the access code installed in the database) is there in version 5 to 14, on Postgres 18.7 or a
+  WayAI's kernel (the access code installed in the database) is there in version 5 to 15, on Postgres 18.7 or a
   later 18, and was installed as a preview's. Tools that change records need version 9: below it they are refused,
   and `wayai bases connect <preview-id> --neon` offers the upgrade of a database it made.
 - **Its tools in a hub.** Give a preview hub's **Base Toolset** connection the toolset `tools`, the one
@@ -296,7 +296,7 @@ It is **for invented data only**, and only its preview can be used: its producti
 wayai bases create sales --name "Sales" --storage postgres --host wayai   # makes sales and its preview sales--dev, which is ready
 ```
 
-- Go on as with any Postgres base from [its files and its hub](postgres-bases.md) on: there is no database to make.
+- It needs `@wayai/cli` 0.3.589 or later. **[Every step, and what differs from a base at Neon](postgres-bases.md#when-wayai-hosts-the-database)**.
 - Its `base.yaml` also says `host: wayai`. Files that say so are refused by a base in your own Postgres.
 - If the command says that the preview is not connected, run `wayai bases connect sales--dev`, which asks for nothing.
 - It cannot be disconnected. A delete without `--purge` keeps its records, and bringing it back brings them back;

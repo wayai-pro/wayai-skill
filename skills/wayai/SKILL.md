@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.996
+version: 7.0.998
 description: |
   Set up and run WayAI, where AI agents and people serve end users and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -563,7 +563,7 @@ One reference per domain, in hub navigation order; when to open one: [How to use
 | **Bases** | [`references/bases/integrations.md`](references/bases/integrations.md) | Canonical-first modeling and the pattern catalog; external sources, inbound webhooks, triggers, provider adapters |
 | **Bases** | [`references/bases/access.md`](references/bases/access.md) | Access dimensions: `x-access` on a record type, the organization's dimensions and values (`wayai dimensions`), who holds which (people, hubs, agents), a turn's set, `wayai access explain`, person links and the deny list |
 | **Bases** | [`references/bases/toolsets.md`](references/bases/toolsets.md) | Actions and toolsets (the agent-facing MCP surface), what a tool may filter and write, base API tokens, credentials |
-| **Bases** | [`references/bases/postgres-bases.md`](references/bases/postgres-bases.md) | Building a Postgres base (records in the customer's own Neon): tables, access, SQL tools; push, pull, reset |
+| **Bases** | [`references/bases/postgres-bases.md`](references/bases/postgres-bases.md) | Building a Postgres base (records at Neon, or hosted by WayAI): tables, access, SQL tools; push, pull, reset |
 | **Bases** | [`references/bases/executors.md`](references/bases/executors.md) | Building the HTTP service that acts on the outside world for a trigger or external source |
 | **Canonical example** | [`references/canonical-example/README.md`](references/canonical-example/README.md) | End-to-end hub showing how `hub.yaml` + `agents/*` + `evals/` + `journeys/` cross-reference, and how its agent reads the organization's documents from a knowledge base. Read once before generating a new hub from scratch |
 | **Repository agent template** | [`references/repository-agent/README.md`](references/repository-agent/README.md) | A hosted agent that works on one GitHub repository: reads its `AGENTS.md` first, starts from a branch or commit (`repo_checkout`), pushes only a branch of its own and opens its pull request (`open_pull_request`). Files to copy into a hub's `agents/` |
