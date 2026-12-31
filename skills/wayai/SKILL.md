@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.998
+version: 7.0.1001
 description: |
   Set up and run WayAI, where AI agents and people serve end users and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -8,7 +8,7 @@ description: |
   apps, AI providers and channels (WhatsApp, Instagram, email, web chat); test agents with
   scenarios and evals; schedule messages or start work from an event or webhook; let callers
   talk to an agent on a live voice call; see how a hub performs and what its AI costs; keep
-  business data agents read and write (bases of records, files, imports, webhooks); limit the
+  business data agents read and write (Postgres bases); limit the
   records each person, hub or agent reaches; run a community (join links, paid tiers, rooms,
   courses, moderation); hold a case type as files and push a draft of it; build a page a team
   or its end users open; or learn how people use the app (inbox, board, mobile and desktop
@@ -56,7 +56,7 @@ Ask first, or hand the step to the person, only for these kinds of things (categ
 - an update of the CLI or this skill;
 - a secret (a key, token or password) — never ask for one the organization already holds;
 - a sign-in, or a one-time step only a person can do in the app (an OAuth connection);
-- a write to production or to anything live (a hub or app publish, a community push, a base promote);
+- a write to production or to anything live (a hub or app publish, a community push);
 - an irreversible delete;
 - spending beyond the task (`wayai eval call`, a full `run-eval`);
 - a scope refusal ([Worktree scope](#worktree-scope));
@@ -97,12 +97,12 @@ End with a three-line report, with no file location, no word about commits and n
 | Set/rotate a connection's credential directly (incl. production) | CLI (`wayai set-connection-credential`) or UI |
 | Org credentials — create / rotate / edit | CLI (`wayai create-credential` / `wayai update-credential`) or UI |
 | Org-level shared skills (org-as-code) | CLI (`wayai org pull` / `push` / `diff`) |
-| Access dimensions — an organization's dimensions and values (which records each person, hub and agent may reach; `x-access` on a record type) | CLI (`wayai dimensions`) or UI (organization settings → Access) — see [`references/bases/access.md`](references/bases/access.md) |
+| Access dimensions — an organization's dimensions and values (which records each person, hub and agent may reach) | CLI (`wayai dimensions`) or UI (organization settings → Access) — see [`references/bases/access.md`](references/bases/access.md) |
 | Access values — org members, hubs, hub public values, hub admins, team members, hub users | UI only (organization settings → Access; Hub → Users → **Access values**) |
 | Access values — an agent | CLI (`access_values` in `agents/<slug>.yaml`, `wayai push`, preview hub) or UI |
 | See the access set a hub agent's calls send for a person, which layer removed each value, and the persons (person ids, `$person`) each call is for | CLI (`wayai access explain --agent <agent_id> [--user <user_id>]`) |
-| Person links (a person who is also an earlier person id or a contact) and the organization's deny list; whom a person id names | CLI (`wayai contacts link-person` / `unlink-person` / `person-links` / `lookup-person` / `deny-person` / `undeny-person` / `denied-persons`, browser sign-in only), or in the WayAI app from a conversation's user context (organization admins: its end user's links) — every hub toolset call reads them; see [Person links and the deny list](references/bases/access.md#person-links-and-the-deny-list) |
-| Bases — schemas, records, relationships, files, toolsets (the Data surface) | CLI (`wayai bases`, `wayai records`, `wayai record-types`, …; config-as-code via `wayai pull`/`push bases/<base>`) — open [`references/bases/README.md`](references/bases/README.md) first |
+| Person links (a person who is also an earlier person id or a contact) and the organization's deny list; whom a person id names | CLI (`wayai contacts link-person` / `unlink-person` / `person-links` / `lookup-person` / `deny-person` / `undeny-person` / `denied-persons`, browser sign-in only), or in the WayAI app from a conversation's user context (organization admins: its end user's links) — every base reads the deny list, a Postgres base no person links; see [Person links and the deny list](references/bases/access.md#person-links-and-the-deny-list) |
+| Bases — the organization's records: tables, access and tools as SQL files, in the customer's Neon or hosted by WayAI | CLI (`wayai bases`, `wayai pull` / `push bases/<base>`) — open [`references/bases/README.md`](references/bases/README.md) first |
 | Skills sync to providers | CLI (`wayai sync-skills`) |
 | Conversation testing | CLI (`wayai send-message`, `wayai conversations`, `wayai delete-history`) |
 | Diagnose why a hub misbehaves (audio/TTS not delivered, agent silent, a tool failing) — check connection/credential health FIRST | CLI (`wayai alerts`) — surfaces active Status & Notices alerts (e.g. an invalid provider key shows as `connection_auth`, usually at 401). Run this before reading code or filing a report |
@@ -233,7 +233,7 @@ Read [`references/kanban.md`](references/kanban.md) before writing statuses, and
 
 ## Skills
 
-A **skill** is a folder of instructions and files an agent reads when a task calls for it: a `SKILL.md` whose description says when to use it, plus optional references. It lives in the hub's `skills/<skill_name>/`, is declared in `hub.yaml` `skills:`, and is linked to each agent that uses it. Skills an organization shares across hubs live in `wayai-ws/org/` (`wayai org pull` / `push`). Documents (an FAQ, a catalog, a policy) are not skills: they go in a [base](#bases-the-data-surface)'s knowledge base.
+A **skill** is a folder of instructions and files an agent reads when a task calls for it: a `SKILL.md` whose description says when to use it, plus optional references. It lives in the hub's `skills/<skill_name>/`, is declared in `hub.yaml` `skills:`, and is linked to each agent that uses it. Skills an organization shares across hubs live in `wayai-ws/org/` (`wayai org pull` / `push`). Documents (an FAQ, a catalog, a policy) are not skills: they go in a [knowledge base](references/bases/files.md).
 
 Push is declarative: removing a skill from `hub.yaml`, the last one too, deletes it.
 
@@ -241,21 +241,21 @@ Read [`references/skills.md`](references/skills.md) before writing or linking a 
 
 ## Bases (the Data surface)
 
-A **base** is the organization's system of record: the structured records its hubs act on (customers, orders, bookings), the links between them, and files, the organization's documents included. Reach for one when an assistant or a page must keep or look up business data; a hub's own settings and skills stay in the hub.
+A **base** is the organization's system of record: the business records its hubs act on (customers, orders, bookings). Reach for one when an assistant or a page must keep or look up business data; a hub's own settings and skills stay in the hub. It is a **Postgres base**: you write its tables, who may see and do what, and its tools as SQL and YAML files.
 
 Decide first:
 
-- **The record types and their ids.** An id is permanent: no rename, only a new one and a migration. Pick stable lowercase slugs.
-- **Who reaches which records.** A customer-facing assistant or a user page reaches only the records tied to its person, and those marked shared. A rule by class, region or person is declared on the record type.
-- **How the hub reaches it:** a Base Toolset connection to a toolset of tools named for the task.
+- **Where the records are kept**: in the customer's own Neon project, or hosted by WayAI. The path is the same; who can use which today is in the reference.
+- **Who reaches which records**: by team and role, by own records, and by a dimension such as region.
+- **The tools**, each named for a task and written as one SQL query or function.
 
 On every base task:
 
-- Config changes only in a **preview** base; data writes work anywhere. Promote only on the user's yes to its dry run; roll back only on their yes after naming the promotion and what it reverts.
-- More than a handful of records goes in bulk, never one by one.
-- Never mark a file type that holds one end user's files as shared.
+- Work in the **preview**, with invented records only: no real person's data, in either place, until WayAI opens production.
+- Show a push's dry run, and push only on the user's yes. The same for a reset.
+- The organization's documents (policies, an FAQ) are not records: they go in a [knowledge base](references/bases/files.md).
 
-**Open [`references/bases/README.md`](references/bases/README.md) before doing any base work**: the object model, the commands, and the route to the other files.
+**Open [`references/bases/README.md`](references/bases/README.md) before doing any base work**: which place to take, the commands, what is not open yet, and the route to the other files.
 
 ## Evals
 
@@ -264,7 +264,7 @@ An **eval** runs the real agent, with its real tools, on a scenario and scores t
 Decide first:
 
 - **Scenarios** (`evals/`) for single cases, **journeys** (`journeys/`, captured from a real conversation) for whole flows.
-- **An eval that writes data** starts from a base fixture (`fixture:`), so each run starts clean.
+- **An eval that writes data** names an invented person (`test_person`): the preview is emptied and filled anew before each run.
 - **Expectations are outcomes** ("one booking made"), not a count of tool calls.
 
 Read [`references/evals.md`](references/evals.md) before writing or running evals: the file shapes, seeding, running part of a set, call evals and reading results.
@@ -289,7 +289,7 @@ Read [`references/automations.md`](references/automations.md) before writing an 
 
 ## Pages
 
-A **page** is a small working tool a hub offers its team or its users: a back-office review queue, an end user checking their own orders. It is one self-contained HTML file plus a manifest in `pages/<slug>/`, reading and writing the hub's bases only through the Base Toolset tools its manifest names. Use a page when people need to see or change records themselves; for a conversation, an agent.
+A **page** is a small working tool a hub offers its team or its users: a back-office review queue, an end user checking their own orders. It is one self-contained HTML file plus a manifest in `pages/<slug>/`, reading and writing the hub's bases only through the Base Toolset tools its manifest names (a Postgres base's, once WayAI opens that). Use a page when people need to see or change records themselves; for a conversation, an agent.
 
 Decide first:
 
@@ -404,7 +404,7 @@ Read [`references/retiring-root-agents-md.md`](references/retiring-root-agents-m
 
 ## Common CLI Commands
 
-Each command prints its own flags and examples: `wayai <command> --help`, which runs nothing. [`references/cli-commands.md`](references/cli-commands.md) indexes every command and when to use it. `pull`/`push` are one verb each, routed by workspace subtree; `wayai publish` promotes a hub, `wayai app publish` an app, `wayai bases promote` a base: never one for another.
+Each command prints its own flags and examples: `wayai <command> --help`, which runs nothing. [`references/cli-commands.md`](references/cli-commands.md) indexes every command and when to use it. `pull`/`push` are one verb each, routed by workspace subtree; `wayai publish` promotes a hub, `wayai app publish` an app, never a base.
 Before a command you have not used in this session, read its index entry and its `--help`.
 
 ### Worktree scope
@@ -457,15 +457,9 @@ wayai-ws/                                # All WayAI config-as-code (init create
 ├── bases/                               # One folder per preview base — `wayai pull bases/<base>`
 │   └── <base-id>/
 │       ├── base.yaml                    # Base identity; `wayai use bases/<folder>` reads it
-│       ├── record-types/<id>.yaml       # One file per entity, per kind. Secrets are never written
-│       ├── relationship-types/<id>.yaml
-│       ├── file-types/<id>.yaml
-│       ├── inbound-webhooks/<id>.yaml
-│       ├── triggers/<id>.yaml
-│       ├── toolsets/<id>.yaml
-│       ├── actions/<id>.yaml
-│       ├── query-rules/<id>.yaml
-│       └── seeds/<id>.yaml
+│       ├── tables/*.sql, tables.yaml    # The database, and whose records each table holds
+│       ├── access.yaml, people.yaml, seed.sql   # Who may do what; invented people and records
+│       └── tools/*.sql, examples/*.yaml # What agents and pages call, and its tests
 └── hubs/
     └── <hub-slug>--<label>/             # One folder per preview hub (disambiguated)
         ├── hub.yaml                     # Hub config + states + connections + automations + skills
@@ -547,24 +541,21 @@ One reference per domain, in hub navigation order; when to open one: [How to use
 | **States** | [`references/states.md`](references/states.md) | State JSON Schemas, scope, agent read/write, initial values |
 | **Skills** | [`references/skills.md`](references/skills.md) | Skills (`skills:`, `skills/<skill_name>/`), agent linkage, converting a folder pulled before skills, provider sync (`wayai sync-skills`) |
 | **Voice calls** | [`references/calls.md`](references/calls.md) | Setting up a hub for live AI voice calls: the Realtime connection, the `pilot_voice` agent, the web call and its opening (the AI notice, WayAI's or your own), who the AI may answer, hand-offs, spoken confirmation, endings, what the team sees, recording calls, billing, limits |
-| **Evals** | [`references/evals.md`](references/evals.md) | Eval scenario YAML, scenario sets, journeys-as-code, seed fixtures + variables, `wayai eval capture` / `wayai eval journey capture`, run pacing, call evals (`run-eval --call-mode`, `wayai eval call`), authoring & interpreting principles |
+| **Evals** | [`references/evals.md`](references/evals.md) | Eval scenario YAML, scenario sets, journeys-as-code, invented people (`test_person`) + variables, `wayai eval capture` / `wayai eval journey capture`, run pacing, call evals (`run-eval --call-mode`, `wayai eval call`), authoring & interpreting principles |
 | **Automations** | [`references/automations.md`](references/automations.md) | Automations (schedule, event or webhook trigger, contact-list, source or no target, `send_message` / `run_agent` / `run_tool`), webhook deliveries (signing, the secret, rotation), valid combinations per hub type, task-hub tasks, gates, absent-key vs `[]`, enabling, pausing, run now, message templates, limits, hub lists (`contact_lists:`), the organization's contact book (contacts, visibility, org lists, CSV import) |
-| **Pages** | [`references/pages.md`](references/pages.md) | Writing a team or user page: the folder layout, the manifest (`audience`, `team_writes`, `teams`, `user_writes`, `show_in_conversation`, `allow_messages`, `pickers` (`wayai/pick-person`), `link_hosts` (`ui/open-link`), `design`, `params`, `tools`, `functions`, `notify`), who sees a team page, user pages (Hub Users, whose records each call reaches, blocked people, the customer-facing toolset rule, opt-in writes, the `external_id` warning, their limits), page cards (`open_page`: who is offered which pages, params, each surface's fallback), push / pull / diff / publish (the `pages/` folder as the desired set, the checks against production), checking a page after a push (`wayai page check`), apps (`wayai app`), the messages a page may send and those refused, putting text in the person's message box (`allow_messages`, `ui/message`: it never sends), linking to another page and keeping the view in the URL (`wayai/open-page`, `wayai/replace-params`), the host's confirmation of deletes and composite Actions, the viewer's level, who uses the page (`wayai.viewer`: name, a team page's person id) and the hub's time zone (`wayai.hub.timeZone`), reading a tool's input schema (`tools/list`: a user page's read tools only), loading a whole catalogue, showing a long list (a cursor-paged `list` tool, a page per scroll), saving a file for the person (`ui/download-file`: CSV, text, PDF, xlsx, docx; a base's PDF or image: `wayai/save-file`), showing a base's PDF (`wayai/open-file`), printing the page's view (`wayai/print`: web only), live refresh (`wayai.refresh`: a lossy hint on team pages; the person's return on user pages), designing a page (`wayai page new`, the design warnings), the sandbox's rules, limits |
+| **Pages** | [`references/pages.md`](references/pages.md) | Writing a team or user page: the folder layout, the manifest (`audience`, `team_writes`, `teams`, `user_writes`, `show_in_conversation`, `allow_messages`, `pickers` (`wayai/pick-person`), `link_hosts` (`ui/open-link`), `design`, `params`, `tools`, `functions`, `notify`), who sees a team page, user pages (Hub Users, whose records each call reaches, blocked people, opt-in writes, their limits), page cards (`open_page`: who is offered which pages, params, each surface's fallback), push / pull / diff / publish (the `pages/` folder as the desired set, the checks against production), checking a page after a push (`wayai page check`), apps (`wayai app`), the messages a page may send and those refused, putting text in the person's message box (`allow_messages`, `ui/message`: it never sends), linking to another page and keeping the view in the URL (`wayai/open-page`, `wayai/replace-params`), the host's confirmation of deletes, the viewer's level, who uses the page (`wayai.viewer`: name, a team page's person id) and the hub's time zone (`wayai.hub.timeZone`), reading a tool's input schema (`tools/list`: a user page's read tools only), loading a whole catalogue, showing a long list (a page per scroll), saving a file for the person (`ui/download-file`: CSV, text, PDF, xlsx, docx; a base's PDF or image: `wayai/save-file`), showing a base's PDF (`wayai/open-file`), printing the page's view (`wayai/print`: web only), live refresh (`wayai.refresh`: a lossy hint on team pages; the person's return on user pages), designing a page (`wayai page new`, the design warnings), the sandbox's rules, limits |
 | **Communities** | [`references/communities.md`](references/communities.md) | `wayai communities`: listing an organization's communities, reading, rotating or turning off a join link, source tags, stats, the access list and its entries' tiers (`access add --tier`, `access set-tiers`); reading rooms and posting messages, forum posts, replies and announcements with an image (`rooms`, `read`, `send`); a member reading a community's courses and lessons (`courses`); who may run it (owners and admins, members for `courses`; browser sign-in only) and its errors. Tiers: what a tier gates, entry and direct tiers, linking an entry to a member, giving tiers from a webhook with the `community_tiers` tool. Communities as code: `community.yaml` (its `admission`, `tier_managers`, `tiers` and the tiers each room names), `rules.md` and courses (`course.yaml` with its `tiers`, lesson files), room keys, names and revs, list order, how pull and push decide, conflicts, limits, `--dry-run` / `--theirs`. The web console's sections; moderation (ranks, appointing moderators, remove vs ban, reports, the log); what members see (joining and its refusals, rooms, send limits, courses, notifications and muting) |
 | **Cases** | [`references/cases.md`](references/cases.md) | A space administrator's case type folders (`type create` / `pull` / `diff` / `push`, or `cases/<space>/<type>` in the workspace), a type the CLI creates starting inactive until a person turns it on in the web app, the organization skills a type links (`type skills`) and the web app's draft review, where a draft publishes as a version or a package revision reaching new or open cases; what only a person does in the web app and the package's confidentiality. Working one case is the operator skill, `wayai-cases` ([full text](https://github.com/wayai-pro/wayai-skill/blob/main/skills/wayai-cases/SKILL.md)), installed in the case's clone |
 | **Cases** | [`references/case-type-definition.md`](references/case-type-definition.md) | Writing a case type's `type.json`: every field of the definition (phases, outputs, items, inputs, tasks, agenda groups, party roles, outcomes, case attributes) with its default and rules; how a case runs it (phase dependencies and activation, joint deliveries, input origins and what blocks submit, sign-off, approval and return, skeleton placeholders); the package's files, `tools/` and checks; the definition's, package's and space's limits and `review_too_large` |
 | **Performance** | [`references/performance.md`](references/performance.md) | A production task hub's agent on an organization's plans and indicators: the `performance` tool, the `performance_areas` setting, giving the hub a plan or an indicator, a weekly check-in nudge |
 | **Analytics** | [`references/analytics.md`](references/analytics.md) | Variable categories/types, filter operators, time analysis, query workflows |
-| **Bases** | [`references/bases/README.md`](references/bases/README.md) | **Read first for any base work** — the object model, the preview/promote rule, the map to the files below |
-| **Bases** | [`references/bases/records.md`](references/bases/records.md) | Record-type schemas, records, the Filter DSL and `search`, datetimes, write locks, `x-fk`, reviewed records (`x-review`), agent notes, relationships, batch, bulk import |
-| **Bases** | [`references/bases/querying.md`](references/bases/querying.md) | `wayai bases query` (one-off queries, any base), `wayai bases sql` (SQLite, a preview), examples; `x-search` tuning and timezone configuration |
-| **Bases** | [`references/bases/files.md`](references/bases/files.md) | File types, versioned path-addressed files, history/diff, S3 mounts, record attachments |
-| **Bases** | [`references/bases/config-as-code.md`](references/bases/config-as-code.md) | `wayai-ws/bases/<base>/`, `base.yaml`, promote/rollback, eval mode, seed fixtures and leases |
-| **Bases** | [`references/bases/integrations.md`](references/bases/integrations.md) | Canonical-first modeling and the pattern catalog; external sources, inbound webhooks, triggers, provider adapters |
-| **Bases** | [`references/bases/access.md`](references/bases/access.md) | Access dimensions: `x-access` on a record type, the organization's dimensions and values (`wayai dimensions`), who holds which (people, hubs, agents), a turn's set, `wayai access explain`, person links and the deny list |
-| **Bases** | [`references/bases/toolsets.md`](references/bases/toolsets.md) | Actions and toolsets (the agent-facing MCP surface), what a tool may filter and write, base API tokens, credentials |
-| **Bases** | [`references/bases/postgres-bases.md`](references/bases/postgres-bases.md) | Building a Postgres base (records at Neon, or hosted by WayAI): tables, access, SQL tools; push, pull, reset |
-| **Bases** | [`references/bases/executors.md`](references/bases/executors.md) | Building the HTTP service that acts on the outside world for a trigger or external source |
+| **Bases** | [`references/bases/README.md`](references/bases/README.md) | **Read first for any base work** — what a base is, Neon or hosted by WayAI, who can make one today, the commands |
+| **Bases** | [`references/bases/postgres-bases.md`](references/bases/postgres-bases.md) | Building a base from nothing, at Neon or hosted by WayAI: every step, a complete example, the rules of each file, tools, push, pull, reset, refusals |
+| **Bases** | [`references/bases/people-outside.md`](references/bases/people-outside.md) | People outside the staff (patients, suppliers) in a base, automations and agents that work alone |
+| **Bases** | [`references/bases/access.md`](references/bases/access.md) | The organization's dimensions and values (`wayai dimensions`), who holds which (people, hubs, agents), what a call may reach, `wayai access explain`, the deny list |
+| **Bases** | [`references/bases/files.md`](references/bases/files.md) | The organization's documents: a knowledge base, its file types, file tools and folders |
+| **Bases** | [`references/bases/indicators.md`](references/bases/indicators.md) | An indicator that a base of the earlier form computes |
+| **Bases** | [`references/bases/executors.md`](references/bases/executors.md) | The SDK that signs and checks webhooks |
 | **Canonical example** | [`references/canonical-example/README.md`](references/canonical-example/README.md) | End-to-end hub showing how `hub.yaml` + `agents/*` + `evals/` + `journeys/` cross-reference, and how its agent reads the organization's documents from a knowledge base. Read once before generating a new hub from scratch |
 | **Repository agent template** | [`references/repository-agent/README.md`](references/repository-agent/README.md) | A hosted agent that works on one GitHub repository: reads its `AGENTS.md` first, starts from a branch or commit (`repo_checkout`), pushes only a branch of its own and opens its pull request (`open_pull_request`). Files to copy into a hub's `agents/` |
 | **Using the app** | [`references/using-the-app.md`](references/using-the-app.md) | Answering an end user (a Hub User): the agent list, chat and task agents, writing and attaching, files, when a person answers, their account, communities, notifications, the mobile and desktop apps |

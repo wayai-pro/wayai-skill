@@ -1,5 +1,9 @@
 # Indicators computed from a base
 
+**This works only over a base of the [earlier form](README.md#a-base-of-the-earlier-form), with record types.** A Postgres base
+computes no indicator yet: an indicator about its records takes values that people enter. Don't make a base of the
+earlier form for this alone without telling the person that it is one.
+
 An organization's indicator can take its values from a base instead of from people entering them: the
 base counts or measures one record type's records, period by period. Connecting one, in the web app:
 [performance.md](../performance.md#an-indicator-computed-by-a-base). Open this when an indicator's
@@ -10,8 +14,9 @@ one.
 
 An indicator bound to a base states, once, at the bind:
 
-- **One record type**, and **a filter** in the [Filter DSL](records.md#filtering--search) (no `search`) over
-  its `data.<field>` paths and the record's own metadata (`id`, `external_id`, `created_at`, …), with the
+- **One record type**, and **a filter**: a condition such as `{"field": "data.status", "op": "eq", "value": "active"}`, or an
+  `and`/`or` list of them. `op` is `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `in`, `not_in`, `like`, `ilike`, `has`, `is_null` or
+  `is_not_null`. `field` is a `data.<field>` path or the record's own metadata (`id`, `external_id`, `created_at`, …), with the
   same rule for a missing field as every read: it matches `neq`, `not_in` and `is_null` only. A time
   written without an offset is read in the indicator's time zone.
 - **One measure**: the number of records, the number of distinct values of a field, or the sum,
@@ -40,7 +45,7 @@ counted; a period is final once it has ended.
 
 ## How large a source may be
 
-The base computes an indicator within the same limits as one read of a [query](querying.md): the
+The base computes an indicator within the same limits as one read of the base: the
 records of its type it looks at, the bytes it parses, the work of filtering and slicing them, and the
 slices it keeps. What bounds a source is how many records of its type the base holds:
 
@@ -58,8 +63,7 @@ refused alike when it passes a limit, and so is every read once the type has gro
 
 ## Access rules
 
-A dimension or filter field that an access rule of the record type names (`x-access`, see
-[access.md](access.md)) slices or selects records by person or by access value, which can expose a
+A dimension or filter field that an access rule of the record type names (`x-access`) slices or selects records by person or by access value, which can expose a
 per-person figure to everyone who sees the indicator. The bind is refused until the person binding
 confirms each such field.
 

@@ -49,8 +49,8 @@ A list an agent sends with [`run_list`](agents/native-tools.md#run_list), or a s
 approval_rules:
   - tool: refund                # the tool's name, as the agent calls it
     connection: Payments        # the connection it runs on, by name — or, for a base's tool:
-    # base: 0f3c…               #   the base's id
-    # toolset: finance          #   and its toolset
+    # base: sales--dev          #   the base's id
+    # toolset: tools            #   and its toolset: a Postgres base's is always `tools`
     team: Finance               # who approves: a team of this hub, by name — or `steps:` (below), not both
     mode: over_limit            # always | over_limit
     limit_field: amount         # over_limit only: a number in the call's arguments (a dotted path: order.total)
@@ -140,7 +140,7 @@ A member of the rule's team decides each request (with `steps:`, the teams of th
 
 A publish or sync copies the rules to production with the tools they hold, each naming production's own connection and teams (its steps' too) and keeping its card, before any tool; a sync removes a rule the preview no longer holds after the tools. A rule whose team production deleted stops the sync, naming it, so its tool never reaches production unheld.
 
-A rule on a base's tool names the preview's base, and holds the tool in production too. There, a tool the hub reaches through an organization connection is held by a rule on **any** base whose toolset and tool have the same names. So where two of your bases share both names, a rule on one also holds the other's in production, and no push warns of it: give their toolsets different names to keep them apart.
+A rule on a base's tool names the preview's base, and holds the tool in production too. There, a tool the hub reaches through an organization connection is held by a rule on **any** base whose toolset and tool have the same names. So where two of your bases share both names, a rule on one also holds the other's in production, and no push warns of it: give the tools different names to keep them apart.
 
 ## Without the CLI
 

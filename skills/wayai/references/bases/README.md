@@ -1,246 +1,70 @@
-# Bases — the Data surface
+# Bases
 
-Open this the moment a task involves a **base**: designing a schema, reading or writing records,
-linking entities, storing files, wiring an integration, or building an agent-facing toolset. It is
-the complete concept map for the Data surface; the sibling files carry the field-level grammar.
+Open this the moment a task needs business records: customers, orders, bookings, invoices. It says what a base is, where its
+records can be kept, how a hub uses it and what is not open yet. To build one, go on to [postgres-bases.md](postgres-bases.md).
 
-A **base** is an org-level data container — the system of record behind your hubs. Hubs hold
-conversations; bases hold the structured data those conversations act on. They are separate entities
-with separate commands: `wayai publish` promotes a **hub**, `wayai bases promote` promotes a **base**,
-and `wayai pull`/`wayai push` route by workspace subtree (`hubs/` vs `bases/`). Never substitute one
-for the other.
+A **base** is where an organization keeps its records. Hubs hold conversations; a base holds what they are about. It is a
+**Postgres base**: you write its tables, who may see and do what, and its tools as SQL and YAML files, and an agent or a
+page calls those tools. It belongs to the organization, not to a hub, and several hubs can use one. Each base is a pair:
 
-**A base holds at most 100,000 live records** (deleted ones do not count). Bases are for small systems of
-record: one that outgrows this belongs in a database of the customer's own, connected to their agents
-and pages. Writes that create records answer a warning (`meta.warning` and the
-`X-Data-Base-Size-Warning` header) once the base holds 80% and again at 95%; at the maximum, creating a
-record through the API, a toolset or an import is refused (409, `details.limit` `base_records`), while
-updates, cancels and deletes still work. Like the plan's record cap, the maximum does not stop the
-records a trigger or an inbound webhook writes.
-A batch, a composite Action or a seed past it is refused whole; an import refuses the chunk that would
-pass it and keeps the chunks before it. The number lines up with what one record type can be read at:
-a query scans at most 120,000 rows, an indicator reads at most about 120,000 records of its type, and a
-record's links are read up to 100,000. Two reads stop sooner: a `search`, and a toolset list of a type
-with inherit entries, answer only while the type holds at most 10,000 active records
-([search limits](querying.md#search-tuning)). Plan a type that will pass about 50,000 records of a few hundred
-bytes each with care: a query reading it whole reaches the 20 MB scan limit first
-([Limits](toolsets.md#limits-and-what-a-refusal-says)).
+- the **preview** (`sales--dev`), where you work, with invented records;
+- the **production** base (`sales`), for real ones, once WayAI has [opened that](#a-production-base).
 
-## The object model
+`wayai publish` publishes a hub, never a base.
 
-```
-Organization                       ← account boundary; base tokens
-└── Base (production | preview)    ← one per app, domain, or tenant
-    ├── CONFIG — edit in a PREVIEW, ship with PROMOTE (on the user's yes):
-    │     record types (+ their external sources) · relationship types
-    │     · triggers · inbound webhooks · Actions · toolsets · file types
-    │     (seed fixture definitions are config too, but stay on the preview: never promoted)
-    └── DATA — read/write on ANY base, production included:
-          records · relationships · files · attachments · batch writes
-          (seed apply/reset/clear and seed leases run only on previews)
-```
+## Table of Contents
+- [Which one do I take?](#which-one-do-i-take)
+- [Postgres bases](#postgres-bases): [in your own Neon project](#a-base-in-your-own-neon-project), [hosted by WayAI](#a-postgres-base-that-wayai-hosts), [a production base](#a-production-base)
+- [The organization's documents](#the-organizations-documents)
+- [A base of the earlier form](#a-base-of-the-earlier-form)
 
-**The one rule that routes every command:** config writes are rejected on a production base — make
-them in a **preview** (`wayai bases create-preview`), then promote it with `wayai bases promote` once the
-user approves its dry run.
-Ordinary data writes work anywhere; seed-fixture and seed-lease operations are preview-only. If a
-write unexpectedly fails with a preview/403 error, check whether it is config or eval-state work
-aimed at production.
+## Which one do I take?
 
-### Every primitive, one line each
+The records are kept in one of two places. Tables, access, tools, tests and commands are the same in both.
 
-Two schema→instance pairs anchor the model: **record type → record** and **relationship type →
-relationship**. Files repeat the pattern (**file type → file**).
-
-| Primitive | What it is | Commands / reference |
+| | In your own Neon project | Hosted by WayAI |
 |---|---|---|
-| **Base** | Top-level data container. `production` (config changes only via promote; metadata like name/tags/timezone stays editable) or `preview` (`<origin>--<slug>`, a config-editable clone that promotes back to its origin) | `wayai bases` |
-| **Record type** | JSON Schema defining a kind of record — created at runtime, no migrations. Carries schema hints (`x-fk` foreign keys, `x-search` tuning, `x-archival` mode, `x-timezone`, `x-access` access dimensions — [access.md](access.md)) and optionally declares **external sources**. Display config is a top-level `ui` key *beside* `json_schema`, not a schema hint, and is config-as-code only | `wayai record-types` — [records.md](records.md) |
-| **Record** | JSON row conforming to its record type. System-generated `id` plus your `external_id`/`external_source` for **idempotent upsert**. Can be **cancelled** (first-class state); stays in the base until deleted | `wayai records` — [records.md](records.md) |
-| **Filter DSL** | The one condition language — `{field, op, value}` plus `and`/`or` groups — used by `records query`, trigger `--filter`, and Action `precondition` | [records.md](records.md) |
-| **Relationship type** | Config defining a `rel_type` (its id IS the type) with an optional metadata schema and source/target record-type allowlists. Must exist before any relationship of that type | `wayai relationship-types` — [records.md](records.md) |
-| **Relationship** | Typed, directed link between two records (an endpoint can also be a file), with validated metadata; traversable in both directions | `wayai relationships`, `wayai query-relationships` — [records.md](records.md) |
-| **File type** | Bucket config for files: max size, allowed content types, optional metadata schema | `wayai file-types` — [files.md](files.md) |
-| **File** | Versioned, path-addressed content (PDFs, images, documents). Per-version history and diff, S3-mountable; an upload can carry a compare-and-set version check, a label and metadata, and `wayai files pull`/`push` keep a file type as a local folder, a push leaving any file the base changed since your pull as a conflict — see [files.md](files.md) | `wayai files` — [files.md](files.md) |
-| **Attachment** | Simple record-scoped upload — Files are the richer, versioned evolution | `wayai attachments` — [files.md](files.md) |
-| **External source** | Declared **on a record type**: backs its CRUD operations with an external API through one bidirectional `field_mapping` contract | [integrations.md](integrations.md) |
-| **Trigger** | Fires on record/relationship/file events. Its action: **webhook** out (signed once it holds a signing secret, set on each base apart from its config), **internal_write** (guarded patch to a related record), or **external_write** (push the change upstream through a source) | `wayai triggers` — [integrations.md](integrations.md) |
-| **Inbound webhook** | Signed ingest URL an external system pushes to — payload stored raw, translated via a mapping, or **hydrated** (thin "id changed" notification → the base fetches the full record through a bound source). Created with no secret, which is set on each base apart from its config; it verifies no delivery until then | `wayai inbound-webhooks` — [integrations.md](integrations.md) |
-| **Executor** | A small HTTP service **you** deploy for what the platform can't call directly (custom logic, mTLS, SOAP, binary creds); receives a webhook trigger's deliveries signed once its signing secret is set; a source's calls are not signed yet | [executors.md](executors.md) |
-| **Action** | One record type + one operation, shaped and guarded (`filterable_fields`, `writable_fields`, `precondition`, `binding`) — or a **composite** of atomic multi-record steps, or a **query Action**: a fixed read-only query of named steps the base runs on its own records, with typed parameters the agent fills (the older **SQL Action** form is no longer accepted: [convert it](toolsets.md#converting-a-sql-action)). Its id is the agent-facing tool name | `wayai actions` — [toolsets.md](toolsets.md) |
-| **Toolset** | A curated MCP server composed of Action references (plus relationship, file and batch tools), served at `https://data-mcp.wayai.pro/t/<slug>/mcp` | `wayai toolsets` — [toolsets.md](toolsets.md) |
-| **Seed fixture / lease** | Named, reversible records+relationships baseline for hermetic agent evals. Definitions are config a preview keeps (a promotion never carries them); `apply`/`reset`/`clear` are preview-only data operations. An actor-bound lease exclusively resets, owns, and clears fixture state for one eval run | `wayai seed` — [config-as-code.md](config-as-code.md) |
-| **Base API token** | `rec_…` credential: grant-scoped (bases × permissions) or **toolset-bound** (its authorization IS one toolset's tool surface) | Created by a person in the web app (the base's **Tokens** tab); `wayai bases tokens` lists and revokes — [toolsets.md](toolsets.md#api-tokens) |
-| **Indicator source** | An organization's indicator whose values a base computes: one record type's records counted or measured per day, week or month, sliced by up to 3 fields, a slice under 5 records never named | [indicators.md](indicators.md) |
-| **Credential** | A secret held by a base, such as an API key, that its sources name as `credential:<name>` and place in a request header. Written after the source that names it, and stored with a rule derived from those sources: where it may be sent. Write-only | `wayai bases credentials` — [toolsets.md](toolsets.md#credentials-behind-a-bases-integrations) |
+| Take it when | You want the database in an account of your own, or need an extension or many people at once | It is open to you and you want to begin at once |
+| Who can make one today | An organization that WayAI has admitted, for previews. The create says when yours is not | Only organizations for which WayAI turned it on, for previews |
+| Make it | `wayai bases create sales --name "Sales" --storage postgres` | The same, with `--host wayai` |
+| Connect the preview | `wayai bases connect sales--dev --neon`, after a sign-in at Neon | Nothing to do: it is ready |
+| Login of the database | WayAI holds it, and nobody has to see it | None |
+| `base.yaml` | `storage: postgres` | `storage: postgres` and `host: wayai` |
+| Paying for the database | What Neon asks: `--neon --dry-run` says it before | Nothing at Neon |
+| Where it is | US East, or São Paulo when the records must stay in Brazil | You cannot choose |
+| Size | That of your Neon plan | None is promised yet: start with a few tables |
+| Many people at once | Up to a few calls at the same moment | One call after another. A few wait; more are told to try again, an agent's call and a page's only after up to 25 seconds |
+| Extensions | [Eight](postgres-bases.md#the-rules-of-each-file) | None |
+| Looking into the database | At Neon, in its SQL editor | Nobody can: only through the base's tools |
+| Backup | WayAI makes none: see to it at Neon | None |
+| Cut it off | `wayai bases disconnect`: the records stay at Neon | Not possible |
+| Delete the preview | The records stay at Neon | They are kept, and come back with the base. With `--purge`, only on the person's yes, they are gone for good |
+| **Real records** | **Not yet**: [production](#a-production-base) is open to nobody | **Not yet** |
 
-**Identity rules.** Config slugs are permanent ids — the `id` of a base, record type, relationship
-type, Action, and toolset *is* its identity and is **immutable**. There is no rename: to "rename" one
-you create a new entity and migrate its data. Choose clear, stable, lowercase-slug ids up front
-(`patients`, `treated_by`). Display names and descriptions stay editable. Always set `external_id` on
-records that have a natural key — retries and re-imports then upsert instead of duplicating.
+**Both are for invented data only, until production opens.** The place is chosen at the create and never changes. The files
+fit both: pull them, change `base.yaml`, and push them to a base of the other kind.
 
-**Consistency & limits.** Single-record `get`s, every list and `search` reflect writes immediately, as do
-`wayai bases query` and `wayai bases sql`: each is read in the base itself, up to its limits
-([How large a list may be](records.md#filtering--search)). Record/relationship JSON is capped at ~1 MiB,
-and at 1,000 levels of nested objects and arrays (a deeper write is refused, 400) — large or binary
-content belongs in Files.
+**Where it is not open, the create makes nothing and says why.** Never promise a person a base before the create has worked.
 
-## Agent guidelines for base work
-
-- Schema work (record types, relationship types, file types, inbound webhooks, triggers, Actions,
-  toolsets, seed fixtures) only happens in **preview** bases. Create or select one before changing
-  schema.
-- **Promote on the user's yes.** When the schema is ready, run `wayai bases promote <prod> --from
-  <preview> --dry-run`, show the user what it would change (and any conflict it lists), and ask; on
-  their yes, run the same command without `--dry-run`. Never promote unasked. A rollback goes the same
-  way: name the promotion (`wayai bases promotions <prod>`) and what it reverts, and run `wayai bases
-  rollback` only on their yes.
-- Base tokens are shown only **once on creation**. Tell the user to copy and store one before doing
-  anything else.
-- Once the config spans more than a couple of entities, prefer config-as-code
-  (`wayai pull bases/<base>` / `wayai push bases/<base>`) over one-off commands, so changes are
-  reviewable files. See [config-as-code.md](config-as-code.md).
-- `wayai <command> --help` is the authoritative flag list at runtime. If a command, flag, or URL
-  appears in neither these references nor `--help`, assume it does not exist — never guess one.
-
-## Task → reference map
-
-| You need to… | Use | Reference |
-|---|---|---|
-| Store & validate structured business data | record type schema + records | [records.md](records.md) |
-| Change one field without resending the record | partial update (`patch`) | [records.md](records.md) |
-| Prevent duplicates on retries and re-imports | upsert by `--external-id` | [records.md](records.md) |
-| Link entities; traverse a graph | relationship type + relationships | [records.md](records.md) |
-| Make a reference resolve to a real record | `x-fk` on the schema field | [records.md](records.md) |
-| Find by approximate name/text | Filter DSL `search` operator | [records.md](records.md), tuning in [querying.md](querying.md) |
-| Reports, aggregations, joins | `wayai bases query` (any base); `wayai bases sql` (a preview) | [querying.md](querying.md) |
-| Several writes, all-or-nothing | `wayai bases batch` | [records.md](records.md) |
-| Load historical data in bulk (backfill) | `wayai bases import run` (NDJSON; streams, resumes) | [records.md](records.md) |
-| Store PDFs / images / versioned documents | file type + files; mount over S3 | [files.md](files.md) |
-| Notify an external system on data change | trigger → webhook | [integrations.md](integrations.md) |
-| "When A changes, update related B" | trigger → `internal_write` | [integrations.md](integrations.md) |
-| Mirror native records out to an upstream API | trigger → `external_write` reusing a source | [integrations.md](integrations.md) |
-| Accept pushes from outside | inbound webhook (+ optional mapping / hydration) | [integrations.md](integrations.md) |
-| Read/write an external API as if it were native | external sources on the record type | [integrations.md](integrations.md) |
-| Integrate something the platform can't call directly | executor | [executors.md](executors.md) |
-| Give an LLM agent safe, domain-named tools | Actions + toolset + toolset-bound token | [toolsets.md](toolsets.md) |
-| Make a state-dependent write race-free | Action `precondition` (compare-and-set) | [toolsets.md](toolsets.md) |
-| Let each person, hub and agent reach only some records (a class, a region) | `x-access` on the record type + the organization's access dimensions and values (`wayai dimensions`, `wayai access explain`) | [access.md](access.md) |
-| Least-privilege machine/CI access | grant-scoped tokens, created by a person in the web app's **Tokens** tab — a toolset-bound token calls only its toolset's tools, never the plain API | [toolsets.md](toolsets.md#api-tokens) |
-| Store an integration's API key | write the source, then `wayai bases credentials create` (or the base's Credentials tab); production enters its own | [toolsets.md](toolsets.md#credentials-behind-a-bases-integrations) |
-| Manage config in git / review in PRs | `wayai pull bases/<base>` / `wayai push bases/<base>` | [config-as-code.md](config-as-code.md) |
-| Deterministic agent evals against known data | a preview with integrations disabled + seed fixtures | [config-as-code.md](config-as-code.md), and [`../evals.md`](../evals.md) for the hub side |
-| Import/export provider tool definitions | provider adapters | [integrations.md](integrations.md) |
-| See who changed what, and when | `wayai bases history` for the whole base, `history` subcommands for one record (admin-gated) | [records.md](records.md#a-bases-whole-history-wayai-bases-history) |
-| Shape schemas/tools so agents succeed | modeling + tool-design principles | [toolsets.md](toolsets.md) |
-| Decide native vs proxy vs mirror backing | the pattern catalog | [integrations.md](integrations.md) |
-
-## Getting a base for the first time
-
-You are already authenticated — one `wayai login` covers hubs and bases, and `wayai status --json`
-reports it. There is no second CLI, no second login, and no second workspace.
-
-```bash
-wayai bases create <base-id> --name "<Display Name>" [--tags a,b] [--timezone <IANA>]
-```
-
-`--environment production` is the default, and what your plan bounds is **capacity** — records,
-operations, import rows — not which environment you may create.
-
-`--tags` names the organization's own tags — the same list hubs and credentials draw from, created
-under Settings → Organization → Tags. A name that is not in that list is rejected rather than
-created, so tags mean the same thing wherever they appear.
-
-**Create production first for anything you intend to keep.** A base's environment cannot be changed
-while it exists, and there is no step that links an origin-less preview up to production later — so
-the durable name should be claimed by the production base at creation; then take a linked preview off
-it for config work and promote from there. (The slug is recoverable if you get this wrong, but only
-by destroying the preview's data and starting the base over on the same id — see below.)
-
-```bash
-wayai bases create <base-id> --name "<Display Name>"          # production — claims the durable id
-wayai bases create-preview <base-id> --name "<Display Name> (dev)"
-# …edit record types, triggers, toolsets in the preview…
-wayai bases promote <base-id> --from <preview-id>
-```
-
-Create a base **directly** as a preview only when it is ephemeral — an eval run or a throwaway
-sandbox under a derived, unique id:
-
-```bash
-wayai bases create <eval-run-id> --name "Eval run" --environment preview
-```
-
-A preview created that way has **no production origin**, so it cannot be promoted directly, and
-`environment` cannot be changed on a base that exists. That is the trap to avoid for a durable base:
-there is no later step that links it up. The way back is to destroy the preview's data — delete it
-with purge — and, once that deletion completes, create the same id again as production: a freed id
-is a blank slate and may be created in either environment. Nothing carries over, so it is a fresh
-start on the slug rather than a promotion; see [config-as-code.md](config-as-code.md).
-
-Then define the first record type in a preview, write test records, and iterate (a
-[Postgres base](#postgres-bases) takes no record types):
-
-```bash
-wayai bases create-preview <base-id> --name dev
-wayai record-types upsert <slug> --base <base-id>--dev --name "<Display Name>" --schema @schema.json
-wayai records upsert <slug> --base <base-id>--dev --data '{...}'
-```
-
-Set `WAYAI_BASE=<id>` in the shell to stop passing `--base` on every command. **`wayai use bases/<id>`
-is not an alternative** — the worktree scope is a routing tripwire for `pull`/`push` only, and every
-other command still resolves its target from `--base` or `WAYAI_BASE` and errors out without one.
-
-When the schema is right, dry-run the promotion ([Agent guidelines](#agent-guidelines-for-base-work)):
-
-```bash
-wayai bases promote <base-id> --from <base-id>--dev --dry-run
-```
-
-A promotion carries config only. Records the preview holds reach production through `wayai records
-export` and `wayai bases import run` ([records.md](records.md#bulk-import)).
+| It says | Do |
+|---|---|
+| Postgres bases that WayAI hosts aren't available for this organization yet | Take Neon, or ask WayAI |
+| Postgres bases aren't available for this organization yet: WayAI admits organizations one by one | Ask WayAI |
+| Postgres bases aren't available yet. … Leave the storage out to create a built-in base | Ask WayAI. Don't leave the storage out: that makes a base of the [earlier form](#a-base-of-the-earlier-form) |
 
 ## Postgres bases
 
-A base keeps its records in WayAI (a **built-in base**, the default) or in the customer's own Postgres on
-Neon (a **Postgres base**), or in a Postgres that WayAI hosts for it ([below](#a-postgres-base-that-wayai-hosts)), each only where WayAI has turned that on for the organization: elsewhere a create
-and a connect are refused. **It is an early preview: work with invented data until WayAI has also opened [production bases](#a-production-base) for the organization.** It can be created and its
-preview connected, its tables, access and tools are published from files, and an agent of a hub can call
-its tools, those that change records too. **To build one, read [postgres-bases.md](postgres-bases.md)**: it goes from nothing to an
-agent that answers. The record, file and toolset commands do not work on it, and `wayai bases promote` only [rehearses](#a-production-base) and says how a publish stands.
-
 ```bash
-wayai bases create <base-id> --name "<Display Name>" --storage postgres [--preview-name <slug>]
-wayai bases connect <base-id>--dev --neon     # makes the database at Neon and connects it; --dry-run first
-wayai bases connect <base-id>--dev            # with a database that is there: asks for the login, masked; or --login-stdin
-wayai bases connect <base-id>--dev --for-changes   # then the second login, the one that pushes
-wayai bases connection <base-id>--dev         # the connection and the published tools, never the login
-wayai push bases/<base-id>--dev               # rehearses the files in the database, shows it, asks, publishes
+wayai push bases/<base-id>--dev               # tries the files in the database, shows it, asks, publishes
 wayai pull bases/<base-id>--dev               # the files that are live
 wayai bases reset <base-id>--dev [-y]         # deletes every record of the preview, and loads the invented ones again
-wayai bases disconnect <base-id>--dev [-y]    # cuts it off and erases the login WayAI holds
+wayai bases connection <base-id>--dev         # the connection and the published tools, never a login
 ```
 
-- **Create** makes two empty bases: the production one and a preview linked to it, `<base-id>--dev` unless
-  `--preview-name` names it. The storage is chosen here and never changes. If the preview is refused, the
-  production base stays: make the preview with `wayai bases create-preview`, which copies no config.
-- **Work on the preview.** When a production base can be connected, and how: [A production base](#a-production-base).
-- **`--neon` makes the database.** The person installs Neon's command line (`npm install -g neon`) and signs in
-  there themselves (`neon login`). The command names the Neon organization and the cost and asks once; pass
-  `--yes` only after the person has agreed to what `--dry-run` says. It installs the kernel and gives WayAI both
-  logins, shown to nobody. If it stops half way, or the kernel is older than the CLI's, run it again. It works
-  only in a project that it made itself and says why it refuses another. A base that has both logins keeps them;
-  `--new-passwords` makes new ones and stops the old, so ask first. All its options: `wayai bases connect --help`.
-- **The login**, where the database is there already, is the connection string Neon shows for the role
-  `wayai_run`, on the direct host, not the pooler, of a database in `us-east-1` or `sa-east-1`. It is never a
-  command argument: a person types it at the prompt, or a script pipes it to `--login-stdin`. Never ask for it
-  in a chat. Pushing takes a second login, of the role `wayai_publish` and the same database: `--for-changes` reads
-  it the same way, on a base that is connected. Connecting again forgets it.
-- **WayAI asks the database what it is before keeping the login.** It is refused, and the login erased, unless
-  WayAI's kernel (the access code installed in the database) is there in version 5 to 15, on Postgres 18.7 or a
-  later 18, and was installed as a preview's. Tools that change records need version 9: below it they are refused,
-  and `wayai bases connect <preview-id> --neon` offers the upgrade of a database it made.
+- **A create makes two empty bases:** the production one and its preview, `<base-id>--dev` unless `--preview-name` names it.
+  If the preview is refused, the production base stays: make the preview with `wayai bases create-preview`, which copies no files.
+- **An id never changes.** Choose one that lasts, in lowercase.
+- **Work on the preview, and show before you do.** First the `--dry-run` of a push, then the person's yes. A reset needs a yes too.
 - **Its tools in a hub.** Give a preview hub's **Base Toolset** connection the toolset `tools`, the one
   every Postgres base has, and bind it to the preview base
   ([`../connections.md`](../connections.md#base-toolset)). A tool sync then asks the database for its
@@ -248,13 +72,18 @@ wayai bases disconnect <base-id>--dev [-y]    # cuts it off and erases the login
   of its description. A production hub is bound to the production base, once
   WayAI has opened it ([A production base](#a-production-base)). An organization connection bound to one serves the organization's [apps](../pages.md#a-page-over-a-postgres-base) alone, never a hub.
   A `chat` hub with such a connection keeps one open conversation per person on each channel, not one in all.
-- **Which calls are served.** An agent's call of a tool, while it answers one person's own
-  message, sent in the WayAI app by that person signed in, with nobody else in the conversation; and, by hand,
-  a tool [as an invented person](postgres-bases.md#call-a-tool-as-an-invented-person); and an agent's call in an
-  [eval that names a `test_person`](../evals.md#play-an-invented-person-of-a-postgres-base-test_person), as that invented person; and, once WayAI opens it, an [automation's run](people-outside.md#an-automation) on a preview hub, for itself, and there [an agent that works alone](people-outside.md#an-agent-that-works-alone); and, once WayAI opens it, a [page of a hub or of an organization's app](../pages.md#a-page-over-a-postgres-base), for the person who looks at it. Every other
-  call is refused before it is sent, nothing is read or changed, and no approval is asked for it: an agent on a person's own AI plan, a message from another channel, one in a conversation an automation moved to another channel, a voice call, a delegated task, a
-  consult and an eval that names no `test_person`. A tool the sync did not record as only reading counts as one that writes: sync again
-  after a change in the base.
+- **Which calls are served:**
+
+  | Call | Served |
+  |---|---|
+  | An agent's, while it answers one person's own message, sent in the WayAI app by that person signed in, with nobody else in the conversation | Yes |
+  | One by hand, [as an invented person](postgres-bases.md#call-a-tool-as-an-invented-person) | Yes |
+  | An agent's in an [eval that names a `test_person`](../evals.md#play-an-invented-person-of-a-postgres-base-test_person), as that person | Yes |
+  | An [automation's run](people-outside.md#an-automation), for itself, or [an agent that works alone](people-outside.md#an-agent-that-works-alone) | Once WayAI opens it, on a preview hub |
+  | A [page's](../pages.md#a-page-over-a-postgres-base), for the person who looks at it | Once WayAI opens it |
+  | Any other: an agent on a person's own AI plan, a message from another channel or in a conversation an automation moved to one, a voice call, a delegated task, a consult, an eval that names no `test_person` | No: refused before it is sent. Nothing is read or changed, and no approval is asked |
+
+  A tool the sync did not record as only reading counts as one that writes: sync again after a change in the base.
 - **What each person sees** is decided by the base, by who they are and the values they hold:
   `wayai access explain` shows both ([access.md](access.md#wayai-access-explain)). An answer names what was left out, and why.
 - **An approval rule holds a call as it holds any other tool's.** Approved, it is made once, for the person whose message
@@ -277,35 +106,55 @@ wayai bases disconnect <base-id>--dev [-y]    # cuts it off and erases the login
   that moment, and a push syncs before it assigns: sync again after giving an agent a tool.
 - **Publishing the hub** copies no binding. Until its production connection is [bound to the production base](#a-production-base),
   its tools are refused there.
+- **Not there yet, in either place:** a library of documents ([files.md](files.md) is for those), an import of a whole file of
+  records, triggers, webhooks that come in, stored credentials and [indicators](indicators.md). Records come in by the base's
+  tools, called by an agent, a page or an [automation](people-outside.md#an-automation), and on a preview from `seed.sql`.
+  A command for one of these is refused, is not charged, and says what to do instead.
+
+### A base in your own Neon project
+
+```bash
+npm install -g neon                                # Neon's own command line
+neon login                                         # the person signs in, in the browser
+wayai bases connect <base-id>--dev --neon          # makes the database and connects it; --dry-run first
+wayai bases disconnect <base-id>--dev [-y]         # cuts it off, and erases the login that WayAI holds
+```
+
+- **`--neon` makes the database.** The command names the Neon organization and the cost and asks once; pass
+  `--yes` only after the person has agreed to what `--dry-run` says. It installs the kernel (WayAI's access code in the
+  database) and gives WayAI both logins, shown to nobody. If it stops half way, or the kernel is older than the CLI's, run it
+  again. It works only in a project that it made itself and says why it refuses another. A base that has both logins keeps
+  them; `--new-passwords` makes new ones and stops the old, so ask first. All its options: `wayai bases connect --help`.
+- **With a database that is there already**, `wayai bases connect <base-id>--dev` asks for its login: the connection string
+  that Neon shows for the role `wayai_run`, on the direct host, not the pooler, of a database in `us-east-1` or `sa-east-1`.
+  A person types it at the prompt, or a script pipes it to `--login-stdin`. It is never a command argument, and never asked
+  for in a chat. Pushing takes a second login, of the role `wayai_publish`: `--for-changes` reads it the same way. Connecting
+  again forgets that one.
+- **WayAI asks the database what it is before keeping the login.** It is refused, and the login erased, unless
+  WayAI's kernel (the access code installed in the database) is there in version 5 to 15, on Postgres 18.7 or a
+  later 18, and was installed as a preview's. Tools that change records need version 9: below it they are refused,
+  and `wayai bases connect <preview-id> --neon` offers the upgrade of a database it made.
 - **Another database cuts the hubs off.** Connecting again with a new password of the same database (the same
   host and database name) keeps every binding. Any other database cuts off everything bound to the base, also
   after a `disconnect`: `connect` says how many hubs that is, never which, and asks. A script passes the number
   it was told, `--cut-bindings <n>`. Each hub is then bound again by somebody who may change it.
-- **What it does not have** is refused, and the refusal is not charged and says what to do instead: WayAI's record
-  calls, files and attachments, imports, triggers, webhooks, stored credentials, seed fixtures, indicators and promotions.
-- **Delete** keeps the login of a connected base unless it purges, and says so: run `wayai bases disconnect`
-  to erase it, before the delete or after. A base that is brought back is not connected, and its login is
-  erased: connect it again. (One that [WayAI hosts](#a-postgres-base-that-wayai-hosts) keeps its records and its connection.) Disconnecting a production base takes one of its admins.
+- **Delete** keeps the login of a connected base unless it purges, and says so: run `wayai bases disconnect` to erase it,
+  before the delete or after. A base that is brought back is not connected: connect it again.
 
 ### A Postgres base that WayAI hosts
-
-Where WayAI has turned it on for the organization, WayAI can host the Postgres itself: no Neon account, no login.
-It is **for invented data only**, and only its preview can be used: its production base cannot be connected yet.
 
 ```bash
 wayai bases create sales --name "Sales" --storage postgres --host wayai   # makes sales and its preview sales--dev, which is ready
 ```
 
-- It needs `@wayai/cli` 0.3.589 or later. **[Every step, and what differs from a base at Neon](postgres-bases.md#when-wayai-hosts-the-database)**.
+- It needs `@wayai/cli` 0.3.589 or later. **[What to know while you build on it](postgres-bases.md#when-wayai-hosts-the-database)**.
 - Its `base.yaml` also says `host: wayai`. Files that say so are refused by a base in your own Postgres.
 - If the command says that the preview is not connected, run `wayai bases connect sales--dev`, which asks for nothing.
-- It cannot be disconnected. A delete without `--purge` keeps its records, and bringing it back brings them back;
-  a delete with `--purge` deletes them for good.
 
 ### A production base
 
-A production base is for real records, in a database of its own, never the preview's. **WayAI opens
-them for an organization; until then none can be connected or used.** To tell, run `wayai bases connection <base-id>`: it says so
+A production base is for real records, in a database of its own, never the preview's. **None is
+open yet. WayAI opens them organization by organization; until then none can be connected or used.** To tell, run `wayai bases connection <base-id>`: it says so
 while production databases can't be connected, and so does the base's page in the app. The database needs version 13 of WayAI's kernel or a later
 one. Never tell a person that their production base is ready before that command says that it is connected and on. How it works once it is open:
 
@@ -368,18 +217,16 @@ one. Never tell a person that their production base is ready before that command
 - **Deleting the base** touches nothing in the database, and WayAI keeps the login: cut it off before the delete, or
   after it with `wayai bases disconnect <base-id>`.
 
-## Connecting a hub to a base
+## The organization's documents
 
-Two paths work today, and neither is the same thing as the hub's own config:
+Policies, manuals, price lists and an FAQ are files, not records. A Postgres base does not hold them yet: they go into a
+knowledge base, a base of its own for documents only. [files.md](files.md) sets one up from nothing.
 
-- **Agent tools** — build a toolset ([toolsets.md](toolsets.md)) and add it to the hub as a
-  **Base Toolset** connection, bound to the base with no token
-  ([`../connections.md`](../connections.md#base-toolset)). Agents, hosted ones included, then see your
-  domain tools (`book_appointment`, `list_invoices`), not generic data operations, and the connection
-  holds the rules a customer-facing agent's toolset must meet.
-- **Eval seeding** — an eval set or journey names a `fixture:` and a `target_base:`, and the hub's
-  seed connection, bound to that base with no token, reaches it. See
-  [`../evals.md`](../evals.md).
+## A base of the earlier form
 
-An organization's documents live in a base, its knowledge base, as files ([files.md](files.md));
-skills stay in the hub ([`../skills.md`](../skills.md)).
+A base whose `base.yaml` does not say `storage: postgres`, with folders such as `record-types/` and `actions/`, is of the
+earlier form, which some messages call a **built-in base**. It keeps working as it is. Build nothing new on it: new work
+goes into a Postgres base, and nothing moves its records there by itself. This guide teaches it only where a Postgres base has nothing yet: for
+[documents](files.md) and [indicators](indicators.md). For the rest its commands explain themselves: `wayai bases --help`,
+`wayai record-types --help`, `wayai records --help`, `wayai toolsets --help`. Its configuration changes in a preview alone, and
+`wayai bases promote` takes it to production, on the user's yes to its dry run.

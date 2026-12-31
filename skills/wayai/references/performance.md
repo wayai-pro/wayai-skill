@@ -73,8 +73,8 @@ meter of its own.
 
 ## An indicator computed by a base
 
-A production [base](bases/README.md) of the organization can compute an indicator's values from its
-records. People connect it in the web app; no file, command or assistant does. What the base computes,
+A production base of the [earlier form](bases/README.md#a-base-of-the-earlier-form) can compute an indicator's values from its
+records. A Postgres base can't yet: enter its values by hand. People connect it in the web app; no file, command or assistant does. What the base computes,
 what it costs and what stops it: [bases/indicators.md](bases/indicators.md).
 
 On the indicator's **Values** tab, **Connect to a base**. It takes an admin of the indicator who may

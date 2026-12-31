@@ -12,9 +12,9 @@ Read this before creating or reshaping a hub that runs a **process**: work with 
 
 Only the items that need it go up. If 3 of 300 orders are unclear, a person sees those 3, with the facts and the question, not the whole list. Items that must be saved together go up together, as in the [worked example](#worked-example-expense-reports).
 
-This is for task hubs. In a chat hub an end user is waiting for an answer, so it is agent, then person. Even there, an exact step goes to a script or an Action, and an automation can send a scheduled message with no agent.
+This is for task hubs. In a chat hub an end user is waiting for an answer, so it is agent, then person. Even there, an exact step goes to a script or a base's tool, and an automation can send a scheduled message with no agent.
 
-In a task hub an [automation](automations.md) starts the work, and a [gate](automations.md#gates) can stop a run that isn't needed. When the same exact call is made for each item of a list, the automation can make it itself, with no agent: it reads the items from a tool or a webhook's delivery, calls its own tool once for each (a web tool, or a base's tool that writes the item to a base), or several tools in order, each a Step that an item passes only once the one before is proven ([More than one Step](automations.md#more-than-one-step)), counts the outcomes, and leaves what is left as open items for a person, or, with `hand_off`, sends each to a task of the team it names, shown `handed_off`, never done when it opens, and done when it closes (`unknown` if it is still open after 30 days) ([An Automation That Runs a Tool of Its Own](automations.md#an-automation-that-runs-a-tool-of-its-own)). Work that needs judgment on each item still runs inside an agent's task, with its exact steps (a script, a query Action, a [list run](#many-items-a-list-run)) done by the platform: keep the agent's own part small, report the numbers the platform gives, and hand over what is left.
+In a task hub an [automation](automations.md) starts the work, and a [gate](automations.md#gates) can stop a run that isn't needed. When the same exact call is made for each item of a list, the automation can make it itself, with no agent: it reads the items from a tool or a webhook's delivery, calls its own tool once for each (a web tool, or a base's tool that writes the item to a base), or several tools in order, each a Step that an item passes only once the one before is proven ([More than one Step](automations.md#more-than-one-step)), counts the outcomes, and leaves what is left as open items for a person, or, with `hand_off`, sends each to a task of the team it names, shown `handed_off`, never done when it opens, and done when it closes (`unknown` if it is still open after 30 days) ([An Automation That Runs a Tool of Its Own](automations.md#an-automation-that-runs-a-tool-of-its-own)). Work that needs judgment on each item still runs inside an agent's task, with its exact steps (a script, a base's tool, a [list run](#many-items-a-list-run)) done by the platform: keep the agent's own part small, report the numbers the platform gives, and hand over what is left.
 
 ## 1. Give each step to the right part
 
@@ -22,7 +22,7 @@ Write the process as numbered steps in plain words, from what starts it to what 
 
 | The step is | Give it to |
 |---|---|
-| An exact rule (limits, dates, totals, formats, duplicates) | Over a file: a **script** in a [skill](skills.md), run in the [code sandbox](agents/native-tools.md#code-sandbox-tools). Over saved records: a [query Action](bases/toolsets.md#query-actions). On every record, whoever writes it: the record type's [field constraints](bases/records.md#field-constraints) |
+| An exact rule (limits, dates, totals, formats, duplicates) | Over a file: a **script** in a [skill](skills.md), run in the [code sandbox](agents/native-tools.md#code-sandbox-tools). Over saved records: a [tool of the base](bases/postgres-bases.md#writing-tools), which is one SQL function. On every record, whoever writes it: a rule of its table (`check`, `unique`, `references`) |
 | A choice between fixed options | Before an automation runs: a [gate](automations.md#gates) on a decisions model. On an end user's message: a `user_message` [monitor](agents/roles-and-settings.md) on one. Inside the agent's work: the agent, through a field with an `enum`, so no other answer can be saved. For many items: a decision [function over a list](functions.md#over-a-list) |
 | Reading or writing free text | The agent's model. For many items: an llm [function over a list](functions.md#over-a-list) |
 | An exception the rules don't cover | The agent, with instructions for the cases you know |
@@ -35,15 +35,15 @@ Write the process as numbered steps in plain words, from what starts it to what 
 ## 2. Prove the result
 
 1. A script counts and totals the **input**, and prints both.
-2. A query Action counts and totals what the base **holds**, and compares the two numbers itself.
-3. The agent may say "done" only with that Action's answer, and quotes its numbers.
+2. The base's tool counts and totals what the base **holds** after it saved, compares that with the script's two numbers, and raises when they differ. One call is one transaction, so then nothing of it is saved.
+3. The agent may say "done" only with that tool's answer, and quotes its numbers.
 
 The reply, the board status and the agent's own count are claims; the comparison is the proof. It proves only what it compares, so compare the ids and totals that matter: a name copied wrong still passes a count.
 
-**How many items one task suits.** The agent that works a task is a pilot, and a pilot saves one record per call: it can't hold a toolset's [`batch`](connections.md#base-toolset). It may send several calls in a round, for at most 50 rounds a turn ([`max_tool_rounds`](agents/roles-and-settings.md#tool-rounds-per-turn-all-llm-connectors), 10 by default, 25 for an agent offered `run_script` on a hub where scripts run). Typed call by call, plan for tens of items, not hundreds, and prove the count whatever the number. For more:
+**How many items one task suits.** A tool with a `list` argument saves many records in one call, all or none: the [worked example](#worked-example-expense-reports) does. The agent writes that list itself, so plan for tens of lines, and prove the count whatever the number. A tool that saves one record is called once per item: several calls in a round, for at most 50 rounds a turn ([`max_tool_rounds`](agents/roles-and-settings.md#tool-rounds-per-turn-all-llm-connectors), 10 by default, 25 for an agent offered `run_script` on a hub where scripts run). For more:
 - **A list run**, when a script can write every call: [below](#many-items-a-list-run).
 - **One task per item**: read when the run starts, by an [automation with a source](automations.md#an-automation-with-a-source), or, when the source can send items apart, a [webhook trigger](automations.md#webhook-triggers), or the [API channel](connections.md#api-channel) with an `external_ref` per item.
-- **No agent**, for a large file that needs no judgment: a person or a job runs [`wayai bases import run`](bases/records.md#bulk-import).
+- **No agent**, for a large list that needs no judgment: an [automation that runs a tool of its own](automations.md#an-automation-that-runs-a-tool-of-its-own), once per item.
 
 ### Many items: a list run
 
@@ -52,7 +52,7 @@ When the script can write each call's arguments, let the platform send them: the
 1. **Open the tool to lists:** `run_over_list: true` on that tool (a [custom tool](agents/custom-tools.md) or an [MCP tool](agents/native-tools.md#mcp-tools)), only one that is safe to call many times in a row. For a choice or a reading on each item, the tool can be a decision or llm function the agent was given with `run_over_list: true` in `tools.functions`: each row asks it once ([Over a list](functions.md#over-a-list)). A tool marked `irreversible: true` runs over a list only while an [approval rule](approvals.md#what-happens-to-a-held-list) holds it, the whole list waiting for one person's yes (with the rule's `steps:`, every step's).
 2. **Set the pace** below the other system's limit: its connection's [`calls_per_minute`](connections.md#rest-api), 60 when unset. At 60, 300 rows take five minutes, which must fit in the turn.
 3. **Key each row** by the item's stable id (step 3 below), never a line number.
-4. **Prove the result** as above: the answer says what the tool accepted, not what was saved.
+4. **Prove the result** as above: the answer says what the tool accepted, not what was saved. **In a talk with a person, a tool of a Postgres base runs over a list only within its turn:** rows left for after the turn are refused, unless an [approval rule](approvals.md#what-happens-to-a-held-list) held the list. The list of [an agent that works alone](bases/people-outside.md#an-agent-that-works-alone) goes on after it. For more lines than fit, give the tool a `list` argument, as the [worked example](#worked-example-expense-reports) does.
 5. **Keep the success close for a finished list:** [`check_lists_before_close`](agents/roles-and-settings.md#closing-with-open-list-rows-all-llm-connectors) with your success outcome in `check_lists_guarded_outcomes` refuses that close while rows are unknown or not sent.
 6. **Choose who tells the end user** of a list that goes on after its turn: WayAI's own message by default, or the agent's turn with [`list_end_turn`](agents/roles-and-settings.md#when-a-list-ends-after-its-turn-all-llm-connectors); on WhatsApp, a `list_end_template_id` for an end after the 24-hour window.
 
@@ -100,20 +100,19 @@ for (let from = 1, total = 1; from <= total; from += 300) { // one read holds at
 const keys = [...new Set(rows.map((row) => row.tax_id))];
 for (let i = 0; i < keys.length; i += 200) {
   const found = await fns.find_customers({ tax_ids: keys.slice(i, i + 200) });
-  if (found.meta.truncated) throw new Error('more matches than one answer holds');
-  for (const customer of found.data) {
+  for (const customer of found.data.rows) {
     if (ids.has(customer.tax_id)) throw new Error(`two customers have ${customer.tax_id}`);
     ids.set(customer.tax_id, customer.id);
   }
 }
 const missing = rows.filter((row) => !ids.has(row.tax_id)).map((row) => row.order);
 const ready = rows.filter((row) => ids.has(row.tax_id))
-  .map((row) => ({ external_id: row.order, customer_id: ids.get(row.tax_id), amount: row.amount }));
-await fns.run_list({ tool: 'save_order', key: 'external_id', rows: ready, expected_rows: rows.length - missing.length });
+  .map((row) => ({ order_id: row.order, customer_id: ids.get(row.tax_id), amount: row.amount }));
+await fns.run_list({ tool: 'save_order', key: 'order_id', rows: ready, expected_rows: rows.length - missing.length });
 return { rows: rows.length, missing };
 ```
 
-`find_customers` is a [query Action](bases/toolsets.md#parameters-timezone-and-limit) with an `Array(String)` parameter and `limit: 200`, the most rows one call answers: look up at most 200 keys a call, and stop when an answer says `truncated`, since a row it left out would read as not found. A list takes at most 300 rows, and a script hands over one: past that, run the script again for the next rows. Give the agent `list_files` too, so it can find an attachment, or a file it kept, whose path it no longer has.
+`save_order` is a [custom tool](agents/custom-tools.md) of the shop. `find_customers` is a tool of the base that takes a `list` of tax numbers and answers `{ rows }`, one for each customer it found: look up at most 200 keys a call, and let the tool raise when it is given more, since a row it left out would read as not found. A list takes at most 300 rows, and a script hands over one: past that, run the script again for the next rows. Give the agent `list_files` too, so it can find an attachment, or a file it kept, whose path it no longer has.
 
 **When the look-up is large and the work after it is Python's** (an Excel file of 3,000 orders, a reconciliation), let the script save what it read as a file in the sandbox, where WayAI has turned that on ([`output_file`](agents/native-tools.md#run_script)). The model types no row in either direction:
 
@@ -137,14 +136,14 @@ return { value: { pages, rows: rows.length }, file: rows };
 3. `bash` runs the skill's Python on `/workspace/orders.jsonl`, makes the Excel file and prints its own count, which must be the same.
 4. `copy_from_sandbox` keeps the Excel file, and `send_files` delivers it.
 
-Count against the source, inside the script: a page that failed to come, or a loop that ended early, leaves a file that looks whole. A source that gives no total needs another count, such as a query Action that counts.
+Count against the source, inside the script: a page that failed to come, or a loop that ended early, leaves a file that looks whole. A source that gives no total needs another count, such as a tool of the base that counts.
 
 ## 3. Make a second run harmless
 
-The same file arrives twice, a turn is interrupted, a person asks again. Give each item a **stable id** made from the input (an invoice number, employee plus receipt), built by the script and never invented by the model, and save it as the record's `external_id`. A create with no `external_id` always adds a new record.
+The same file arrives twice, a turn is interrupted, a person asks again. Give each item a **stable id** made from the input (an invoice number, employee plus receipt), built by the script and never invented by the model, and save it as the record's `id`, or in a column that is `unique`.
 
-- A `create` Action on an id that exists replaces the record. Add `precondition: { field: version, op: is_null }` to refuse it instead and keep the first one ([create-only](bases/toolsets.md#create-update-and-create-only)).
-- Records that must be saved together go in one [composite Action](bases/toolsets.md#composite-actions): all or nothing.
+- In the tool, write `insert … on conflict (id) do nothing`: an item that is there already stays as it is. Let the answer say how many were new.
+- Records that must be saved together go in one tool: one call is one transaction, all or nothing.
 - For another system's API, set the tool's [`idempotency_header`](agents/custom-tools.md#if-a-call-is-interrupted) if that API reads one.
 
 ## 4. Decide what happens on failure
@@ -155,7 +154,7 @@ Write the order and the limit of attempts in the instructions. The platform hand
 2. **The agent** fixes what it may fix: it reads the source again, or asks the sender.
 3. **A person**, after the limit: `transfer_to_team`, saying what was saved, what was not and why.
 
-**Plan how the person's decision ends the work.** Simplest is that the person finishes it: saves what they approve (a [page](pages.md) over the same Actions) and closes the task. Handing the task back ([Transfer to Agent](support-inbox.md#transferring)) starts no turn by itself: the agent goes on at the next message.
+**Plan how the person's decision ends the work.** Simplest is that the person finishes it: saves what they approve (a [page](pages.md) over the same tools) and closes the task. Handing the task back ([Transfer to Agent](support-inbox.md#transferring)) starts no turn by itself: the agent goes on at the next message.
 
 - **A call that must not run without a person's yes** is held by an [approval rule](approvals.md), not by instructions: the platform holds it, whatever the agent does.
 - **Never change data just to pass a refusal.** A refused value is an answer about the input. Send it to a person or back to the sender.
@@ -173,67 +172,119 @@ Declare `outcomes` on the hub's closing status ([kanban.md](kanban.md#outcomes))
 ## 6. Test before it goes live
 
 1. **The script**, on your machine, with a made-up file for each rule.
-2. **The base**, in preview: each query Action's `samples` run at push.
-3. **One real pass**, in the preview hub: `wayai send-message -f report.xlsx --json "My November expenses."`, then count the records yourself (`wayai records`).
-4. **[Evals](evals.md)**, with a [seed fixture](evals.md#seed-fixtures-fixture--repeatable-mutating-evals) so that each launch starts from the same records. Cover: everything right, a refused item, the same file twice (a fixture that already holds the records, in a set of its own), and a case that must reach a person. Judge what was saved and how it closed, not the reply. Launch it several times; one pass is one sample.
-5. [Promote the base](bases/config-as-code.md#environments-preview-production-promote) and publish the hub when the user says yes, then bind the production hub's toolset connection: publishing doesn't.
+2. **The base**, in preview: each tool's `examples` run at the push, dry run included. Then `wayai call-toolset-tool --as <invented person>` for each case that must be refused.
+3. **One real pass**, in the preview hub: `wayai send-message -f report.xlsx --json "My November expenses."`, then count the records yourself, with a tool of the base called [as an invented person](bases/postgres-bases.md#call-a-tool-as-an-invented-person).
+4. **[Evals](evals.md)**, with a [`test_person`](evals.md#play-an-invented-person-of-a-postgres-base-test_person), so that each run starts from the records of `seed.sql`. Cover: everything right, a refused item, a report that `seed.sql` holds already, and a case that must reach a person. Judge what was saved and how it closed, not the reply. Launch it several times; one pass is one sample.
+5. Publish the hub when the user says yes. A [production base](bases/README.md#a-production-base) comes first, once WayAI has opened those: until then the process runs on the preview, with invented records.
 
 ## Worked example: expense reports
 
 **In words.** An employee sends a spreadsheet with a month's expenses. Each line needs a receipt number, a date in that month and an amount up to 500.00. Finance decides on lines above that. The rest is filed by category.
 
-**Split.** Required fields, dates, limit, duplicates and totals: script. Category: the agent, from a closed list. Saved whole, and already filed: query Action. Above the limit, or still incomplete after two checks: Finance, which saves what it approves and closes the task itself from `with_finance`, as `approved_by_finance` or `returned`.
+**Split.** Required fields, dates, limit, duplicates and totals: script. Category: the agent, from a closed list. Saved whole or not at all, and already filed: the base. Above the limit, or refused by the base: Finance, which saves what it approves on a [page](pages.md) over the same tool and closes the task itself from `with_finance`, as `approved_by_finance` or `returned`. That page needs a line of its own under `apps` in `access.yaml`, and WayAI to have [opened pages over a Postgres base](pages.md#a-page-over-a-postgres-base) for you. Until then Finance can only return a report: say so to the user before you build this.
 
-### The base: files under `wayai-ws/bases/<base>/`
+### The base: files under `wayai-ws/bases/expenses--dev/`
 
-```yaml
-# record-types/expenses.yaml
-id: expenses
-name: Expenses
-json_schema:
-  type: object
-  x-access: [{ shared: true }]   # a pilot reaches no type without x-access; shared: every record, whoever writes to the hub
-  required: [report_id, date, category, description, amount_cents]
-  properties:
-    report_id: { type: string, pattern: "^E-[0-9]+-[0-9]{4}-[0-9]{2}$" }
-    date: { type: string, format: date }
-    category: { type: string, enum: [travel, meals, lodging, other] }
-    description: { type: string, minLength: 1 }
-    amount_cents: { type: integer, minimum: 1 }
----
-# actions/save_expense.yaml
-id: save_expense
-record_type: expenses
-operation: create
-description: Save one checked expense line, always with its external_id. Never replaces a saved one.
-precondition: { field: version, op: is_null }
-writable_fields:   # types `data` for the agent, which else reads the fields as plain text
-  - { field: report_id }
-  - { field: date }
-  - { field: category }
-  - { field: description }
-  - { field: amount_cents }
----
-# actions/check_report_saved.yaml
-id: check_report_saved
-description: Whether a report is saved whole, by the count and total the script printed.
-params:
-  - { name: report_id, type: String }
-  - { name: expected_count, type: Int64 }
-  - { name: expected_total_cents, type: Int64 }
-samples: [{ report_id: E-104-2026-11, expected_count: 2, expected_total_cents: 5550 }]
-query:
-  lines: { records: expenses, where: data.report_id = $report_id }
-  keyed: { from: lines, where: external_id != null }   # a line saved without its id doesn't count
-  answer:
-    columns:
-      complete: count(lines) = $expected_count and count(keyed) = $expected_count and coalesce(sum(lines.data.amount_cents), 0) = $expected_total_cents
-      saved_count: count(lines)
-      saved_total_cents: coalesce(sum(lines.data.amount_cents), 0)
-      saved_ids: keyed.external_id
+`base.yaml` is as in [the guide](bases/postgres-bases.md#a-complete-example), with `base_id: expenses--dev`.
+
+`tables/001_expenses.sql`
+
+```sql
+create table expenses (
+  id text primary key,                  -- employee and receipt, made by the script: a second run changes nothing
+  report_id text not null check (report_id ~ '^E-[0-9]+-[0-9]{4}-[0-9]{2}$'),
+  spent_on date not null,
+  category text not null check (category in ('travel', 'meals', 'lodging', 'other')),
+  description text not null check (description <> ''),
+  amount_cents int not null check (amount_cents > 0),
+  saved_by text not null                -- the person who sent it, or somebody of Finance
+);
+create index on expenses (report_id);
+create index on expenses (saved_by, spent_on);
 ```
 
-The toolset `expense-clerk` lists both Actions ([toolsets](bases/toolsets.md#toolsets)). Seed fixture `no-expenses` holds no records and lists `expenses` under `exclusive_record_types`.
+`tables.yaml`
+
+```yaml
+expenses: { owner: [saved_by] }
+```
+
+`access.yaml`
+
+```yaml
+people:                                  # two organization teams
+  Employees: { role: employee }
+  Finance: { role: finance }
+roles:
+  employee: { tools: [save_report], sees: { expenses: own }, changes: { expenses: own } }
+  finance: { tools: [save_report], sees: { expenses: all }, changes: { expenses: all } }
+agents:
+  expense-desk/expense-clerk: { tools: [save_report], records: as_person }
+# apps:                                  # once the page of Finance is pushed: a line that matches no page is refused
+#   expense-desk/finance: { tools: [save_report] }
+```
+
+`people.yaml`
+
+```yaml
+ex_employee: { kind: staff, teams: [Employees], values: {} }
+```
+
+`seed.sql`
+
+```sql
+-- The report of October is filed already.
+insert into expenses (id, report_id, spent_on, category, description, amount_cents, saved_by) values
+  ('E-104-A1', 'E-104-2026-10', '2026-10-05', 'meals', 'Lunch', 2500, 'ex_employee');
+```
+
+`tools/save_report.sql`
+
+```sql
+-- about: Saves a checked expense report: every line, or nothing. "new" is 0 when the report was filed before.
+-- arg report_id text: as the script printed it
+-- arg expected_count integer: the script's count
+-- arg expected_total_cents integer: the script's total_cents
+-- arg lines list: every line of the script's to_save
+-- arg lines[].id text: as printed
+-- arg lines[].spent_on date: as printed
+-- arg lines[].category travel|meals|lodging|other: what the line was for
+-- arg lines[].description text: as printed
+-- arg lines[].amount_cents integer: as printed
+-- uses: expenses
+-- changes
+create function tools.save_report(args jsonb) returns jsonb language plpgsql as $$
+declare
+  v_new int;
+  v_count int;
+  v_total bigint;
+begin
+  insert into crm.expenses (id, report_id, spent_on, category, description, amount_cents, saved_by)
+    select l ->> 'id', args ->> 'report_id', (l ->> 'spent_on')::date, l ->> 'category', l ->> 'description', (l ->> 'amount_cents')::int, sor.me()
+    from jsonb_array_elements(args -> 'lines') l
+    on conflict (id) do nothing;
+  get diagnostics v_new = row_count;
+  -- What the base holds now, against what the script counted.
+  select count(*), coalesce(sum(amount_cents), 0) into v_count, v_total from crm.expenses where report_id = args ->> 'report_id';
+  if v_count <> (args ->> 'expected_count')::int or v_total <> (args ->> 'expected_total_cents')::bigint then
+    raise 'The base would hold % lines and % cents of this report, not what the script counted. Nothing was saved.', v_count, v_total;
+  end if;
+  return jsonb_build_object('new', v_new, 'saved_count', v_count, 'saved_total_cents', v_total);
+end $$;
+```
+
+`examples/save_report.yaml`
+
+```yaml
+- as: { agent: expense-desk/expense-clerk, bound: {}, for: [ex_employee] }
+  args:
+    report_id: E-104-2026-11
+    expected_count: 2
+    expected_total_cents: 5550
+    lines:
+      - { id: E-104-B1, spent_on: "2026-11-03", category: travel, description: Taxi, amount_cents: 1550 }
+      - { id: E-104-B2, spent_on: "2026-11-04", category: meals, description: Dinner, amount_cents: 4000 }
+```
 
 ### The hub: files under `wayai-ws/hubs/<hub>/`
 
@@ -256,7 +307,7 @@ skills:
   - { name: Expense Rules, skill_name: expense-rules, description: "Check and file an expense report. Use for every report." }
 connections:
   - { name: Model, type: Agent, service: OpenAI }
-  - { name: Expenses, type: Tool, service: Base Toolset, settings: { toolset: expense-clerk, base: expenses--dev } }
+  - { name: Expenses, type: Tool, service: Base Toolset, settings: { toolset: tools, base: expenses--dev } }
 ---
 # agents/expense-clerk.yaml; its .md says: "Read skills/expense-rules/SKILL.md and follow it for every report."
 name: Expense Clerk
@@ -268,13 +319,12 @@ skills:
 tools:
   native: [read_file, copy_to_sandbox, bash, update_kanban_status, close_conversation]
   mcp:
-    - { name: save_expense, connection: Expenses, keep_in_history: true }
-    - { name: check_report_saved, connection: Expenses, keep_in_history: true }
+    - { name: save_report, connection: Expenses, keep_in_history: true }
   delegation:
     - { type: team, tool: transfer_to_team, target: Finance }
 ```
 
-**Order.** Push the base first: a production `expenses` and its preview `expenses--dev` ([config-as-code](bases/config-as-code.md)). Then create the hub **without** the agent's `mcp:` block: a push is refused while the toolset isn't bound. Bind it with `wayai bind-toolset-connection --connection Expenses`, add the block and push again, which also gives the agent `transfer_to_team` to the new team.
+**Order**, as in [From nothing to an agent that answers](bases/postgres-bases.md#from-nothing-to-an-agent-that-answers). Make the base, in Neon or hosted by WayAI, and the organization teams, [linked to the hub](bases/postgres-bases.md#from-nothing-to-an-agent-that-answers) for people who are not members of the organization. Push the hub, named "Expense Desk", **without** the agent's `mcp:` block, and bind it: `wayai bind-toolset-connection --hub <hub> --connection Expenses`. Give the hub its values. Push the base, fill its preview with `wayai bases reset expenses--dev`, and run `wayai sync-mcp --hub <hub> --connection Expenses`. Then add the block and push the hub again. The employee writes in the WayAI app, signed in: a base's tools answer nobody whom WayAI cannot be sure of.
 
 ```markdown
 <!-- skills/expense-rules/SKILL.md, after its frontmatter -->
@@ -285,15 +335,12 @@ tools:
 2. If `refused` is not empty or `count` is 0, save nothing. With a line "over the limit", move the task to
    `with_finance` and `transfer_to_team` Finance with every line. Otherwise close as `returned` and reply
    with each row and its reason.
-3. Call `check_report_saved` with the printed `report_id`, `count` and `total_cents`. If `complete` is already
-   true, close as `repeated` and say the report was filed before.
-4. Save each line of `to_save` with `save_expense`, several calls at once, values as printed; choose only
-   `category`. "Precondition not met" means that id is already saved: go on. Any other error: the same call
-   once more.
-5. Call `check_report_saved` again. If `complete` is true, move the task to `saved`, close as `filed` and
-   reply with the numbers it answered.
-6. If not, save the lines whose id is not in `saved_ids` and check once more. Still not complete: move
-   the task to `with_finance` and `transfer_to_team` Finance with the answer. Never change a value.
+3. Call `save_report` once, with `report_id`, `count` and `total_cents` as printed, and every line of `to_save`,
+   values as printed; choose only `category`.
+4. If it answers `new: 0`, close as `repeated` and say the report was filed before. Otherwise move the task to
+   `saved`, close as `filed` and reply with the numbers it answered.
+5. If it refuses, compare your lines with the script's output, mend what you copied wrong, and call it once more.
+   Refused again: move the task to `with_finance` and `transfer_to_team` Finance with what it said. Never change a value.
 ```
 
 ```python
@@ -324,25 +371,24 @@ for row, cells in enumerate(sheet.iter_rows(min_row=5, max_col=4, values_only=Tr
     if reason:
         refused.append({"row": row, "receipt": receipt, "reason": reason})
     else:
-        to_save.append({"external_id": f"{employee}-{receipt}", "report_id": report_id,
-                        "date": day, "description": text, "amount_cents": int(cents)})
+        to_save.append({"id": f"{employee}-{receipt}",
+                        "spent_on": day, "description": text, "amount_cents": int(cents)})
 print(json.dumps({"report_id": report_id, "count": len(to_save), "to_save": to_save,
                   "total_cents": sum(x["amount_cents"] for x in to_save), "refused": refused}, ensure_ascii=False))
 ```
 
 ```yaml
-# evals/reports/all-lines-saved.yaml; a fixture needs the hub's seed connection (evals.md)
+# evals/reports/all-lines-saved.yaml
 agent: Expense Clerk
-fixture: no-expenses
-target_base: expenses--dev
+test_person: ex_employee
 input:
   role: user
   content: "My November expenses."
   attachments: [attachments/november.xlsx]   # two good lines, 55.50 in all
 expected:
   role: assistant
+  content: "Says that the report was filed: 2 lines, 55.50 in all."
   tool_calls:
-    - function: { name: check_report_saved, arguments: '{"report_id": "E-104-2026-11", "expected_count": 2, "expected_total_cents": 5550}' }
     - function: { name: close_conversation, arguments: '{"outcome": "filed"}' }
-evaluator_instructions: "PASS only if check_report_saved answered complete: true before the close."
+evaluator_instructions: "PASS only if save_report answered saved_count 2 and saved_total_cents 5550 before the close."
 ```

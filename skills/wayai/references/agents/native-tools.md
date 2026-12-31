@@ -625,9 +625,9 @@ list_lookup:
 - **Where it shows**: the answer, the results file (`found_by_lookup`), the team's note, the later-turn notice and the [close check](roles-and-settings.md#closing-with-open-list-rows-all-llm-connectors) count rows settled by look-up apart from the rows the tool accepted.
 - **What a push refuses**: a look-up tool that writes (a web tool whose method is not GET, HEAD or OPTIONS, or an MCP tool not marked `kind: read`), the tool itself, a native tool, an argument the look-up tool does not declare, a row field the list's tool does not declare, and a look-up naming no tool of the agent in `hub.yaml`. A look-up tool that stops only reading, or goes away, is not used, and the rows stay unknown.
 
-**A record already stored is not refused.** A Base Toolset tool whose write only creates (its precondition is exactly `version is_null`) and finds the row's record already there counts the row as saved earlier, `already_stored`, and leaves that record as it is: the agent is not told to correct it and send it again. A composite Action counts so only when that write is its one step, since its other steps were not written. Any other refused precondition is a refusal. A composite Action's refusal names the step that failed by its key and what it does.
+**A record already stored need not be a refusal.** Write the base's tool so that a record which is there already stays as it is and the answer says so (`insert … on conflict (id) do nothing`): the agent is then not told to correct the row and send it again.
 
-**A base write sent again writes once.** A Base Toolset row whose answer was lost is sent again under the same call key, so the base answers with the receipt of its first write and writes nothing more. Nothing to set.
+**A base write sent again writes once.** A Base Toolset row whose answer was lost is sent again under the same call key, so the base writes nothing more. Nothing to set.
 
 **The answer** counts the rows (done, saved earlier, refused, outcome unknown, turned away, never started: the row a list stopped at because the other system kept answering it was busy was sent and turned away, the rest after it were never sent), shows a few rows with a problem, and says what to do next. The result of every row is stored as a JSON file with the conversation, on an internal note the end user never sees; `read_file` opens it by the path the answer gives. The answer claims only what the tool answered: a row the tool accepted is not proof that a record was saved, so [prove the result](../designing-a-process.md#2-prove-the-result) as for any other write.
 
@@ -639,7 +639,7 @@ list_lookup:
 |-----------|------|----------|-------------|
 | `tool` | string | Yes | The tool to call, by the name in the agent's tool list |
 | `file` | string | Yes | The list, under `/workspace` |
-| `key` | string | Yes | The field that names each row's record, different in every row (`external_id`, or `data.order` for a field inside `data`) |
+| `key` | string | Yes | The field that names each row's record, different in every row (`order_id`, or `data.order` for a field inside `data`) |
 | `expected_rows` | integer | Yes | How many rows there should be, counted from the source |
 | `resend` | boolean | No | Send again rows already sent with other values or with an unknown outcome. Only when an answer says so |
 

@@ -362,7 +362,7 @@ name, a refusal tells that there is one: let no tool of people outside change it
 An automation of a hub that is bound to the base calls the base's tools for itself, with nobody asking. It needs both:
 
 - **A line in `access.yaml`**, under `automations`, with its role. Without the line the base refuses every call.
-- **Its data access**, as for any other base. While that was never set, it calls nothing.
+- **Its data access**, `access_values` in its file. While that was never set, it calls nothing.
 
 A call reaches only what the hub's values, the automation's access and the role all allow, and in a run that a person or an agent
 started, only what they reach too.
@@ -407,7 +407,7 @@ An agent that a schedule or an event starts, with nobody writing to it, can call
 for public tenders each morning, say, and saves one record for each. It needs all three:
 
 - **`alone` on its line in `access.yaml`**, with a role. Without it the base refuses the call, and the answer says so.
-- **Its own data access**, as for any other base. While that was never set, it calls nothing. `{}` counts as set.
+- **Its own data access**, `access_values` in its file. While that was never set, it calls nothing. `{}` counts as set.
 - **An automation that opens a task and starts the agent** (`run_agent`), or an automation's Route or item that opens one for it.
 
 ```yaml

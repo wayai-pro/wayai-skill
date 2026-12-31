@@ -364,7 +364,7 @@ automations:
 - **Each hub has its own.** A preview hub and its production hub hold different automation ids, so different URLs — and a publish never copies a secret: a webhook automation reaches production with **none**, and an admin of the production hub rotates it there to get one (on production, rotating needs a hub admin; on a preview, `hub:write`). A push creates none either. An enabled webhook automation with no secret takes no delivery, and the hub's **Status** tab shows an alert until one is rotated for it.
 - Switching an automation to another trigger drops its secret; switching it back to `webhook` needs a rotate. Changing `auth` can drop it too: rotate after changing it, and point the sender at the new secret and scheme together.
 
-**`auth: hmac`** — the scheme a base's [inbound webhooks](bases/integrations.md#inbound-webhooks) use, so one signer works for both: the published SDK's `signRequest` ([bases/executors.md](bases/executors.md#the-sdk-and-the-wire)) produces exactly these headers.
+**`auth: hmac`** — a signature over the whole delivery. The published SDK's `signRequest` ([bases/executors.md](bases/executors.md)) produces exactly these headers.
 
 | Header | Value |
 |---|---|
@@ -381,11 +381,10 @@ automations:
 
 **Answers.** `200 { ok: true, duplicate: false }` when the delivery is accepted (its task opens moments later); `200 { ok: true, duplicate: true }` for a repeat, which runs nothing; `200 { ok: true, duplicate: false, stopped: true, reason: "inputs", errors: [{ path, message }] }` for a body that does not fit the automation's inputs (under [An Automation That Runs a Tool of Its Own](#an-automation-that-runs-a-tool-of-its-own)), which runs nothing and keeps nothing; `401` when it does not verify (a wrong or stale signature, a missing or wrong header, an id or key over 256 characters); `404` for a URL that takes no delivery (no such automation, not a webhook trigger, or no secret yet); `409` while the automation is disabled or unable to run, or paused, save that one that runs a tool of its own, sends a message to whom the delivery names, or has a conversation's agent answer it, keeps what comes while it is [paused](#enabling-pausing-and-run-now); `413` for a body over 64 KiB; `429` past a rate limit, with `Retry-After` in seconds; `500` or `503` when it could not be checked just now, which is worth retrying. An accepted delivery of an automation that opens a task for it runs only while the automation still may: one paused before its task opens is dropped, not run later. With a [gate](#gates), each accepted delivery's run asks it first: a run it skips opens no task, and one whose gate failed for a reason that may pass is asked again with the same body.
 
-**A base's trigger cannot start an automation.** A [base's webhook trigger](bases/integrations.md#triggers) takes no signing secret for a WayAI address, and sends no header of yours, so its delivery to an automation's URL is refused (`401`). To act on what changes in a base:
+**A base starts no automation by itself.** To act on what changes in a base:
 
-- **On a schedule**, an [automation with a source](#an-automation-that-runs-a-tool-of-its-own) whose Source is a base's tool that only reads, such as a query of the records still to handle. Each item is handled once, and its Step can write back to the base.
+- **On a schedule**, once WayAI opens a [Postgres base to automations](bases/people-outside.md#an-automation), an [automation with a source](#an-automation-that-runs-a-tool-of-its-own) whose Source is a base's tool that only reads, such as the records still to handle. Each item is handled once, and its Step can write back to the base.
 - **At once, from a conversation**, the agent that writes to the base also [starts the automation](#an-agent-that-starts-an-automation).
-- **At once, from anywhere else**, a service of your own receives the base's trigger, checks its signature, and sends its own signed delivery to the automation. When what the automation does fires that trigger again, stop the loop in that service: WayAI does not count it.
 
 **Limits.** A body of at most **64 KiB**; at most **60 accepted deliveries a minute per automation**, beyond a per-address limit on the URL. Each run is billed as a scheduled run of the same automation is — one operation per task opened, behind the org's operations quota.
 
@@ -449,7 +448,7 @@ On a **task hub**, a `run_agent` opens one task per item. `key` alone is enough,
     access_values: {}                   # required for tasks: what the source's read and each task may reach ({} reaches no value)
 ```
 
-- **What it takes:** a `schedule` trigger (its webhook's delivery can be the source of a chat hub's message or answer instead: [A Message to Who Paid](#a-message-to-who-paid-asaas), [An Agent That Answers an Event](#an-agent-that-answers-an-event)), at most every 15 minutes, the `none` target and no gate. Its source is one of its own tools that only reads: a web `GET`, or a base's tool that only reads. It holds no other tool. One page of the answer is read, and `max` goes up to 2,000 or the platform's lower limit, which the refusal names.
+- **What it takes:** a `schedule` trigger (its webhook's delivery can be the source of a chat hub's message or answer instead: [A Message to Who Paid](#a-message-to-who-paid-asaas), [An Agent That Answers an Event](#an-agent-that-answers-an-event)), at most every 15 minutes, the `none` target and no gate. Its source is one of its own tools that only reads: a web `GET`, or a base's tool that only reads. From a Postgres base it takes only the list of [a message to the people linked to a record](bases/people-outside.md#a-message-to-the-people-linked-to-a-record), once WayAI opens that. It holds no other tool. One page of the answer is read, and `max` goes up to 2,000 or the platform's lower limit, which the refusal names.
 - **Filter in the source, not in the automation.** Every item listed counts toward `max`, the ones handled before included. Past it the run is refused whole, never cut short: nothing is sent or opened, the page and the **Status** tab say so, and the next run reads again. So let the query answer only what is due now, not the whole table.
 - **A person is named in `contact` alone, and must be in the contact book.** The fields are tried in the order phone, email, instagram, account, and the message goes to the contact's own address, never to the item's. A person who is not among the contacts the hub sees is counted **Not in your contacts** and reached by nothing: import them first ([The Contact Book](#the-contact-book)). For tasks, a phone, an email or an Instagram in `key` or `data` is refused. For messages, keep them out of `key` too: the record keeps an open item's key as written. [Suppressions](#suppressions) and opt-outs hold here too, for tasks as for messages.
 - **Of a [Postgres base](bases/people-outside.md#a-message-to-the-people-linked-to-a-record)**, `contact` says who is linked to a record instead: `contact: { started: { patient: patient_id } }`. They need not be in the contact book.
@@ -539,7 +538,7 @@ automations:
     access_values: { region: { read: [BR], write: [BR] } }   # what its base calls reach; unset, every base call is refused
 ```
 
-- **Access set and access unset differ.** Without `access_values` (or `null`), every call it makes to a base is refused before it is sent. `access_values: {}` is set, to reach no value: its calls go through, and reach only record types that enforce no access rule. The app shows the two apart.
+- **Access set and access unset differ.** Without `access_values` (or `null`), every call it makes to a base is refused before it is sent. `access_values: {}` is set, to reach no value: its calls go through, and reach only tables that no dimension limits. The app shows the two apart.
 
 - **What it takes:** a task hub, a `schedule` or `webhook` trigger, the `none` target, no gate. The Source is one of its tools that only reads (a web `GET`, or a base's tool that only reads), a [program](#a-nightly-match-of-two-lists-a-program) it holds, or `delivery`. The Step is a web tool or a base's tool that writes ([Writing to a base](#writing-to-a-base)), or a [script](#script-steps) that calls several. A save names what does not fit: run `wayai push` and read its refusal.
 - **Its tools are its own.** It names no agent, and reaches nothing an agent holds. Changing `access_values` takes a hub admin.
@@ -741,28 +740,28 @@ wayai.rows('matches', (
 ```
 
 - **What the program must be:** one output, of type `rows`, no `response_format`, no `files`, and no required input: an automation gives it none. Its `reads` name the automation's own tools, each one that only reads (a web `GET`, or a base's tool that only reads) and that no Step or script of the automation calls too. A push refuses anything else, and a change to the program that no longer fits. It runs only as the Source, never as a Step or a gate. Both of WayAI's switches, for functions and for programs, must be on for the hub.
-- **It reads as the automation:** with its tools and its `access_values`, never a person's. Each list is read [whole or not at all](functions.md#files-and-lists-for-a-program): 100 pages each, 5 MB and 8 minutes for all of them. On a base that enforces access rules a record the automation may not read is not in the list, and nothing says so: a match can then say "no invoice" of one that is there. Give it access to all it compares.
+- **It reads as the automation:** with its tools and its `access_values`, never a person's. Each list is read [whole or not at all](functions.md#files-and-lists-for-a-program): 100 pages each, 5 MB and 8 minutes for all of them. A base's record that the automation may not read is not in the list, and nothing says so: a match can then say "no invoice" of one that is there. Give it access to all it compares.
 - **Its rows are items like any other:** at most 2,000, each with its own `key`; one already done is not sent again, and one whose values changed follows `on_change`. So give the same row for the same facts: leave out today's date and anything else that differs each night.
 - **Nothing is sent unless it gives its rows whole.** A list that could not be read, a program that failed, stopped itself (`wayai.stop`), took more than 60 seconds or gave rows that do not fit, or no place free (an organization runs 5 programs at once): the run ends and says why, and the next scheduled run tries again. **Run now** tries sooner. A start that was cut, or that could not check its access just then, is made again by itself 5 minutes later. A read refused its credentials holds the automation, as any Source's does.
 - **Anyone who can write what it reads can steer its rows.** A push warns where they reach a gate or a model, as with a web tool's list: have the system you write to check what it is told.
 - **On production,** a change to the program waits for a hub admin's approval, as a change of a tool does. A **test run** runs the program and shows what each row would send.
 - **Cost:** its reads and its own time are calls of the run, in its one bill; the start of its container is not counted.
-- **To write many records for one item,** the Step can be a base's `batch` tool, with a row that holds the list: `map: { operations: operations }`. The item is then done or refused as a whole.
+- **To write many records for one item,** let the base's tool take a `list` argument, with a row that holds the list: `map: { lines: lines }`. The item is then done or refused as a whole.
 
 ### Writing to a base
 
-The Step may be one of a base toolset's tools that writes (create, update, delete, a composite Action): each item is written to the base as the automation, with its `access_values` and no person. Name it under `tools: { mcp: [...] }` with its toolset connection, as the Source is; `map` gives the tool's arguments (`data`, and `id` to update one record).
+The Step may be a base's tool that writes: each item is written to the base as the automation, with its `access_values` and no person. A [Postgres base](bases/people-outside.md#an-automation) serves an automation only once WayAI opens that, on a preview hub, and gives it a role of its own in `access.yaml`. Name it under `tools: { mcp: [...] }` with its toolset connection, as the Source is; `map` gives the tool's arguments.
 
 ```yaml
     items: { from: delivery }                      # a webhook's body: [{ "order_id": "A-1", "fields": { ... } }, ...]
-    action: { type: run_tool, key: [order_id], tool: create_order, map: { data: fields } }
+    action: { type: run_tool, key: [order_id], tool: create_order, map: { order_id: order_id, fields: fields } }
     tools: { mcp: [{ name: create_order, connection: Orders }] }
     access_values: { region: { read: [BR], write: [BR] } }
 ```
 
-- **Each item is written once, even when an answer is lost.** Each write goes under the item's own key, which the base keeps for 30 days. A write whose answer was lost is sent again under that key, at most twice in the run, a minute apart: the base answers with the first write's receipt, or writes it once. Still unknown, it stops the run, and **Run open items again** sends it again under the same key within 29 days of its first send. A write the base takes no key for (a file tool, or a record type an outside source backs) is held after a lost answer, for a person. A base's tool takes no `list_lookup` and no `answers`.
-- **A refusal is the item's.** The base refusing the item (a field that does not validate, a record its access does not reach) leaves it refused; a busy base is waited for; a base refusing the automation itself holds it.
-- Another write tool of the same base is another record: changing the Step to it sends every item to it.
+- **Each item is written once, even when an answer is lost.** Each write goes under the item's own key, which the base keeps for 30 days. A write whose answer was lost is sent again under that key, at most twice in the run, a minute apart: the base answers with the first write's receipt, or writes it once. Still unknown, it stops the run, and **Run open items again** sends it again under the same key within 29 days of its first send. A write the base takes no key for (a knowledge base's file tool) is held after a lost answer, for a person. A base's tool takes no `list_lookup` and no `answers`.
+- **A refusal is the item's.** The base refusing the item (a value that breaks a rule, a record its role does not reach) leaves it refused; a busy base is waited for; a base refusing the automation itself holds it.
+- Another write tool of the same base counts as another write: changing the Step to it sends every item to it.
 
 ### More than one Step
 

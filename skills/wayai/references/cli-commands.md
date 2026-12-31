@@ -27,12 +27,11 @@ An index of the `wayai` commands: what each is for and when to reach for it. The
 **Keys and connections**
 - `wayai create-credential` · `update-credential` — an organization key, created or rotated by name.
 - `wayai set-connection-credential` — set one connection's credential directly, on a preview or a production hub ([connections.md](connections.md)).
-- `wayai bind-seed-connection` — bind a preview's eval seed connection to the base its evals seed, with no token ([evals.md](evals.md)).
 - `wayai bind-toolset-connection` — bind a preview's or production's Base Toolset connection to its base's toolset, with no token; a push lists the ones it left unbound ([connections.md](connections.md#base-toolset)).
 - `wayai bases bindings list` · `revoke` — a base's bindings: the hub and organization connections bound to it with no token, and cutting one off (an organization connection's cuts off every hub and app using it in that environment) ([connections.md](connections.md#base-toolset)). It also lists the indicators whose values the base computes ([indicators.md](bases/indicators.md)).
 - `wayai sync-skills` — after a push changed skills, sync them to the Anthropic and OpenAI connections.
 - `wayai sync-mcp` — re-discover an MCP or Base Toolset connection's tools when they changed; `--org-connection <id|name>` an organization's Base Toolset connection's, for every hub and app using it, and `--check` only reports what changed ([connections.md](connections.md#referencing-an-organization-connection)).
-- `wayai call-toolset-tool` — call one catalogued tool of a preview hub's bound Base Toolset connection as yourself, with no data token, to try a toolset you are building; it takes your own sign-in or an API token of yours, and the access binding the connection takes, held by that credential itself: hub write and org-wide `org:write` ([connections.md](connections.md#base-toolset)). Each call is for you alone, a token's for its owner, and reaches the records your own set reaches: the hub's values ∩ yours ([A person's kind](bases/access.md#a-persons-kind): an org member's are their org member values, so assign yourself some), with no agent's values; the base records a sign-in's writes as yours (`user:<your id>`) and a token's as that token (`token:<token id>`). The preview of a Postgres base takes no call as yourself: `--as <person>` calls a tool as somebody its `people.yaml` invents, with your own sign-in; one that changes records changes the preview's, and a tool an approval rule holds for agents is called only after you say yes, or with `--yes` ([postgres-bases.md](bases/postgres-bases.md#call-a-tool-as-an-invented-person)).
+- `wayai call-toolset-tool` — call one recorded tool of a preview hub's bound Base Toolset connection, to try it. On a Postgres base `--as <person>` calls it as somebody its `people.yaml` invents, with your own sign-in; a call that changes records changes the preview's, and a tool an approval rule holds for agents is called only after you say yes, or with `--yes` ([postgres-bases.md](bases/postgres-bases.md#call-a-tool-as-an-invented-person)). On a knowledge base it calls as yourself.
 - `wayai runner` — answers a person's own agents on their own Claude plan, on their computer, while it runs; `doctor`, `link`, `unlink` and `links` go with it. The person runs it themselves ([own-ai-plan.md](own-ai-plan.md)).
 
 **Hub config**
@@ -61,17 +60,19 @@ An index of the `wayai` commands: what each is for and when to reach for it. The
 
 **Organization data and people**
 - `wayai dimensions` — the organization's access dimensions and values ([bases/access.md](bases/access.md)).
-- `wayai access explain` — the access set a hub agent's toolset calls send for a person, and why.
+- `wayai access explain` — whom and which values a hub agent's calls of a base carry for a person, and why.
 - `wayai communities` — browser sign-in only: join links, the access list and tiers, stats, rooms, reading and posting, and a member's course reads ([communities.md](communities.md)).
 - `wayai contacts` — browser sign-in only: person links and the deny list ([bases/access.md](bases/access.md#person-links-and-the-deny-list)).
 - `wayai cases` — `cases connect` this machine's code agents to one case (browser sign-in only); working it is the `wayai-cases` skill in the case's clone, where the CLI uses your sign-in only for `login`, `logout` and `cases connect`. `cases type` creates a case type, inactive until a person turns it on in the web app, and holds one as files ([cases.md](cases.md#case-types-as-files)).
 
 **Reports** — `wayai report`: file a platform bug and follow up on it (`get`, `accept`, `contest`). Run `wayai alerts` first: a misbehaving hub is often a key or a connection, not a platform bug.
 
-**Bases — the Data surface** ([bases/README.md](bases/README.md) first). A base belongs to the organization and is a separate entity from a hub: never substitute one for the other. `wayai bases` manages bases themselves (create, previews, promote, rollback, promotions, delete, tokens, credentials, query, sql, import, batch, providers, and `connect`, `connection`, `stop`, `disconnect` and `reset` for a [Postgres base](bases/README.md#postgres-bases)); everything inside a base is its own namespace taking `--base <id>`: `records`, `record-types`, `relationships`, `relationship-types`, `query-relationships`, `files`, `file-types`, `attachments`, `toolsets`, `actions`, `triggers`, `inbound-webhooks`, `seed`.
-- `wayai publish` promotes a hub; `wayai bases promote` promotes a base.
-- `wayai use`/`unbind` keep one scope for hubs, bases, communities and case spaces (`wayai use bases/crm`); `wayai bases use`/`unbind` are deprecated aliases for the base axis alone.
-- `wayai records export` writes a record type's records as the NDJSON `wayai bases import run` loads: how records reach production, since a promotion carries config only. `wayai files pull|push` keeps a file type's files as a local folder, data not config, so it writes any base, production included ([bases/files.md](bases/files.md)).
+**Bases — the organization's records** ([bases/README.md](bases/README.md) first). A base belongs to the organization and is a separate entity from a hub: never substitute one for the other.
+- `wayai bases create <id> --name <name> --storage postgres` — a Postgres base and its preview, in the customer's Neon; `--host wayai` for one that WayAI hosts. `connect`, `connection`, `disconnect` and `stop` are its database, `reset` empties a preview and fills it anew, `promote --dry-run` rehearses a change of production.
+- `wayai pull` · `push bases/<base>` — a base's files: tables, access, tools, tests ([postgres-bases.md](bases/postgres-bases.md#push-pull-and-reset)).
+- `wayai files pull` · `push` — a file type of a knowledge base as a local folder. Documents are data, so it writes any base, production included ([bases/files.md](bases/files.md)). `wayai file-types` and `wayai toolsets` hold its configuration, and `wayai bases promote` takes it to production.
+- `wayai use`/`unbind` keep one scope for hubs, bases, communities and case spaces (`wayai use bases/sales--dev`).
+- `wayai records`, `record-types`, `relationships`, `actions`, `triggers`, `seed` and the like belong to a base of the [earlier form](bases/README.md#a-base-of-the-earlier-form): `--help` explains them. A Postgres base refuses them.
 
 ## Asking about an update
 

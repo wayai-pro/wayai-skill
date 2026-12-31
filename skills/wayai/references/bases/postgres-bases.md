@@ -1,13 +1,13 @@
 # Build a Postgres base
 
-Open this to build a base whose records live in the customer's own Postgres on Neon, or in one that WayAI hosts: its
-tables, who may see and do what, and the tools an agent calls. You need to know SQL. What a Postgres base is, how it is created and
-connected, and which calls WayAI serves: [README.md](README.md#postgres-bases).
+Open this to build a base: its tables, who may see and do what, and the tools an agent calls. You need to know SQL. The
+records are kept in the customer's own Neon project or in a database that WayAI hosts, and this guide is for both:
+[which one to take](README.md#which-one-do-i-take). Which calls WayAI serves: [README.md](README.md#postgres-bases).
 
 ## Table of Contents
 - [What works today](#what-works-today)
-- [When WayAI hosts the database](#when-wayai-hosts-the-database)
 - [From nothing to an agent that answers](#from-nothing-to-an-agent-that-answers)
+- [When WayAI hosts the database](#when-wayai-hosts-the-database)
 - [A complete example](#a-complete-example)
 - [Push, pull and reset](#push-pull-and-reset)
 - [Rehearse a change of production](#rehearse-a-change-of-production)
@@ -32,46 +32,6 @@ connected, and which calls WayAI serves: [README.md](README.md#postgres-bases).
   [`test_person`](../evals.md#play-an-invented-person-of-a-postgres-base-test_person). Prove each tool first with its examples, and
   [call it by hand as an invented person](#call-a-tool-as-an-invented-person).
 
-## When WayAI hosts the database
-
-The quickest way to try a Postgres base: no Neon account, no login, nothing to pay at Neon. **Only where WayAI has turned it on for the organization**: elsewhere
-`create` refuses it. **Only the preview works today, with invented records**: never put a real person's data in it. It needs `@wayai/cli` 0.3.589
-or later (`wayai --version`; `wayai update` on the person's yes).
-
-**The whole way, with one agent of one preview hub.** The numbers are the steps [below](#from-nothing-to-an-agent-that-answers), which say more of each:
-
-```bash
-wayai bases create sales --name "Sales" --storage postgres --host wayai   # 1. makes sales, and its preview sales--dev, connected
-wayai bases connection sales--dev                                         #    says so. Not connected? wayai bases connect sales--dev
-# 2, 3. In the web app: the organization teams, and the hub's values (step 3: without them a change can be refused)
-# 4. In the preview hub's files: a Base Toolset connection with the toolset `tools` and the base sales--dev. Then:
-wayai push hubs/<hub>
-wayai bind-toolset-connection --hub <hub> --connection "<name>"
-# 5. Write wayai-ws/bases/sales--dev/, with `host: wayai` under `storage: postgres` in base.yaml
-wayai push bases/sales--dev --dry-run                                     # 6. shows everything, publishes nothing
-wayai push bases/sales--dev --yes                                         #    after the person's yes
-wayai bases reset sales--dev --yes                                        #    after another yes: loads seed.sql
-wayai sync-mcp --hub <hub> --connection "<name>"                          # 7. reads the tools. Give them to the agent, push the hub, sync again
-wayai call-toolset-tool --hub <hub> --connection "<name>" --tool <tool> --args '{}' --as <person of people.yaml>
-# 8. Ask the agent in the WayAI app, in a conversation where nobody else has written
-```
-
-**The same as at Neon:** the files, tools and examples, push, pull, reset, calls by hand, agents, evals and pages (where WayAI has opened them).
-**What differs:**
-
-| | A base that WayAI hosts |
-|---|---|
-| Neon, and the logins | None. In the table below, the rows about Neon fall away. Never run `connect` with `--neon`, `--login-stdin` or `--for-changes` |
-| `base.yaml` | Also says `host: wayai`; `wayai pull` writes it. The host never changes: to move to Neon, make another base |
-| Looking into the database | Nobody can, not even its owner. Read and change records with the base's tools, called [as an invented person](#call-a-tool-as-an-invented-person) |
-| Extensions | None, not even those that a base in your own Postgres may have. A file that needs one (`citext`, `pg_trgm`, `btree_gist`, …) is refused |
-| How long a push may work | About 35 seconds; one that takes more is undone whole. Start with a few tables |
-| Calls while a push or a dry run works | Told to try again. An agent's call and a call by hand are told so at once; a page's call first tries again by itself for about 3 seconds |
-| Many people at once | The base answers one call after another. A few wait their turn; more are told to try again |
-| The version's number | May jump, say from 1 to 34, when the base was at rest between two pushes. Nothing is missing |
-| Disconnecting | It cannot be. [Deleting it](README.md#a-postgres-base-that-wayai-hosts) can keep its records or end them for good |
-| **Not there yet** | Its production base: it cannot be connected, so nothing said here of production works for it |
-
 ## From nothing to an agent that answers
 
 **A person who never opens a terminal can build a base with a coding agent beside them.** The agent installs the
@@ -84,6 +44,7 @@ Some things only the person does, and the agent stops and asks for them:
 | Make an account at Neon (neon.com), and approve its sign-in in the browser, after the agent runs `neon login` | Step 1, at Neon |
 | Say yes to what the database may cost, after the agent has told what `--neon --dry-run` says | Step 1, at Neon |
 | Decide who is on which team and who holds which value, and set it in the web app | Steps 2 and 3 |
+| Say yes to publishing the hub once, and pick a plan when it needs a paid one | Step 3 |
 | Say yes to a push, after the agent has told what it changes, what it deletes and who may do what | Step 6 |
 | Say yes to a reset, after the agent has told that every record of the preview is deleted | Step 6 |
 | Ask the finished agent something in the WayAI app, and judge the answer | Step 8 |
@@ -93,7 +54,11 @@ Some things only the person does, and the agent stops and asks for them:
 **The agent adds `--yes` only after the person said yes to that very step**, and never asks for a password, a
 connection string or a key: no step needs one in the chat.
 
-1. **Make the base and its database.** This is the way at Neon; when WayAI hosts it, it is [one command](#when-wayai-hosts-the-database).
+**Begin with a hub and its agent** ([first-time-setup.md](../first-time-setup.md)): the base's files name them.
+
+1. **Make the base and its database**, in one of the two places. The place never changes.
+
+   **In the customer's own Neon project:**
    ```bash
    wayai bases create sales --name "Sales" --storage postgres    # makes sales, and its preview sales--dev
    npm install -g neon                                           # Neon's own command line
@@ -105,14 +70,26 @@ connection string or a key: no step needs one in the chat.
    **Keep the database in US East** (`us-east-1`, the default), where WayAI runs, for people in Brazil too. Add
    `--region sa-east-1` (São Paulo) only when the records must be stored in Brazil: each action then takes a little
    longer. The region can never be changed.
+
+   **Hosted by WayAI**, only where WayAI has turned that on for the organization, with `@wayai/cli` 0.3.589 or later
+   (`wayai --version`; `wayai update` on the person's yes):
+   ```bash
+   wayai bases create sales --name "Sales" --storage postgres --host wayai   # makes sales and sales--dev, and connects sales--dev
+   ```
+   No account, no login and no question about cost.
+
+   In both, `wayai bases connection sales--dev` says whether the preview is connected. **From here on every step is the same.**
 2. **Make the organization teams** that `access.yaml` names, in the web app: Organization settings → Teams.
    A role is given to a team, never to one person: for one person, make a team of one.
+   **Somebody who is not a member of the organization needs one step more**, or the base takes them for a customer and refuses
+   them: offer the team to **Production and preview hubs**, and link a team of the hub to it
+   ([organization teams](../hub-and-agent-yaml.md#organization-teams)).
 3. **Make the dimensions** your tables are limited by, if any (`wayai dimensions create region --label Region`,
    then `wayai dimensions add-value region south --label South`). Who holds which value is set in the web app,
    for people and for the hub ([access.md](access.md#assigning-values)).
    **Give the hub its values too, to read and to write.** Without a value to write, changes are refused, whoever asks: an organization
    admin does it under Settings → Organization → Access → Hubs → **Hub values**, on the **production** hub, whose values its
-   preview uses. A preview hub that was never published has none, so publish it once first.
+   preview uses. **A preview hub that was never published has none, and its changes are refused: publish it once**, on the person's yes.
    This matters **even when no table here uses the dimension**: a hub that holds only some values of `region`, or may
    only read them, is refused in a table without a column `region`. Give it every value of that dimension, to read and to write.
 4. **Bind the hub before you push.** Give the preview hub a **Base Toolset** connection with the toolset
@@ -121,7 +98,8 @@ connection string or a key: no step needs one in the chat.
    hubs that are bound to the base, and an agent it does not name is refused every call. Name the agent "CRM assistant"
    of the hub "Sales" as `sales/crm-assistant`, or by its exact name, `CRM assistant`. The name of its file alone,
    `crm-assistant`, is neither: a push refuses it and lists the names that can be written.
-5. **Write the files** into `wayai-ws/bases/sales--dev/`: start from [the example](#a-complete-example).
+5. **Write the files** into `wayai-ws/bases/sales--dev/`: start from [the example](#a-complete-example). When WayAI hosts the
+   base, `base.yaml` has one line more: `host: wayai`.
 6. **Publish them, and fill the preview with your invented records.**
    ```bash
    wayai push bases/sales--dev --dry-run    # shows everything, publishes nothing
@@ -130,17 +108,34 @@ connection string or a key: no step needs one in the chat.
    ```
 7. **Give the agent the tools.** `wayai sync-mcp --hub <hub> --connection "<name>"` reads the published
    tools; read what it warns about. Assign them to the agent with `keep_in_history: true`
-   ([why](#instructions-for-the-agent)), push the hub, and sync once more. Then
+   ([how](../connections.md#base-toolset), [why](#instructions-for-the-agent)), push the hub, and sync once more. Then
    [call each tool by hand](#call-a-tool-as-an-invented-person), as each person of `people.yaml`, and
    read the answers: an example proves that a call works, not what it answers.
 8. **Ask the agent in the WayAI app**, signed in as somebody on one of the teams. If an answer lacks something,
-   `wayai access explain --hub <hub> --agent <agent> --user <user>` says what the base knows of that person.
+   `wayai access explain --hub <hub> --agent <agent_id> --user <user_id>` says what the base knows of that person.
+
+## When WayAI hosts the database
+
+The files, the tools, their examples, push, pull, reset, calls by hand, agents, evals and pages (where WayAI has opened them) are the same as at
+Neon. This differs:
+
+| | A base that WayAI hosts |
+|---|---|
+| Neon, and the logins | None. Never run `connect` with `--neon`, `--login-stdin` or `--for-changes` |
+| `base.yaml` | Also says `host: wayai`; `wayai pull` writes it. The host never changes: to move to Neon, make another base |
+| Looking into the database | Nobody can, not even its owner. Read and change records with the base's tools, called [as an invented person](#call-a-tool-as-an-invented-person) |
+| Extensions | None, not even those that a base in your own Postgres may have. A file that needs one (`citext`, `pg_trgm`, `btree_gist`, …) is refused |
+| How long a push may work | About 35 seconds; one that takes more is undone whole. Start with a few tables |
+| Calls while a push or a dry run works | Told to try again. An agent's call and a page's first try again by themselves for up to 25 seconds (a page's call that a person approved, for about 3); a list and an automation's Step wait and go on, while an automation whose Source is read just then ends its run with nothing sent. A call by hand is told so at once |
+| The version's number | May jump, say from 1 to 34, when the base was at rest between two pushes. Nothing is missing |
+| **Not there yet** | Its production base: it cannot be connected, so nothing said here of production works for it |
 
 ## A complete example
 
 A small sales base: a rep sees and changes their own deals, a manager those of the regions they hold, and a
 customer sees their own. Every file of it is here. Copy them into the folder of your base, then write your own
-teams and your own agent into `access.yaml`, `people.yaml` and `examples/`.
+teams and your own agent into `access.yaml`, `people.yaml` and `examples/`. Its role `customer` is for a trial with invented
+people: for real ones, write [links](people-outside.md#the-idea) instead.
 
 `base.yaml`
 
