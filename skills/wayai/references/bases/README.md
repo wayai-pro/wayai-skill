@@ -204,7 +204,7 @@ export` and `wayai bases import run` ([records.md](records.md#bulk-import)).
 ## Postgres bases
 
 A base keeps its records in WayAI (a **built-in base**, the default) or in the customer's own Postgres on
-Neon (a **Postgres base**), only where WayAI has turned that on for the organization: elsewhere a create
+Neon (a **Postgres base**), or in a Postgres that WayAI hosts for it ([below](#a-postgres-base-that-wayai-hosts)), each only where WayAI has turned that on for the organization: elsewhere a create
 and a connect are refused. **It is an early preview: work with invented data until WayAI has also opened [production bases](#a-production-base) for the organization.** It can be created and its
 preview connected, its tables, access and tools are published from files, and an agent of a hub can call
 its tools, those that change records too. **To build one, read [postgres-bases.md](postgres-bases.md)**: it goes from nothing to an
@@ -285,7 +285,22 @@ wayai bases disconnect <base-id>--dev [-y]    # cuts it off and erases the login
   calls, files and attachments, imports, triggers, webhooks, stored credentials, seed fixtures, indicators and promotions.
 - **Delete** keeps the login of a connected base unless it purges, and says so: run `wayai bases disconnect`
   to erase it, before the delete or after. A base that is brought back is not connected, and its login is
-  erased: connect it again. Disconnecting a production base takes one of its admins.
+  erased: connect it again. (One that [WayAI hosts](#a-postgres-base-that-wayai-hosts) keeps its records and its connection.) Disconnecting a production base takes one of its admins.
+
+### A Postgres base that WayAI hosts
+
+Where WayAI has turned it on for the organization, WayAI can host the Postgres itself: no Neon account, no login.
+It is **for invented data only**, and only its preview can be used: its production base cannot be connected yet.
+
+```bash
+wayai bases create sales --name "Sales" --storage postgres --host wayai   # makes sales and its preview sales--dev, which is ready
+```
+
+- Go on as with any Postgres base from [its files and its hub](postgres-bases.md) on: there is no database to make.
+- Its `base.yaml` also says `host: wayai`. Files that say so are refused by a base in your own Postgres.
+- If the command says that the preview is not connected, run `wayai bases connect sales--dev`, which asks for nothing.
+- It cannot be disconnected. A delete without `--purge` keeps its records, and bringing it back brings them back;
+  a delete with `--purge` deletes them for good.
 
 ### A production base
 
