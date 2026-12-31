@@ -12,7 +12,7 @@ An organization can also hold pages outside any hub, grouped in **apps**: [Apps]
 
 ## Table of Contents
 - [Folder Layout](#folder-layout)
-- [The Manifest](#the-manifest)
+- [The Manifest](#the-manifest): [MCP Server Tools](#mcp-server-tools), [A Page Over a Postgres Base](#a-page-over-a-postgres-base)
 - [Who Sees a Team Page](#who-sees-a-team-page)
 - [User Pages](#user-pages)
 - [Page Cards](#page-cards)
@@ -162,6 +162,63 @@ A `credential: viewer` tool calls the other system as the person using the page,
 
 - **WayAI shows the way to connect, never the page.** On web, when the page opens with a `viewer` connection they are not connected to, or a call answers one of the first three codes, WayAI checks the person's own state and, when they can act, shows a bar under the page's top bar, outside the page, naming the system, with a button that opens Your connections at that connection in a new tab. Once they come back to the page's tab, the bar goes, and the page hears `connected: true` in a `host-context-changed` notification: call again then, or when the person asks. The mobile app shows a line saying to connect on the web, and starts no sign-in. A page cannot open a sign-in, and must not send people a link of its own.
 - **`connected` is a yes or no**, as the page opened (and on web as WayAI checks it since): never why not, or which account. It grants nothing: every call is decided again.
+
+### A Page Over a Postgres Base
+
+A page of a hub or of an [app](#apps) can call the tools of a [Postgres base](bases/postgres-bases.md), once WayAI has opened that for it. It writes the same `tools:` lines and makes the same `tools/call`. What each person reaches is said in the base's `access.yaml`, never by the page.
+
+**Give the page a line under `apps`**, by its hub or its app, and its slug. It has only the tools of that line, and a page with no line has none:
+
+```yaml
+apps:
+  clinic/desk: { tools: [find_patients, day_list, book_visit] }                       # a team page: no `serves`
+  clinic/my-visits: { tools: [my_visits, book_visit], serves: [patient, parent] }     # a user page
+  front-desk/agenda: { tools: [day_list, book_visit] }                                # a page of the app "Front desk"
+```
+
+| Who looks | What they reach |
+|---|---|
+| A person of the hub's team, on a team page | What their teams' roles see, by the tools of the page's line |
+| The same, with the page opened over a conversation (on web) | The same, nothing more. A tool that registers somebody new makes the record of that conversation's end user. While WayAI cannot prove who that is, such a tool says so |
+| A member of the organization, on a page of an app | The same as on a team page. On a page without `team_writes: true`, a team's member only reads ([Apps](#apps)) |
+| A person using a user page | Only the records that are theirs ([people outside your staff](bases/people-outside.md)). So does somebody of the team who opens it |
+
+- **The person is who is signed in, in their own session of the WayAI app.** An API token, an MCP client and a session WayAI's staff open as the person get nothing. A `wayai login` sign-in, `wayai page check` included, is served as that person on a preview, never on production. A name, an email or an id in the arguments changes nothing of who is asking.
+- **A user page opens only for people who were given access to the hub** (*Who sees one*, [User Pages](#user-pages)). Members of the organization see none.
+- **An answer comes as `{ "data": … }`**, with what the tool answered under `data`.
+- **A change is made once.** WayAI names each press, so the same call made again after a lost answer is the same change. A second press after an answer is a new one: turn the button off while a call is open.
+- **A base answers a few calls at the same moment.** A page's call beyond those waits up to about 3 seconds for its turn, then says to try again. Open with few reads, best one that brings what the first view needs.
+- **An approval rule can hold a change** ([When a Call Waits for Approval](#when-a-call-waits-for-approval)). Before it is sent, WayAI looks again at what the person may do. If they left the team, or the conversation has another end user by then, it is not sent, and the request and the page say so.
+- **Not yet:** a file: a tool that takes one is refused.
+
+**A page of an app** has four rules more:
+
+- **The app reaches the base through an [organization connection](#an-apps-connections)** of the Base Toolset kind, toolset `tools`, that an organization admin binds to the base in the web app, for the preview and for production, then syncs. Such a connection is for apps alone: a hub binds the base itself, with a connection of its own. One that a hub uses cannot be bound to a Postgres base.
+- **One line serves the preview and production.** Write it from the day the app exists: a promotion asks for no new push of the base. An app deleted and made again is another app, whose pages have nothing until the base is pushed again. A line that matches no page is refused at the push, which lists the names you can write.
+- **Publish the base first, then the app.** A promotion is refused, changing nothing, while production's base lacks a tool that a page uses, or has it with other arguments. A publish of the base that would take away a tool that a page of a published app uses is refused too.
+- **A tool that waits for an approval is refused, not held.** An app has nobody to ask. When a hub that the app [declares](#apps) has an approval rule for the tool, each call of it from the app's pages is refused, and `wayai app diff` and `wayai app push` say so before. So is a change whose rule there names another base than the app's: a rule keeps its base when a connection moves, so put it on the new one, or remove it. A promotion takes the declared hubs as they are: a preview hub that production's app declares keeps its rules' force there. Only declared hubs are asked: a rule of any other hub does not stop an app, and one that declares no hub is stopped by none, which `wayai app diff` says too.
+
+A refusal has `isError: true`, a text for the person, and sometimes a `structuredContent.code`:
+
+| `code` | What it means | What to do |
+|---|---|---|
+| `CHANGE_UNKNOWN` | Nobody knows yet whether the change was made | Say so, keep what the person typed, and offer "Check". It makes **the same call with the same arguments**: WayAI then finds the first one, or makes it now, and never both. When the text says to look at the records first, show them, and the text: it says how to go on. After a reload of the page, read the records first |
+| `WHICH_ROLE` | The person can do this in more than one role. `roles` lists them | Ask which, and make the call again with `_meta: { "wayai/as": "<role>" }`. Only a role of that list is taken, and a call that waits for an approval takes none |
+
+After such a check the answer can be `{ "done": true, "note": … }`, without `data`: the change was made the first time, and what the tool answered then is not given again. Read the records.
+
+```js
+async function book(slot, role) {
+  const result = await request('tools/call', { name: 'book_visit', arguments: { slot }, ...(role && { _meta: { 'wayai/as': role } }) });
+  const said = result.structuredContent || {};
+  if (said.code === 'WHICH_ROLE') return askRole(said.roles, (chosen) => book(slot, chosen));
+  if (said.code === 'CHANGE_UNKNOWN') return offerCheck(result.content[0].text, () => book(slot, role));
+  if (result.isError) return showError(result.content[0].text);
+  return loadVisits();   // read again: also right for `done: true`
+}
+```
+
+[Live Refresh](#live-refresh) works as for any base, with one difference: a change made in the database itself, outside WayAI, raises nothing.
 
 ## Who Sees a Team Page
 
@@ -340,7 +397,7 @@ wayai app publish finance-dashboards   # shows the list, then asks
 - **`create`** run again with the same name answers the app you already made, never a second one. `wayai app rename <app> "<new name>"` renames both sides; the folder keeps its name.
 - **`status`** changes nothing. It shows each side's pages, the teams that open it, its organization connections by name and the hubs it reads; never an address, a credential or a person's email.
 
-- **`diff` and `push`** take the folder or the app's id; with none, the folder you are in, or the only app folder. The platform decides what changes: pages created (`+`), changed (`~`, with the fields, `html` among them) and deleted (`-`), and each page it refuses (`!`), which a push writes none of, keeping the page the app holds. A `(warning)` line, about a site in [`link_hosts`](#opening-an-external-link), stops nothing. A push with refusals or failures exits 1.
+- **`diff` and `push`** take the folder or the app's id; with none, the folder you are in, or the only app folder. The platform decides what changes: pages created (`+`), changed (`~`, with the fields, `html` among them) and deleted (`-`), and each page it refuses (`!`), which a push writes none of, keeping the page the app holds. A `(warning)` line stops nothing: it is about a site in [`link_hosts`](#opening-an-external-link), or about a tool of a Postgres base that an [approval rule](#a-page-over-a-postgres-base) makes every call of refused, or that none stops. A push with refusals or failures exits 1.
 - **`pull`** writes the preview's pages, removing `page.yaml` and `index.html` of a page the app no longer holds. When the folder's pages differ from the preview's, it lists the differences and asks first; `-y` skips the question.
 - **Access.** `list`, `pull` and `diff` take read access to the organization, the others its write access. `create`, `push` and `publish` ask a sign-in for a two-step code (`wayai 2fa verify`) when you or the organization turned two-step verification on. Your browser sign-in or an API token with those grants works, but `create`, `rename` and `wayai page check --app` take your browser sign-in only, and a token's `status` and `publish` name teams and hubs by id and show no organization connections.
 
@@ -754,8 +811,9 @@ in `structuredContent`. It is an error because nothing was done: a page that kno
 | `approved` | `refused` | Approved, but the tool refused it |
 | `approved` | `stopped` | Approved, but not sent: the person, the page or the setup changed first |
 | `approved` | `unknown` | Whether it was done is not known: ask someone to check, never send it again by itself |
-| `declined`, `expired`, `closed`, `withdrawn` | `null` | Not approved, and nothing was sent: the person may ask again |
+| `declined`, `expired`, `closed`, `withdrawn` | `null` | Not approved, and nothing was sent: the person may ask again. With `sent_before`, see below |
 
+- **`"sent_before": true` beside them,** in the answer and in `wayai.heldCalls`: the call was made again after `CHANGE_UNKNOWN` or a lost answer, on a [Postgres base](#a-page-over-a-postgres-base), and the first try may have been made. Say so too. If it is then not approved, do not say that nothing was sent: read the records. Once it is `done`, the next same call is answered that it was made, and only the one after is a new one.
 - **Its answer is not kept.** WayAI sends the call after the page was answered, so the page never gets the tool's result, only `run_outcome`: read the record again. Nor is its `notify` note written: the agent is told nothing of a call sent after an approval. A rule should hold tools that change something, never one a page reads with as it opens.
 - **Show WayAI's own card:** `wayai/open-approval` with `{ approvalRequestId }` opens the request over a **team page**, on web: the call as it was held, and **Approve** and **Decline** for a person who may decide it. A viewer on the rule's team may approve their own call there, without leaving the page. WayAI draws the card outside the page and takes the decision itself: the page cannot draw it, read it, cover it or answer it, and is answered empty when it closes. The card takes no decision for a moment after it opens or changes.
   - Send it on the person's click, tap or key press in the page, never as the page loads: refused otherwise with `APPROVAL_NO_CLICK`. For 6 seconds after a card closes the next is refused (`APPROVAL_COOLDOWN`), and while another of WayAI's dialogs is open (`CONFIRMATION_PENDING`).
@@ -847,6 +905,7 @@ A base's `create` tool called with the `external_id` of a record that already ex
 A page that needs a whole list before it can draw (the plans of a coverage grid, the options of a picker, a price table) reads it in one call, never by walking a cursor-paged tool page after page. Each call is a round trip of its own, and one call against the [Limits](#limits): a list read 100 rows at a time waits for each page in turn, before the page can draw.
 
 - **Give it its own `list` Action without `expose_cursor`**, with `default_limit` at or above the list's size, at most 1000 ([Machinery params](bases/toolsets.md#machinery-params-hidden-by-default-expose_--default_)), and `default_fields` naming only the fields the page shows. Call it once, as the page starts, and draw from the answer's `data`.
+- **Ask for the page's main data at the same time**, not after the lists: start every read that does not need another's answer together, and draw what the person came for as soon as its own reads answer. A list that only fills a picker or a form never holds the page back.
 - **Its answer is never cut by size**, as a cursor page is at 256 KiB: it holds every matching row up to `default_limit`, carried twice (as `structuredContent` and as text). `wayai page check` reports its time and size.
 - **When the list outgrows it**, the answer holds `default_limit` rows and says so: `truncated: true` and a `truncation_note` beside `data`. Check `truncated`, and say on the page that the list is incomplete; never show a cut list as the whole one. Then narrow it with a filter.
 - **A list that can pass 1000 rows, or one the person scrolls** and loads more of as they reach its end, is a long list: read it a page at a time ([Showing a Long List](#showing-a-long-list)).
@@ -1139,15 +1198,15 @@ function onContextChanged(changed) {   // each host-context-changed's params
   // `wayai` arrives whole whenever any of its fields changes (a theme switch too), so compare.
   if (changed.wayai && changed.wayai.refresh !== refresh) {
     refresh = changed.wayai.refresh;
-    loadAthletes();   // the same tools/call reads the page made when it opened
+    loadAthletes();   // the reads behind what is on screen
   }
 }
 ```
 
 - **What raises it on a team page:** a change in a base that one of the page's Base Toolset connections reaches, in that connection's environment, and the app's live connection coming back after a drop. Changes made while the connection was down are not replayed; the raise on its return stands for them.
-- **It is a hint, and it can be wrong both ways.** It says that something in those bases may have changed, never what. It rises for changes your page does not show. It can also miss one: when a base changes several times within about 5 seconds, only the first change may raise it. So read again after your page's own writes instead of waiting for it, and treat what your tool calls answer as the truth.
+- **It is a hint, and it can be wrong both ways.** It says that something in those bases may have changed, never what. It rises for changes your page does not show. It can also miss one: when a base changes several times within about 5 seconds, only the first change may raise it (on a [Postgres base](#a-page-over-a-postgres-base) the last one does too). So read again after your page's own writes instead of waiting for it, and treat what your tool calls answer as the truth.
 - **It rises at most once until your page reads.** After a raise, WayAI raises it again only once a tool call your page makes has been answered, then once for every change since. While the page is hidden (another browser tab is in front, or the mobile app is in the background), it does not rise; it rises once when the page is shown again.
-- **Every read counts toward the call limits** ([Limits](#limits)). Read again only what the page shows.
+- **Every read counts toward the call limits** ([Limits](#limits)). Read again only what the page shows, start those reads together, and keep what is drawn on screen until they answer.
 - **On a user page it rises only when the person comes back.** A change signal does not say whose record changed, so a user page never hears of changes in the base, which would tell a user of other users' activity. Its `wayai.refresh` rises when the person comes back to it, at most once until the page reads, as above: on web, when the app's browser tab is shown again after it was hidden; in the mobile app, when the app comes back from the background, or the conversation's screen is shown again with the page open. Read again then, after the page's own writes, and when the viewer asks.
 - **Where it does not exist:** on a team page in a mobile app not yet updated to it, which never raises `wayai.refresh`, so a page still works without it.
 
@@ -1543,6 +1602,7 @@ Write each refusal of [a tool call](#writing-a-page-as-an-mcp-apps-view) for the
 | `isError` with `PAGE_USER_UNAVAILABLE` | A user page: it is not available to this viewer's account ([User Pages](#user-pages)). On web and in the mobile app the host replaces the page with that message, so the page needs no state of its own for it |
 | `isError` with `NOT_FOUND` | In your words, that the page or what it shows is not available. The result's text says which: `Page not found` (no longer offered to this viewer) or `Page tool not found` (the page called a tool its `page.yaml` does not list) |
 | `isError` with `VALIDATION_ERROR` | The tool refused the arguments: point at the field, with the result's text |
+| `isError` with `CHANGE_UNKNOWN` or `WHICH_ROLE` | A [Postgres base](#a-page-over-a-postgres-base)'s: not known whether the change was made, or which role is meant |
 | `isError` with no `structuredContent` | The tool's own refusal: show its text |
 | A JSON-RPC error with `data.code` `TOOL_CALL_DECLINED` | The viewer cancelled [the host's confirmation](#writing-a-page-as-an-mcp-apps-view): nothing was sent. Leave the page as it was, with no error, and never re-send the call |
 | A JSON-RPC error with `data.code` `CONFIRMATION_PENDING` | Another call, or a file the page asked to save, is waiting for the viewer's confirmation (in the mobile app, a file until its share sheet or folder picker closes), or a base's PDF is open, in WayAI's viewer or on Android in another app: nothing was sent. Disable the action while a call or an export runs |

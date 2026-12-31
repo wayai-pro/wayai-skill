@@ -19,8 +19,10 @@ push refuses. Read the guide of Postgres bases first.
 ## What works today
 
 - **You can push the files below to a preview**, and the examples of the push run as such people.
-- No real person can be connected to a record yet, and no page can call a tool of a Postgres base.
-- An automation of a preview hub can, once WayAI opens it: [An automation](#an-automation). Until then its calls are refused, and nothing is sent.
+- **A hub's page can call the tools of a Postgres base**, once WayAI opens it: [A page over a Postgres base](../pages.md#a-page-over-a-postgres-base). Until then its calls are refused, and nothing is sent. A page of an organization's app can too, for members of the organization only: nobody from outside opens one.
+- **A page connects real people.** Whoever registers through a page, or is registered by your team from a page over
+  their conversation, is connected to the new record. Your team cannot yet connect a person to a record that was there before.
+- **An automation of a preview hub can call them too**, once WayAI opens it: [An automation](#an-automation). Until then its calls are refused, and nothing is sent.
   The same goes for [an agent that works alone](#an-agent-that-works-alone).
 - **An eval can play them**, somebody new too: name one as the scenario's
   [`test_person`](../evals.md#play-an-invented-person-of-a-postgres-base-test_person).
@@ -235,8 +237,9 @@ The other tools are ordinary ones, as in [the sales base](postgres-bases.md#a-co
   reads, and their role has it. Leave both out where people only make their own records.
 - `start: 4` lets a person make up to four records of this word for themself. **Without `start` only your team makes them.**
   The role sees and changes the table of the cards with `{ started: … }`. A card that a team set aside counts too.
-- For later, when WayAI connects people: `more_people` (`admin`, or `team`: who adds a second account to a
-  card), `rest_after` (`400 days`: a link rests when the account was silent for so long), `checks` (`desk`, `call_back`,
+- `rest_after` (`400 days`) lets a link rest when the account was silent for so long: the person then reaches nothing by it
+  until an admin of the base wakes it. Leave it out, and no link rests for silence.
+- For later, when your team connects people: `more_people` (`admin`, or `team`: who adds a second account to a card), `checks` (`desk`, `call_back`,
   `write_back`, `chat`: how a team may check who somebody is), `unseen: at_once` (see the next line).
 - On its first day a link that a team made opens only the tables that the team's role sees **whole**: `all`, or `parent` of
   such a table. A teacher who sees their own marks cannot open those of other teachers at once. With `unseen: at_once`
@@ -370,7 +373,33 @@ started, only what they reach too.
   made before the connection was bound to another base, waits for a person: look at the records.
 - An approval rule holds its calls as any other tool's.
 - A script that calls the automation's tools cannot use a Postgres base yet: each such call is refused, a read too, and nothing is sent. Use a tool Step.
-- An automation that sends messages or opens tasks for a list of people cannot read that list from a Postgres base yet.
+- An automation that opens tasks for a list cannot read that list from a Postgres base yet. One that sends messages can, as below.
+
+### A message to the people linked to a record
+
+A tool lists tomorrow's visits, and the patient of each gets a reminder on WhatsApp. The automation names no phone. It says which
+field holds the patient's id, and WayAI writes to whoever is linked to that record:
+
+```yaml
+    items:
+      from: visits_tomorrow              # a tool of the base that only reads
+      path: data
+      contact: { started: { patient: patient_id } }  # a word of `links`, and the item's field with that record's id
+      key: [visit_id]                    # one message for each visit; without it, one for each patient
+      max: 200
+      variables: { "1": item.day }
+    action: { type: send_message, channel: whatsapp, connection: WhatsApp Main, template: visit_reminder }
+```
+
+- **`started`** reaches everybody whose link to the record stands: people whose record was started for them in a talk or by themselves, and those your team checked. A link that ended or rests (`rest_after`) does not count.
+- **`linked`** reaches only those whose link your team checked. It is for later: teams cannot connect people yet, so today it reaches nobody.
+- **It writes only to people who have a WhatsApp conversation with this hub.** Everybody linked to the record gets the message, once for each item.
+- **Who gets nothing** is counted on the run: **No linked person**, **Link not checked by the team**, **Not known to this hub**.
+  In an older hub, **Not known to this hub** can be many: people whose last message is old may count there too. Once they write again, the next run reaches them.
+- **The link is looked at again just before each message.** If it ended, or if the person was blocked, asked to stop, or is deleting their account, nothing is sent, and the item says why.
+- **`max` counts the messages too**, one for each person and item, those sent before included. With more, nothing is sent to anybody. On a preview hub, a run of more than 50 messages is refused whole in the same way.
+- A push to the base in the middle of a run stops it before its next group of up to 100 people. The next run goes on with those who are left.
+- It works on preview hubs only for now, and on WhatsApp only. It takes no `steps`, and fills the template from the item alone.
 
 ## An agent that works alone
 
@@ -426,7 +455,7 @@ plan, or in an eval. The next task that the automation opens is a new one, with 
 | Code | Means |
 |---|---|
 | `not_linked` | This person is connected to no record that this tool works on. It never says whether one exists |
-| `which_word` | Two different roles of this person have the tool. `words` lists them: ask the person, and call again with `as` and a new id |
+| `which_word` | Two different roles of this person have the tool. `words` lists them: ask the person, and call again with `as` and a new id. On a page: [`WHICH_ROLE`](../pages.md#a-page-over-a-postgres-base) |
 | `not_allowed` | The agent, the page or the role does not have the tool, or it serves only the staff. Of an agent that works alone: its line does not say `alone`, or that role does not have the tool |
 | `card_there` | The new id was used already, by a call whose answer was lost. WayAI sends the call again with another one |
 | `too_many_changes` | The call would change more than 50 records of a person outside. Nothing was changed |

@@ -238,7 +238,7 @@ wayai bases disconnect <base-id>--dev [-y]    # cuts it off and erases the login
   in a chat. Pushing takes a second login, of the role `wayai_publish` and the same database: `--for-changes` reads
   it the same way, on a base that is connected. Connecting again forgets it.
 - **WayAI asks the database what it is before keeping the login.** It is refused, and the login erased, unless
-  WayAI's kernel (the access code installed in the database) is there in version 5 to 12, on Postgres 18.7 or a
+  WayAI's kernel (the access code installed in the database) is there in version 5 to 14, on Postgres 18.7 or a
   later 18, and was installed as a preview's. Tools that change records need version 9: below it they are refused,
   and `wayai bases connect <preview-id> --neon` offers the upgrade of a database it made.
 - **Its tools in a hub.** Give a preview hub's **Base Toolset** connection the toolset `tools`, the one
@@ -246,13 +246,13 @@ wayai bases disconnect <base-id>--dev [-y]    # cuts it off and erases the login
   ([`../connections.md`](../connections.md#base-toolset)). A tool sync then asks the database for its
   published tools and their arguments. A tool that writes says "Changes records in the base." at the start
   of its description. A production hub is bound to the production base, once
-  WayAI has opened it ([A production base](#a-production-base)). An organization connection cannot be bound to one.
+  WayAI has opened it ([A production base](#a-production-base)). An organization connection bound to one serves the organization's [apps](../pages.md#a-page-over-a-postgres-base) alone, never a hub.
   A `chat` hub with such a connection keeps one open conversation per person on each channel, not one in all.
 - **Which calls are served.** An agent's call of a tool, while it answers one person's own
   message, sent in the WayAI app by that person signed in, with nobody else in the conversation; and, by hand,
   a tool [as an invented person](postgres-bases.md#call-a-tool-as-an-invented-person); and an agent's call in an
-  [eval that names a `test_person`](../evals.md#play-an-invented-person-of-a-postgres-base-test_person), as that invented person; and, once WayAI opens it, an [automation's run](people-outside.md#an-automation) on a preview hub, for itself, and there [an agent that works alone](people-outside.md#an-agent-that-works-alone). Every other
-  call is refused before it is sent, nothing is read or changed, and no approval is asked for it: an agent on a person's own AI plan, a message from another channel, one in a conversation an automation moved to another channel, a voice call, a page, a delegated task, a
+  [eval that names a `test_person`](../evals.md#play-an-invented-person-of-a-postgres-base-test_person), as that invented person; and, once WayAI opens it, an [automation's run](people-outside.md#an-automation) on a preview hub, for itself, and there [an agent that works alone](people-outside.md#an-agent-that-works-alone); and, once WayAI opens it, a [page of a hub or of an organization's app](../pages.md#a-page-over-a-postgres-base), for the person who looks at it. Every other
+  call is refused before it is sent, nothing is read or changed, and no approval is asked for it: an agent on a person's own AI plan, a message from another channel, one in a conversation an automation moved to another channel, a voice call, a delegated task, a
   consult and an eval that names no `test_person`. A tool the sync did not record as only reading counts as one that writes: sync again
   after a change in the base.
 - **What each person sees** is decided by the base, by who they are and the values they hold:
@@ -291,7 +291,7 @@ wayai bases disconnect <base-id>--dev [-y]    # cuts it off and erases the login
 
 A production base is for real records, in a database of its own, never the preview's. **WayAI opens
 them for an organization; until then none can be connected or used.** To tell, run `wayai bases connection <base-id>`: it says so
-while production databases can't be connected, and so does the base's page in the app. The database needs version 12 of WayAI's kernel or a later
+while production databases can't be connected, and so does the base's page in the app. The database needs version 13 of WayAI's kernel or a later
 one. Never tell a person that their production base is ready before that command says that it is connected and on. How it works once it is open:
 
 | Act | Who | Where |

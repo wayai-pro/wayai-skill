@@ -24,8 +24,9 @@ connected, and which calls WayAI serves: [README.md](README.md#postgres-bases).
   only once WayAI has opened that for the organization: [how to tell, and how it works](README.md#a-production-base).
 - **An agent can read and change records**, for the one person whose message in the WayAI app it answers. A change
   is made at most once, and an approval rule can hold it ([README.md](README.md#postgres-bases)).
+- **A page of a hub or of an app can too**, for the person who looks at it, once WayAI has opened it: [how to write one](../pages.md#a-page-over-a-postgres-base).
 - **People outside your staff**, such as patients or suppliers: a push takes who they are and what they reach, and its
-  examples run as them, and so can an eval. No real one can be connected yet: [what works today](people-outside.md#what-works-today).
+  examples run as them, and so can an eval. A page can connect a real one to a new record: [what works today](people-outside.md#what-works-today).
 - **An eval reaches the preview as an invented person**, and empties the preview before each run:
   [`test_person`](../evals.md#play-an-invented-person-of-a-postgres-base-test_person). Prove each tool first with its examples, and
   [call it by hand as an invented person](#call-a-tool-as-an-invented-person).
@@ -60,6 +61,9 @@ connection string or a key: no step needs one in the chat.
    wayai bases connect sales--dev --neon --yes                   # after the person's yes; makes and connects the database
    ```
    The logins go straight to WayAI: nobody sees or copies one. Stopped half way, run the last line again.
+   **Keep the database in US East** (`us-east-1`, the default), where WayAI runs, for people in Brazil too. Add
+   `--region sa-east-1` (São Paulo) only when the records must be stored in Brazil: each action then takes a little
+   longer. The region can never be changed.
 2. **Make the organization teams** that `access.yaml` names, in the web app: Organization settings → Teams.
    A role is given to a team, never to one person: for one person, make a team of one.
 3. **Make the dimensions** your tables are limited by, if any (`wayai dimensions create region --label Region`,
@@ -426,7 +430,7 @@ approves it in the web app: base settings → **Approvals**, signed in as themse
 | Published, and something else is live now | 4 | Another change came after it, or the database was taken back: look at what is live |
 | Not known | 5 | It may be live, and it may not. Look in the database before anything else, and count on neither |
 
-- **The base first, then its hub.** Publishing or syncing a hub is refused, with nothing changed, while an agent of it has a tool that the production base
+- **The base first, then its hub.** Publishing or syncing a hub is refused, with nothing changed, while an agent or a page of it uses a tool that the production base
   does not have, or has with other arguments. The refusal names each tool. To take a tool away, publish the hub without it first, then the base.
 - **A rehearsal does not prove everything.** It does not call the tools on the real records, so an older tool that needs a column the change deletes can pass and
   then fail. It does not test two people at the same moment either. Tell the person so when the change touches either.
@@ -484,6 +488,10 @@ number the same length.
 
 - **A published file never changes again**, not even for an index or a comment. Write the next file.
 - Tables are made in the schema `crm`, which a table file does not name and a tool does.
+- A function of yours has a name that Postgres's own functions do not have: not `format`, `concat` or `now`. The push
+  warns, because by the arguments of a call Postgres might run yours where a tool meant its own.
+- No id, link, file or column that says whose a record is has a collation with `deterministic = false`: it takes one text
+  for another. On a name or a title it is fine.
 - A `team` column, and one under `by`, is text and `not null`. So make the owner's and the customer's too, unless a
   record may be nobody's: then no `own` and no customer reaches it.
 - A generated column that a rule reads must be `stored`.
@@ -642,9 +650,10 @@ person may see, and refuses a change of any other. Its first lines are what the 
 - **A customer reads what a tool answers.** A tool in the role `customer` returns no internal note and no staff id. An answer
   also names the tables that were left out, and why, with their names in the database.
 
-**Which customer is which contact.** Today nothing in WayAI links a real end user to their record in the
-base. For a trial with invented data only, the database's owner can write the link by hand, one row for each
-person, in Neon's SQL editor: `insert into sor.customer (id, contact_id) values ('<person id>', '<contact id>');`.
+**Which customer is which contact.** For real people outside your staff, use the [links](people-outside.md#the-idea) of
+`access.yaml`, never the older role `customer`: nothing in WayAI fills
+that role's table of people. For a trial of it with invented data only, the database's owner can write the link by hand, one
+row for each person, in Neon's SQL editor: `insert into sor.customer (id, contact_id) values ('<person id>', '<contact id>');`.
 A reset deletes these rows: write them again after it. This is no way to run a real base, and it will be replaced.
 
 ### Files of a conversation
@@ -680,7 +689,7 @@ name, `base-file/…`, with the file's own name, type and size. The name opens f
 the person the tool was called for. After that the agent calls the tool again. The name stops sooner when that person's access or the
 base's connection changes, or the file is erased. It doesn't stop because a tool changed the record since: the database decides who
 sees a file when the tool runs, not when the name is opened. A file that this person may not see reads "(a file that
-does not open here)". A tool that answers with more than 50 files is told to ask for fewer.
+does not open here)", and one that was erased reads "(a file that was erased)". A tool that answers with more than 50 files is told to ask for fewer.
 
 - **The agent looks at it** with `read_file` and the short name: a text, a picture (up to 3.7 MB) or a PDF (up to 8 MB). A hosted
   agent reads only texts. In one turn it can look at about 12 MB of such pictures and PDFs. It is told
@@ -693,6 +702,23 @@ does not open here)". A tool that answers with more than 50 files is told to ask
   onto no other record and into no library.
 - **Whoever got a copy keeps it.** Deleting the record doesn't take it back from the chat. A text that the agent read stays in the
   conversation's history, like any other answer of a tool.
+
+### Erasing files, and taking them with you
+
+Deleting a record, or emptying its `file` column, erases no file: WayAI doesn't see which files your records still name. An organization admin erases them on the base's page
+in the web app, under **Files on records**. The page shows each file's id, name, size, date and who brought it, by that person's id. It asks for the admin's own sign-in: the CLI, an API token and
+WayAI's staff can't do it. It works on a preview and on a production base.
+
+- **An erased file is gone for good**, at once for everybody and within minutes from storage. Its id stays in your records and says "(a file that was erased)". A call that
+  is sent again, an upload that was late or a database that you restored doesn't bring it back.
+- **All files of one person**: show only that person's id, then erase. It takes what they sent and what an agent brought for them.
+- **What a person's id does not find**: a file that somebody on your team brought *about* them. It counts as brought by your team member. Look for it in the list, or have a tool
+  of yours show which file ids stand on that person's records, for a person of your team to check.
+- **When a person deletes their WayAI account**, the files that they brought are erased with it. The records stay in your database.
+- **What stays**: the record that names the file, the copy in the conversation it came from, and any copy that an agent sent. "Delete conversation data" removes those of the
+  conversation, and never a file on a record. A call that waits for approval still has the conversation's file: once approved, it puts a new copy on the record.
+- **When you leave**: an admin of the base downloads all files as ZIPs, with their two-step code. Each file is named by the id that stands in your database, and `files.csv` says its name, type,
+  date and who brought it. A file that is brought after you pressed **Download all files** is in the next download. When the base is deleted for good, all its files go with it.
 - **Files are not checked for viruses.** Tell your staff.
 - **A rule that copies a file into a shared table lets everybody who reads that table open the file.**
 - Never search in a column of files: it holds ids, not names. Keep the file's name or subject in a text column beside it.
@@ -718,7 +744,8 @@ does not open here)". A tool that answers with more than 50 files is told to ask
 |---|---|
 | This is not a team of the organization | Write the exact name of an organization team, or its id. Not a hub's own team, and not a person: make a team of that one person |
 | No agent of a hub that this base is bound to has this id or name | Bind the hub's connection to the base first. Then write one of the names it lists |
-| No page, or no automation, of a hub that this base is bound to is called so | The same: bind the hub first, then write one of the names it lists |
+| No page of a hub that this base is bound to, nor of an app that uses it, is called so | Bind the hub, or the organization connection that the app uses, first. Then write one of the names it lists. An app that was made again needs a new push of the base |
+| No automation of a hub that this base is bound to is called so | The same: bind the hub first, then write one of the names it lists |
 | WayAI takes no more requests from you for now | Wait as long as it says, then run the same command again. Exit code 3: nothing was changed; 5: run it again to learn whether the push is live |
 | The tool … has no example | Every tool needs one, run on `seed.sql` |
 | Migration … would lose records or values | Empty the column or table in one file, delete it in a later one |

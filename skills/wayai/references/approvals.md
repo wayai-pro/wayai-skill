@@ -20,7 +20,7 @@ A call a hub's own [page](pages.md) makes, of a tool a rule holds, waits for the
 - **Where it waits.** A team page opened from a conversation waits in that conversation: closing it ends the request, as an agent's. Any other waits in the hub alone.
 - **No note to the agent.** The tool's `notify` note is written only for a call answered at the press, so the conversation's agent is not told of one sent after an approval.
 - **A limit** (`over_limit`) keeps no sum for a page's calls: each call of the tool waits.
-- **Never waits:** a call with the person's own account ([Each Person's Own Account](pages.md#each-persons-own-account)), a file the page reads, a call from `wayai page check` and one from an API token are refused where a rule holds the tool. An [app](pages.md#apps)'s page is not held yet.
+- **Never waits:** a call with the person's own account ([Each Person's Own Account](pages.md#each-persons-own-account)), a file the page reads, a call from `wayai page check` and one from an API token are refused where a rule holds the tool. An [app](pages.md#apps)'s page is not held yet; on a Postgres base it is [refused](pages.md#a-page-over-a-postgres-base).
 
 ## What happens to an automation's held call
 
@@ -125,7 +125,7 @@ A refused rule is not written, and the rule the hub already holds for that tool 
 - a team with **no member**: every call the rule holds is refused until one is added;
 - an automation that runs the held tool for each item, where its calls cannot wait on this hub now: it does not run until they can, or the rule is gone;
 - the same on a personal hub, whose owner alone decides, and never on a run they started by hand;
-- a tool an organization app's page may call (a base's tool, or one on an organization connection): a page's call is not held yet;
+- a tool an organization app's page may call (a base's tool, or one on an organization connection): a page's call is not held yet. On a Postgres base there is no such warning: a page of an app that declares this hub is refused the tool ([A page over a Postgres base](pages.md#a-page-over-a-postgres-base));
 - a limit no schema here can be checked against (a base's tool): a call whose value is not a number waits for approval;
 - a tool its connection does not have here: the rule holds no call until the connection has it. A warning, not a refusal, so a push that adds an MCP connection does not wait for its tool list to sync;
 - a team in `steps:` with no member, one that counts more approvals than it has members, or steps no set of the hub's people could fill, a person counting once: every call the rule holds is refused until they can;
