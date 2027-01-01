@@ -1,30 +1,55 @@
-# Documents: the organization's knowledge base
+# Documents: policies, manuals, price lists, an FAQ
 
-Open this when an agent or a page must read the organization's documents: policies, manuals, price lists, an FAQ.
-**It is only for documents.** Business records, such as customers, orders and bookings, go into a
-[Postgres base](postgres-bases.md), which does not hold a library of documents yet. Instructions for an agent are
-[skills](../skills.md) and stay in the hub.
+Open this when an agent or a page must read the organization's documents. **New documents go into a
+[skill](#put-documents-into-a-skill) of the hub.** Business records, such as customers, orders and bookings, go into a
+[Postgres base](postgres-bases.md), which does not hold a library of documents yet.
 
-A **knowledge base** is a base of its own that holds files and nothing else. An agent reads them at
-`data/<file type>/<path>` with `list_files` and `read_file`, through a [Base Toolset](../connections.md#base-toolset) connection.
+The rest of this page is for an organization that has a **knowledge base** already: a base of the
+[earlier form](README.md#a-base-of-the-earlier-form) that holds files and nothing else. It keeps working, and no new one can be made.
+An agent reads its files at `data/<file type>/<path>` with `list_files` and `read_file`, through a
+[Base Toolset](../connections.md#base-toolset) connection.
 
 ## Table of Contents
-- [Set it up](#set-it-up)
-- [File types](#file-types)
-- [Keep the documents as a folder](#keep-the-documents-as-a-folder)
-- [File tools](#file-tools)
-- [Refresh the preview's documents](#refresh-the-previews-documents)
-- [Good to know](#good-to-know)
+- [Put documents into a skill](#put-documents-into-a-skill)
+- [A knowledge base that is there](#set-it-up): [use it in a hub](#set-it-up), [file types](#file-types), [its documents as a folder](#keep-the-documents-as-a-folder), [file tools](#file-tools), [refresh its preview](#refresh-the-previews-documents), [good to know](#good-to-know)
+
+## Put documents into a skill
+
+1. **Make one skill for each subject**, with the documents as its files:
+   ```
+   wayai-ws/hubs/<hub>/skills/company-policies/
+   ├── SKILL.md                  # says what is here and when to read it
+   └── references/
+       ├── refunds.md
+       └── price-list.pdf
+   ```
+   ```markdown
+   ---
+   name: company-policies
+   description: Acme's refund policy and price list. Read it before you answer about a refund or a price.
+   ---
+   - Refunds: `skills/company-policies/references/refunds.md`
+   - Prices: `skills/company-policies/references/price-list.pdf`
+   ```
+2. **Declare it and link it**: in `hub.yaml` under `skills:`, and in `skills:` of each agent that reads it
+   ([skills.md](../skills.md#skills-block-in-hubyaml)).
+3. **Give the agent `list_files` and `read_file`**, and name the path in its instructions: "For refunds, read
+   `skills/company-policies/references/refunds.md`."
+4. **Push the hub.** The documents go to production with the hub, when it is published.
+
+- **Prefer Markdown.** A file is at most 10 MB.
+- **An agent only reads a skill.** A person changes the file and pushes.
+- **An agent that talks to customers may tell them anything in its skills.** What they may not read goes into a skill that this
+  agent is not linked to.
+- **Several hubs, the same documents:** make it a skill of the organization (`wayai org pull`, `wayai org push`).
+- **A page does not read a skill.** Write a short text into the page itself.
 
 ## Set it up
 
-1. **Make the base and its preview.** Leave `--storage` out: this is the one kind of base for which you do.
-   ```bash
-   wayai bases create knowledge --name "Knowledge"
-   wayai bases create-preview knowledge --name dev      # makes knowledge--dev
-   wayai pull bases/knowledge--dev                      # makes its folder, wayai-ws/bases/knowledge--dev/
-   ```
-2. **Write two files in that folder**, a file type and a toolset that reads it, and push them:
+To use a knowledge base that is there in one more hub:
+
+1. **Pull its preview**: `wayai pull bases/knowledge--dev` makes its folder, `wayai-ws/bases/knowledge--dev/`.
+2. **Look for a toolset that reads the files you need.** Where there is none, write it, with its file type, and push them:
    ```yaml
    # file-types/policies.yaml
    id: policies
@@ -57,9 +82,9 @@ A **knowledge base** is a base of its own that holds files and nothing else. An 
    wayai bases promote knowledge --from knowledge--dev
    ```
    A promotion carries file types and toolsets, never a file.
-4. **Put the documents into production**, and copy them to the preview:
+4. **Put the documents into production**, and copy them to the preview, where they are not there yet:
    ```bash
-   wayai files pull policies --base knowledge           # makes ./policies/, empty the first time
+   wayai files pull policies --base knowledge           # makes ./policies/
    wayai files push policies --base knowledge           # after you wrote the documents there: shows the changes, then asks
    wayai knowledge refresh-preview --org <org_id> --base knowledge
    ```
@@ -86,8 +111,6 @@ A **knowledge base** is a base of its own that holds files and nothing else. An 
    path in its instructions: "For refunds, read `data/policies/refunds.md`."
 7. **After the hub is published**, bind production's connection too, as no push or publish binds a knowledge base's: `wayai bind-toolset-connection --hub <production hub>
    --connection documents`. A publish never carries a binding.
-
-A whole hub that does this: [canonical example](../canonical-example/README.md).
 
 ## File types
 
@@ -149,9 +172,7 @@ wayai toolsets upsert handbook --base knowledge--dev --config '{
 ## Refresh the preview's documents
 
 `wayai knowledge refresh-preview --org <org_id> --base <knowledge base>` makes the preview's files equal to production's. It replaces what the
-preview changed and removes what only the preview has. Nothing runs it for you: run it after you made the
-preview, and when the preview should be up to date again. The preview needs production's file types first:
-`wayai bases create-preview` again brings them.
+preview changed and removes what only the preview has. Nothing runs it for you: run it when the preview should be up to date again. The preview needs production's file types first.
 
 ## Good to know
 

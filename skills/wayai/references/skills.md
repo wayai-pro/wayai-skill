@@ -2,7 +2,7 @@
 
 Skills are versioned agent capability packages attached to agents. A skill's files are stored on the filesystem and synced bidirectionally to the platform via `wayai push` / `wayai pull`.
 
-**Documents live in the knowledge base, not here.** An organization's policies, manuals and price sheets are files in its knowledge base, which agents read and edit at `data/<file type>/<path>` through a [Base Toolset](connections.md#base-toolset) connection ([`bases/files.md`](bases/files.md)). Knowledge resources are retired: a hub or an organization holds skills only.
+**Documents live here too.** An organization's policies, manuals and price sheets are files of a skill ([how](bases/files.md#put-documents-into-a-skill)). An organization that has a knowledge base already goes on using it ([`bases/files.md`](bases/files.md#set-it-up)). Knowledge resources are retired: a hub or an organization holds skills only.
 
 ## Table of Contents
 - [Directory Structure](#directory-structure)
@@ -74,7 +74,7 @@ skills:
     use_native_integration: false   # see Execution Modes below
 ```
 
-Higher `priority` means higher precedence when multiple skills apply. Agents never write a skill: they write documents in a base through its Base Toolset's file tools (`write_file`, `edit_file`).
+Higher `priority` means higher precedence when multiple skills apply. Agents never write a skill.
 
 ---
 

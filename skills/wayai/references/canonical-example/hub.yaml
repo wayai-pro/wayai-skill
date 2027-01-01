@@ -127,12 +127,8 @@ connections:
     # Default true (copy the credential to production on publish/sync). Set false to
     # keep production's credential separate — set it directly on the production connection.
     # sync_credentials_to_production: false
-  - name: company-faq             # the organization's knowledge base, through its toolset (README §3)
-    type: Tool
-    service: Base Toolset
-    settings:
-      toolset: support-faq
-      base: <preview knowledge base id>   # the base whose toolset it reaches, in this hub's environment
-    # No credential and no token: a push does not bind a knowledge base's connection, and lists it as unbound; bind it then
-    # (`wayai bind-toolset-connection --connection company-faq`). Production's connection is bound on its own,
-    # to the production knowledge base (the same command with `--hub <production hub>`). A Postgres base's connection needs neither: a push and a publish bind it.
+
+skills:
+  - name: Company FAQ             # the organization's documents, as a skill (README §3)
+    skill_name: company-faq       # names its folder, skills/company-faq/
+    description: Acme's refund policy and billing FAQ

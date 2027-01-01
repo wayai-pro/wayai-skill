@@ -34,7 +34,7 @@ transcript:
     tool_call_id: call_2
     content: "Transferred to Tier 2 Support"
 
-  # --- Step 2: a follow-up question, answered from the knowledge base
+  # --- Step 2: a follow-up question, answered from the Company FAQ
   - role: user
     content: "How long until the money is back on my card?"
   - role: assistant

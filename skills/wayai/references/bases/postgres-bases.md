@@ -61,7 +61,7 @@ connection string or a key: no step needs one in the chat.
 
    **In the customer's own Neon project:**
    ```bash
-   wayai bases create sales --name "Sales" --storage postgres    # makes sales, and its preview sales--dev
+   wayai bases create sales --name "Sales"    # makes sales, and its preview sales--dev
    npm install -g neon                                           # Neon's own command line
    neon login                                                    # the person approves it in the browser
    wayai bases connect sales--dev --neon --dry-run               # says what it will make, and where
@@ -75,7 +75,7 @@ connection string or a key: no step needs one in the chat.
    **Hosted by WayAI**, only where WayAI has turned that on for the organization, with `@wayai/cli` 0.3.589 or later
    (`wayai --version`; `wayai update` on the person's yes):
    ```bash
-   wayai bases create sales --name "Sales" --storage postgres --host wayai   # makes sales and sales--dev, and connects sales--dev
+   wayai bases create sales --name "Sales" --host wayai   # makes sales and sales--dev, and connects sales--dev
    ```
    No account and no login.
 

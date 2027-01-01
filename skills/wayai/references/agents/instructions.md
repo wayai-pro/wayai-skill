@@ -175,7 +175,7 @@ Returns a Markdown list — one bullet per skill with its name, type, id, descri
 {{files('tree')}}
 ```
 
-> **Retired spellings.** Knowledge resources are retired, and with them `{{resources(...)}}` (this placeholder's old name) and the `kb` kind (`{{files('kb')}}`): the platform rewrote every stored `{{resources(...)}}` to `{{files(...)}}`, and a save or `wayai push` that writes either is refused, naming what to write. A `'skill'` token is ignored, since an agent links skills only. Documents an agent reads live in the knowledge base, under `data/<file type>/…` ([native-tools.md](native-tools.md)).
+> **Retired spellings.** Knowledge resources are retired, and with them `{{resources(...)}}` (this placeholder's old name) and the `kb` kind (`{{files('kb')}}`): the platform rewrote every stored `{{resources(...)}}` to `{{files(...)}}`, and a save or `wayai push` that writes either is refused, naming what to write. A `'skill'` token is ignored, since an agent links skills only. Documents an agent reads are [files of a skill](../bases/files.md#put-documents-into-a-skill), at `skills/<skill>/…`; only an organization that has a knowledge base already reads them under `data/<file type>/…` ([native-tools.md](native-tools.md)).
 
 ---
 

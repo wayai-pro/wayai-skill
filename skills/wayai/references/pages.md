@@ -955,7 +955,7 @@ load({ status: 'open' }, null);   // as the page starts, and again on each new f
 
 ### Showing an Image From a File
 
-A picture on a record of a Postgres base is asked for by its short name: [Showing and Saving a File on a Record](#showing-and-saving-a-file-on-a-record).
+A picture on a record of a Postgres base is asked for by its short name: [Showing and Saving a File on a Record](#showing-and-saving-a-file-on-a-record). The rest of this section is for an organization that has a knowledge base already: no new one can be made.
 
 A page shows an image that a [knowledge base](bases/files.md) holds (a product photo, a map) by reading it whole through the toolset's file `get` tool and drawing it from the answer. Nothing else reaches the file: a page has no network but its libraries' files, and a tool that answers a signed file URL (`get_url`) is never a page's ([The Manifest](#the-manifest)).
 

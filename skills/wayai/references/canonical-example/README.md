@@ -1,6 +1,6 @@
 # Canonical Example
 
-A complete, minimal hub: **Customer Support** with one pilot agent that reads the organization's knowledge base, two states, a kanban workflow, and one eval. Read this **once** before generating a new hub — it shows how the per-domain references fit together. The per-domain refs (`references/connections.md`, `references/agents/*`, `references/states.md`, `references/bases/*`, `references/evals.md`) describe each piece in isolation; this file shows the **wiring between them**.
+A complete, minimal hub: **Customer Support** with one pilot agent that reads the organization's documents from a skill, two states, a kanban workflow, and one eval. Read this **once** before generating a new hub — it shows how the per-domain references fit together. The per-domain refs (`references/connections.md`, `references/agents/*`, `references/states.md`, `references/bases/*`, `references/evals.md`) describe each piece in isolation; this file shows the **wiring between them**.
 
 This is **reference content** — it is not a template to copy. Use the shapes and cross-reference patterns; pick names and content that fit the user's actual hub.
 
@@ -8,16 +8,16 @@ This is **reference content** — it is not a template to copy. Use the shapes a
 
 ```
 canonical-example/
-├── hub.yaml                              # config + states + connections (the knowledge base's Base Toolset)
+├── hub.yaml                              # config + states + connections + skills
 ├── agents/
-│   ├── support-pilot.yaml                # agent config (connection refs, tools incl. the toolset's file tools)
+│   ├── support-pilot.yaml                # agent config (connection and skill refs, tools)
 │   └── support-pilot.md                  # instructions w/ {{...}} placeholders
-├── knowledge-base/                       # the org's knowledge base config: wayai-ws/bases/<base>/ in a workspace
-│   ├── file-types/company-faq.yaml       # the file type the FAQ lives in
-│   └── toolsets/support-faq.yaml         # read-only file tools on it (list_faq, get_faq)
-├── company-faq/                          # the file type's files, as `wayai files pull company-faq --base <production base>` writes them
-│   ├── refunds.md
-│   └── billing.md
+├── skills/
+│   └── company-faq/                      # the organization's FAQ, as a skill
+│       ├── SKILL.md                      # says what is here and when to read it
+│       └── references/
+│           ├── refunds.md
+│           └── billing.md
 ├── evals/
 │   └── refund-eligible.yaml              # one scenario testing the refund path
 └── journeys/
@@ -36,14 +36,10 @@ canonical-example/
 
 Note where each lives: stable identity in `instructions` (system prompt — cached), high-churn reads in `additional_context_template` (per-turn — outside the cache). This split is what makes Anthropic/OpenAI prompt-cache hits possible. See `references/agents/instructions.md#additional-context-cache-friendly`.
 
-### 3. Agent → Knowledge base
-The FAQ is data in the organization's knowledge base, not part of the hub: a file type `company-faq` (`knowledge-base/file-types/company-faq.yaml`) holding `refunds.md` and `billing.md`. Its config is written in the knowledge base's preview (`wayai push bases/<base>`) and promoted; its files are data, kept as a folder synced with one base: `wayai files pull company-faq --base <production base>` writes `company-faq/` (with the `.wayai-files.json` record of what it pulled), and `wayai files push company-faq --base <production base>` writes your edits back. The preview gets production's files with `wayai knowledge refresh-preview`, not a second push of the same folder. See [`references/bases/files.md`](../bases/files.md). An organization's file type id is its own choice; `company-faq` keeps the name the FAQ always had.
+### 3. Agent → Skill (the organization's documents)
+The FAQ is a skill of the hub, `company-faq`: a folder with a `SKILL.md`, whose description says when to read it, and the documents under `references/`. `hub.yaml` `skills:` declares it, its `skill_name` names the folder, and `agents/support-pilot.yaml` `skills:` links it to the agent by its `name`. On `wayai push` the files go with the hub, and a publish takes them to production. See [`references/bases/files.md`](../bases/files.md#put-documents-into-a-skill) and [`references/skills.md`](../skills.md).
 
-The hub reaches it through the toolset `support-faq` (`knowledge-base/toolsets/support-faq.yaml`): `list` and `get` on `company-faq`, named `faq`, so its tools are `list_faq` and `get_faq`. `hub.yaml`'s connection `company-faq` is a **Base Toolset** connection to that toolset, bound with no token to it on the knowledge base of the hub's environment (the preview's here; production's connection is bound on its own) — see [`references/connections.md`](../connections.md#base-toolset).
-
-`agents/support-pilot.yaml` holds the toolset's two tools under `tools.mcp` (by the connection's name) and the native `list_files` and `read_file`. With both, the file type is mounted at `data/company-faq/` in those file tools, which read it through `list_faq` and `get_faq`; the agent is offered `list_files` and `read_file` in their place ([`references/agents/native-tools.md`](../agents/native-tools.md#skill--file-tools)). The toolset only reads, as a customer-facing agent's must, and the file type is marked `shared: true`: a customer-facing call reads only files of a shared file type ([`references/bases/access.md`](../bases/access.md#who-is-customer-facing)).
-
-`data/company-faq/refunds.md` is the file's runtime address: the file type id, then the file's path in it, the same path as on disk under `company-faq/`. The instructions cite it, and an agent's path survives publishing, which regenerates every hub id. A `data/` path is written in full and matched exactly, case included.
+The agent holds the native `list_files` and `read_file`, and reads a file at `skills/company-faq/references/refunds.md`, the same path as on disk. The instructions cite that path, and it survives publishing, which regenerates every hub id. An agent only reads a skill; a person changes the file and pushes. This one talks to customers, so nothing in the folder is a secret from them.
 
 ### 4. Kanban slug invariant
 `agents/support-pilot.md` instructs the agent to call `update_kanban_status` with slugs: `in_progress`, `waiting_for_customer`, `resolved`. These **must** match `hub.yaml` `hub.kanban_statuses[].slug` exactly — the slug is the stable identifier and the tool's only accepted wire value (`references/agents/native-tools.md#update_kanban_status`); display names appear only as descriptive labels in the tool description.
@@ -62,10 +58,10 @@ Allowed transitions: `hub.yaml` declares `allowed_next_statuses` per status. The
 ## What is intentionally NOT in this example
 - **`hub_id`, `hub_environment`, per-entity `id`** — set by `wayai pull`. Never author them. New hubs ship without these fields; they appear on the first pull after `push`. **One exception — followup `id`:** it is the only per-entity id the server never assigns (the web editor mints one for followups it creates; `wayai pull` only echoes an id that already exists). Author it by hand on any `before_event` an `inactivity_after_before_event` followup links to via `after_followup_id` — the link has nothing else to name. See [`references/kanban.md`](../kanban.md#followups).
 - **Channels other than `app`** — the `app` channel auto-creates with the hub. WhatsApp / Instagram / Email / Telegram / API ([API Channel](../connections.md#api-channel)) require channel connections set up via the UI (OAuth) or by adding a Channel-type entry to `connections:` (API-key channels). See `references/connections.md`.
-- **Custom tools, `composed_tools`, `response_format`, other MCP tools, skills (`skills:`), automations, scheduling, branched preview hubs.** Each has a dedicated reference — load them when the user's hub requires them.
+- **Custom tools, `composed_tools`, `response_format`, MCP tools, automations, scheduling, branched preview hubs.** Each has a dedicated reference — load them when the user's hub requires them.
 - **Multiple agents (specialist, advisor, copilot, evaluators).** This example has one pilot. Multi-agent patterns are covered in `references/agents/roles-and-settings.md` (`Delegation Flow`, `Role Reference`).
 
 ## When to consult this file
 - **State 8 of cold-start** — generating a new hub from a user's description. Read the README once for wiring, then the per-domain refs for the specific shapes you need.
 - **When unsure how two entities reference each other** — e.g. "how does an agent read the organization's documents?", "what's the right placeholder for state?". The cross-reference section above is the answer.
-- **After producing a hub that doesn't behave as expected** — check this file's invariants (slug must match, scope+name must match, a `data/` path must name the file type and the file's full path, etc.) before debugging deeper.
+- **After producing a hub that doesn't behave as expected** — check this file's invariants (slug must match, scope+name must match, a `skills/` path must name the skill and the file's full path, etc.) before debugging deeper.

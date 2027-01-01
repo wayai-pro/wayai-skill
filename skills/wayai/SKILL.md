@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.1026
+version: 7.0.1027
 description: |
   Set up and run WayAI, where AI agents and people serve end users and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -230,7 +230,7 @@ Read [`references/kanban.md`](references/kanban.md) before writing statuses, and
 
 ## Skills
 
-A **skill** is a folder of instructions and files an agent reads when a task calls for it: a `SKILL.md` whose description says when to use it, plus optional references. It lives in the hub's `skills/<skill_name>/`, is declared in `hub.yaml` `skills:`, and is linked to each agent that uses it. Skills an organization shares across hubs live in `wayai-ws/org/` (`wayai org pull` / `push`). Documents (an FAQ, a catalog, a policy) are not skills: they go in a [knowledge base](references/bases/files.md).
+A **skill** is a folder of instructions and files an agent reads when a task calls for it: a `SKILL.md` whose description says when to use it, plus optional references. It lives in the hub's `skills/<skill_name>/`, is declared in `hub.yaml` `skills:`, and is linked to each agent that uses it. Skills an organization shares across hubs live in `wayai-ws/org/` (`wayai org pull` / `push`). Documents (an FAQ, a catalog, a policy) go into a skill too ([files.md](references/bases/files.md)).
 
 Push is declarative: removing a skill from `hub.yaml`, the last one too, deletes it.
 
@@ -250,7 +250,7 @@ On every base task:
 
 - Work in the **preview**, with invented records only: no real person's data, in either place, until WayAI opens production.
 - Show a push's dry run, and push only on the user's yes. The same for a reset.
-- The organization's documents (policies, an FAQ) are not records: they go in a [knowledge base](references/bases/files.md).
+- The organization's documents (policies, an FAQ) are not records: they go into a [skill of the hub](references/bases/files.md).
 
 **Open [`references/bases/README.md`](references/bases/README.md) before doing any base work**: which place to take, the commands, what is not open yet, and the route to the other files.
 
@@ -544,9 +544,9 @@ One reference per domain, in hub navigation order; when to open one: [How to use
 | **Bases** | [`references/bases/postgres-bases.md`](references/bases/postgres-bases.md) | Building a base from nothing, at Neon or hosted by WayAI: every step, a complete example, the rules of each file, tools, push, pull, reset, refusals |
 | **Bases** | [`references/bases/people-outside.md`](references/bases/people-outside.md) | People outside the staff (patients, suppliers) in a base, automations and agents that work alone |
 | **Bases** | [`references/bases/access.md`](references/bases/access.md) | The organization's dimensions and values (`wayai dimensions`), who holds which (people, hubs, agents), what a call may reach, `wayai access explain`, the deny list |
-| **Bases** | [`references/bases/files.md`](references/bases/files.md) | The organization's documents: a knowledge base, its file types, file tools and folders |
+| **Bases** | [`references/bases/files.md`](references/bases/files.md) | The organization's documents: as a skill of the hub, and a knowledge base that is there already |
 | **Bases** | [`references/bases/executors.md`](references/bases/executors.md) | The SDK that signs and checks webhooks |
-| **Canonical example** | [`references/canonical-example/README.md`](references/canonical-example/README.md) | End-to-end hub showing how `hub.yaml` + `agents/*` + `evals/` + `journeys/` cross-reference, and how its agent reads the organization's documents from a knowledge base. Read once before generating a new hub from scratch |
+| **Canonical example** | [`references/canonical-example/README.md`](references/canonical-example/README.md) | End-to-end hub showing how `hub.yaml` + `agents/*` + `evals/` + `journeys/` cross-reference, and how its agent reads the organization's documents from a skill. Read once before generating a new hub from scratch |
 | **Repository agent template** | [`references/repository-agent/README.md`](references/repository-agent/README.md) | A hosted agent that works on one GitHub repository: reads its `AGENTS.md` first, starts from a branch or commit (`repo_checkout`), pushes only a branch of its own and opens its pull request (`open_pull_request`). Files to copy into a hub's `agents/` |
 | **Using the app** | [`references/using-the-app.md`](references/using-the-app.md) | Answering an end user (a Hub User): the agent list, chat and task agents, writing and attaching, files, when a person answers, their account, communities, notifications, the mobile and desktop apps |
 | **Support inbox** | [`references/support-inbox.md`](references/support-inbox.md) | Answering a support team member or hub admin: the inbox and its tabs, the board, claim / take over, transfer, close, replying and the 24-hour window, Copilot suggestions, consults, contact approval, notifications, Support in the mobile app |

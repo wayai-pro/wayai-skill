@@ -26,7 +26,7 @@ The records are kept in one of two places. Tables, access, tools, tests and comm
 |---|---|---|
 | Take it when | You want the database in an account of your own, or need an extension or many people at once | It is open to you and you want to begin at once |
 | Who can make one today | An organization that WayAI has admitted, for previews. The create says when yours is not | Only organizations for which WayAI turned it on. Production is turned on apart |
-| Make it | `wayai bases create sales --name "Sales" --storage postgres` | The same, with `--host wayai` |
+| Make it | `wayai bases create sales --name "Sales"` | The same, with `--host wayai` |
 | Connect the preview | `wayai bases connect sales--dev --neon`, after a sign-in at Neon | Nothing to do: it is ready |
 | Login of the database | WayAI holds it, and nobody has to see it | None |
 | `base.yaml` | `storage: postgres` | `storage: postgres` and `host: wayai` |
@@ -50,7 +50,8 @@ fit both: pull them, change `base.yaml`, and push them to a base of the other ki
 |---|---|
 | Postgres bases that WayAI hosts aren't available for this organization yet | Take Neon, or ask WayAI |
 | Postgres bases aren't available for this organization yet: WayAI admits organizations one by one | Ask WayAI |
-| Postgres bases aren't available yet. … Leave the storage out to create a built-in base | Ask WayAI. Don't leave the storage out: that makes a base of the [earlier form](#a-base-of-the-earlier-form) |
+| Postgres bases aren't available yet | Ask WayAI |
+| Built-in bases are no longer made | The command asks for a base of the [earlier form](#a-base-of-the-earlier-form), or for a new preview of one. Make a Postgres base |
 
 ## Postgres bases
 
@@ -146,7 +147,7 @@ wayai bases disconnect <base-id>--dev [-y]         # cuts it off, and erases the
 ### A Postgres base that WayAI hosts
 
 ```bash
-wayai bases create sales --name "Sales" --storage postgres --host wayai   # makes sales and its preview sales--dev, which is ready
+wayai bases create sales --name "Sales" --host wayai   # makes sales and its preview sales--dev, which is ready
 ```
 
 - It needs `@wayai/cli` 0.3.589 or later. **[What to know while you build on it](postgres-bases.md#when-wayai-hosts-the-database)**.
@@ -233,13 +234,13 @@ one. Of a base that WayAI hosts, all below holds but what is said of Neon, of lo
 ## The organization's documents
 
 Policies, manuals, price lists and an FAQ are files, not records. A Postgres base does not hold them yet: they go into a
-knowledge base, a base of its own for documents only. [files.md](files.md) sets one up from nothing.
+skill of the hub. [files.md](files.md) says how, and how to use a knowledge base that an organization has already.
 
 ## A base of the earlier form
 
 A base whose `base.yaml` does not say `storage: postgres`, with folders such as `record-types/` and `actions/`, is of the
-earlier form, which some messages call a **built-in base**. It keeps working as it is. Build nothing new on it: new work
-goes into a Postgres base, and nothing moves its records there by itself. This guide teaches it only where a Postgres base has nothing yet: for
-[documents](files.md). For the rest its commands explain themselves: `wayai bases --help`,
+earlier form, which some messages call a **built-in base**. It keeps working as it is, and no new one can be made, nor a new preview of one. New work
+goes into a Postgres base, and nothing moves its records there by itself. This guide teaches only its
+[documents](files.md#set-it-up). For the rest its commands explain themselves: `wayai bases --help`,
 `wayai record-types --help`, `wayai records --help`, `wayai toolsets --help`. Its configuration changes in a preview alone, and
 `wayai bases promote` takes it to production, on the user's yes to its dry run.
