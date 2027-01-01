@@ -25,7 +25,7 @@ The records are kept in one of two places. Tables, access, tools, tests and comm
 | | In your own Neon project | Hosted by WayAI |
 |---|---|---|
 | Take it when | You want the database in an account of your own, or need an extension or many people at once | It is open to you and you want to begin at once |
-| Who can make one today | An organization that WayAI has admitted, for previews. The create says when yours is not | Only organizations for which WayAI turned it on, for previews |
+| Who can make one today | An organization that WayAI has admitted, for previews. The create says when yours is not | Only organizations for which WayAI turned it on. Production is turned on apart |
 | Make it | `wayai bases create sales --name "Sales" --storage postgres` | The same, with `--host wayai` |
 | Connect the preview | `wayai bases connect sales--dev --neon`, after a sign-in at Neon | Nothing to do: it is ready |
 | Login of the database | WayAI holds it, and nobody has to see it | None |
@@ -39,9 +39,9 @@ The records are kept in one of two places. Tables, access, tools, tests and comm
 | Backup | WayAI makes none: see to it at Neon | None |
 | Cut it off | `wayai bases disconnect`: the records stay at Neon | Not possible |
 | Delete the preview | The records stay at Neon | They are kept, and come back with the base. With `--purge`, only on the person's yes, they are gone for good |
-| **Real records** | **Not yet**: [production](#a-production-base) is open to nobody | **Not yet** |
+| **Real records** | **Only in [production](#a-production-base)**, once WayAI has opened it for the organization | The same |
 
-**Both are for invented data only, until production opens.** The place is chosen at the create and never changes. The files
+**A preview is for invented data only, in both.** The place is chosen at the create and never changes. The files
 fit both: pull them, change `base.yaml`, and push them to a base of the other kind.
 
 **Where it is not open, the create makes nothing and says why.** Never promise a person a base before the create has worked.
@@ -150,20 +150,22 @@ wayai bases create sales --name "Sales" --storage postgres --host wayai   # make
 - It needs `@wayai/cli` 0.3.589 or later. **[What to know while you build on it](postgres-bases.md#when-wayai-hosts-the-database)**.
 - Its `base.yaml` also says `host: wayai`. Files that say so are refused by a base in your own Postgres.
 - If the command says that the preview is not connected, run `wayai bases connect sales--dev`, which asks for nothing.
+- **Its production** is made by the first `wayai bases promote sales`, empty: nobody connects it, and there is no login, key or Neon account. It needs the Solo or the
+  Team plan, and WayAI to have [opened it](#a-production-base) for the organization. WayAI makes **no backup** of it yet: say so before real records go in.
 
 ### A production base
 
-A production base is for real records, in a database of its own, never the preview's. **None is
-open yet. WayAI opens them organization by organization; until then none can be connected or used.** To tell, run `wayai bases connection <base-id>`: it says so
-while production databases can't be connected, and so does the base's page in the app. The database needs version 13 of WayAI's kernel or a later
-one. Never tell a person that their production base is ready before that command says that it is connected and on. How it works once it is open:
+A production base is for real records, in a database of its own, never the preview's. **WayAI opens them
+organization by organization; until then none can be connected or used.** To tell, run `wayai bases connection <base-id>`: it says so
+while production databases can't be connected, and so does the base's page in the app. At Neon the database needs version 13 of WayAI's kernel or a later
+one. Of a base that WayAI hosts, all below holds but what is said of Neon, of logins and keys, of connecting and of cutting off: there is none of it. Never tell a person that their production base is ready before that command says that it is connected and on. How it works once it is open:
 
 | Act | Who | Where |
 |---|---|---|
 | Name and remove the base's admins | The organization's owner | The app, with a two-step code |
 | Make the database at Neon and connect it | An admin of the base, who is an admin of the Neon organization too | `wayai bases connect <base-id> --neon`, with a two-step code |
 | Connect a database that has WayAI's kernel already | An admin of the base | `wayai bases connect <base-id>`, with a two-step code |
-| Publish a change, which is tried on a copy of its database first | Anyone who may push to its preview, signed in themselves: no API token | `wayai bases promote <base-id>` ([how](postgres-bases.md#publish-a-change-to-production)). With `--dry-run` it is only tried |
+| Publish a change, which is tried first: at Neon on a copy of its database, where WayAI hosts it in the database itself, which undoes it | Anyone who may push to its preview, signed in themselves: no API token | `wayai bases promote <base-id>` ([how](postgres-bases.md#publish-a-change-to-production)). With `--dry-run` it is only tried |
 | Approve a change that deletes something or gives somebody more access | An admin of the base | The app alone, on the base's Approvals page, with a two-step code |
 | Turn it on again, or from off to read-only | An admin of the base | The app, with a two-step code |
 | Make it read-only, or turn it off | Anyone who manages the whole organization | The app, or `wayai bases stop <base-id> [--read-only]` |

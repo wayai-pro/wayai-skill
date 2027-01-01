@@ -129,7 +129,8 @@ Neon. This differs:
 | Calls while a push or a dry run works | Told to try again. An agent's call and a page's first try again by themselves for up to 25 seconds (a page's call that a person approved, for about 3); a list and an automation's Step wait and go on, while an automation whose Source is read just then ends its run with nothing sent. A call by hand is told so at once |
 | New versions of the kernel | WayAI brings your base up to date by itself, right after a call. For a few seconds other calls are told to try again, as while a push works. Never run `connect` for it |
 | The version's number | May jump, say from 1 to 34, when the base was at rest between two pushes. Nothing is missing |
-| **Not there yet** | Its production base: it cannot be connected, so nothing said here of production works for it |
+| Its production | The first `wayai bases promote` makes it, empty, with `--dry-run` too. Never run `connect` for it. A trial runs in production itself, which undoes it: calls go on, each after the step that runs. While the change is published they wait, as while a push works, so promote a large change at a quiet hour |
+| Backup of production | None yet. What a publish deletes is gone: read the approval page with care |
 
 ## A complete example
 
@@ -431,7 +432,7 @@ WayAI keeps the text of the files that are live and of your last rehearsal, a dr
 ## Rehearse a change of production
 
 Once WayAI opens production bases, `wayai bases promote <base-id> --dry-run` answers whether the files that are live on the preview would work on the
-real records. It runs them on a short-lived copy of the production database, undoes them, and publishes nothing.
+real records. It runs them on a short-lived copy of the production database, or, when WayAI hosts the base, in that database itself, undoes them, and publishes nothing.
 
 - **What goes.** The files that are live on the preview, never your local ones: push first. Without `seed.sql`, `people.yaml` and `examples/`. Teams, agents, pages
   and automations become those of production; one that is not published yet is a warning: publish the base first, then its hub. A base with several previews takes `--from <preview-id>`.
@@ -443,19 +444,19 @@ real records. It runs them on a short-lived copy of the production database, und
 
 | It says | Do |
 |---|---|
-| The change takes more than 5 seconds | Split it. For another type in a large table: a new column, filled in parts, then let the tools use it |
+| The change takes too long | Split it. For another type in a large table: a new column, filled in parts, then let the tools use it |
 | The tool … is used by a hub that is published | Publish both names, then the hub with the new one, then take the old one away |
 | A tool does not fit the tables of production | An older tool uses a column that is gone: change the tool |
 | It would take away values that the history does not have | Two files: one empties, a later one deletes |
 | The preview and production run different versions of the kernel | Bring the older one up to date with the newest CLI |
-| Records in production break a rule, or are there twice | The preview's records are invented. Look in your own database, and mend the records or the file |
+| Records in production break a rule, or are there twice | The preview's records are invented. Look at those of production, in your own database or with the base's tools, and mend them or the file |
 | Nobody knows | Neither passed nor failed: run it again in a few minutes |
 
 Exit codes: 0 passed; 1 failed or refused, mend it; 3 no result, run it again later; 5 not known.
 
 ## Publish a change to production
 
-Once WayAI opens production bases, `wayai bases promote <base-id>` tries the files that are live on the preview on a copy of production, as `--dry-run` does, and publishes them by itself when that
+Once WayAI opens production bases, `wayai bases promote <base-id>` tries the files that are live on the preview, as `--dry-run` does, and publishes them by itself when that
 passes. It needs the newest `@wayai/cli`. Tell the person what changes and who gets to see what, and run it on their yes.
 
 **An admin of the base approves first** when the change deletes records, a table or a field, when somebody gets more access than they had, or when WayAI cannot tell. The command then ends with
