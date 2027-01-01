@@ -779,7 +779,8 @@ does not open here)", and one that was erased reads "(a file that was erased)". 
   can send that copy again, or read it if it is a text, only for the same customer and while the base still holds the file.
 - **An agent that works alone can put a file on a record, but can't open one from a record later.** A short name opens for a person,
   and such an agent works for nobody. If it must use what a file says later, have it save the text in a column too.
-- **Not from anywhere else:** not in the sandbox, a script, a list, an automation, an eval, a page or by hand. A record's file also goes
+- **A page shows it or saves it for the person who looks**, on web, for its own 15 minutes: a picture in the page, a PDF in WayAI's viewer, and a file of every type as a download that the person agrees to ([Showing and Saving a File on a Record](../pages.md#showing-and-saving-a-file-on-a-record)). A page puts no file on a record.
+- **Not from anywhere else:** not in the sandbox, a script, a list, an automation, an eval or by hand. A record's file also goes
   onto no other record and into no library.
 - **Whoever got a copy keeps it.** Deleting the record doesn't take it back from the chat. A text that the agent read stays in the
   conversation's history, like any other answer of a tool.
