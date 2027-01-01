@@ -25,7 +25,7 @@ The records are kept in one of two places. Tables, access, tools, tests and comm
 | | In your own Neon project | Hosted by WayAI |
 |---|---|---|
 | Take it when | You want the database in an account of your own, or need an extension or many people at once | It is open to you and you want to begin at once |
-| Who can make one today | An organization that WayAI has admitted, for previews. The create says when yours is not | Only organizations for which WayAI turned it on. Production is turned on apart |
+| Who can make one today | An organization that WayAI has admitted, for previews. The create says when yours is not | The create says when your organization cannot |
 | Make it | `wayai bases create sales --name "Sales"` | The same, with `--host wayai` |
 | Connect the preview | `wayai bases connect sales--dev --neon`, after a sign-in at Neon | Nothing to do: it is ready |
 | Login of the database | WayAI holds it, and nobody has to see it | None |
@@ -158,8 +158,8 @@ wayai bases create sales --name "Sales" --host wayai   # makes sales and its pre
 
 ### A production base
 
-A production base is for real records, in a database of its own, never the preview's. **WayAI opens them
-organization by organization; until then none can be connected or used.** To tell, run `wayai bases connection <base-id>`: it says so
+A production base is for real records, in a database of its own, never the preview's. **WayAI opens those at Neon
+organization by organization, and those that it hosts apart from them. Until its kind is open to the organization, none can be connected or used.** To tell, run `wayai bases connection <base-id>`: it says so
 while production databases can't be connected, and so does the base's page in the app. At Neon the database needs version 13 of WayAI's kernel or a later
 one. Of a base that WayAI hosts, all below holds but what is said of Neon, of logins and keys, of connecting and of cutting off: there is none of it. Never tell a person that their production base is ready before that command says that it is connected and on. How it works once it is open:
 
