@@ -23,7 +23,7 @@ push refuses. Read the guide of Postgres bases first.
 - **A page connects real people.** Whoever registers through a page, or is registered by your team from a page over
   their conversation, is connected to the new record. Your team cannot yet connect a person to a record that was there before.
 - **An automation can call them too**, once WayAI opens it: [An automation](#an-automation). Until then its calls are refused, and nothing is sent.
-  The same goes for [an agent that works alone](#an-agent-that-works-alone), on a preview hub only.
+  The same goes for [an agent that works alone](#an-agent-that-works-alone).
 - **An eval can play them**, somebody new too: name one as the scenario's
   [`test_person`](../evals.md#play-an-invented-person-of-a-postgres-base-test_person).
 - A person of `people.yaml` from outside, or with `links`, cannot be played by hand (`--as`) yet.

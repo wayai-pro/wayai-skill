@@ -111,7 +111,8 @@ connection string or a key: no step needs one in the chat.
    ([how](../connections.md#base-toolset), [why](#instructions-for-the-agent)), push the hub, and sync once more. Then
    [call each tool by hand](#call-a-tool-as-an-invented-person), as each person of `people.yaml`, and
    read the answers: an example proves that a call works, not what it answers.
-8. **Ask the agent in the WayAI app**, signed in as somebody on one of the teams. If an answer lacks something,
+8. **Ask the agent in the WayAI app**, signed in as somebody on one of the teams. `wayai send-message` cannot stand in for
+   this: the base does not take its message as yours, and no later one in that conversation. If an answer lacks something,
    `wayai access explain --hub <hub> --agent <agent_id> --user <user_id>` says what the base knows of that person.
 
 ## When WayAI hosts the database
@@ -734,7 +735,8 @@ A reset deletes these rows: write them again after it. This is no way to run a r
 ### Files of a conversation
 
 **Not open to everybody yet.** Where it is closed, a call that names a file is refused in plain words and nothing is sent; the
-tool still works without the file. **A production base takes no files yet**, so give the argument a `?` when production hubs use the tool.
+tool still works without the file. **Production is opened apart from previews**, so give the argument a `?` while production hubs use the tool and it is closed
+there. A production base that is off or read-only takes no file, and one that is off opens none.
 
 `-- arg photo file?: the photo that the customer sent` takes one file, and `-- arg photos list: …` with
 `-- arg photos[] file: …` several. The agent names a file of this conversation, `conversation/lid.jpg`. WayAI
@@ -752,7 +754,8 @@ copies it to the base first, and the tool gets its id: write that into a column 
 - **Who sends one.** An agent's own call, one at a time, also of [one that works alone](people-outside.md). Not a list, a script, the sandbox, an automation's
   own Step, an eval, a voice call or a call by hand: those can call the tool only without a file, so give it a `?` when they use the tool.
 - **In an example** write an invented name, `args: { order: o1, photo: lid }`: a preview takes it for a file, and nothing is copied.
-- **How much.** 25 MiB for one file; 10 files and 50 MiB for one call.
+- **How much.** 25 MiB for one file; 10 files and 50 MiB for one call. One message written in the app, or sent with
+  `wayai send-message`, carries less: about 7 MB, all its files together.
 - **If a file cannot be copied, the call is not made**: the agent is told that nothing was sent.
 - **With an approval rule**, whoever decides sees the name, type, size and time of each file. The bytes are copied once it is approved, so a
   file deleted from the conversation before that is not sent.
@@ -762,7 +765,8 @@ copies it to the base first, and the tool gets its id: write that into a column 
 **A file comes back out** when a tool answers with a column of the type `file`. The agent never gets the file's id: it gets a short
 name, `base-file/…`, with the file's own name, type and size. The name opens for 15 minutes, for that agent, in that conversation, for
 the person the tool was called for. After that the agent calls the tool again. The name stops sooner when that person's access or the
-base's connection changes, or the file is erased. It doesn't stop because a tool changed the record since: the database decides who
+base's connection changes, when a base that WayAI hosts goes back in time, or the file is erased. After you restored a database of your own, the names end
+once you say the moment on the base's page. It doesn't stop because a tool changed the record since: the database decides who
 sees a file when the tool runs, not when the name is opened. A file that this person may not see reads "(a file that
 does not open here)", and one that was erased reads "(a file that was erased)". A tool that answers with more than 50 files is told to ask for fewer.
 
@@ -773,6 +777,8 @@ does not open here)", and one that was erased reads "(a file that was erased)". 
   name lasts. The rest of the team see its name alone.
 - **A customer gets a copy** with `send_files`, when the tool was called for that customer. If the copy fails, nothing is sent. Later the agent
   can send that copy again, or read it if it is a text, only for the same customer and while the base still holds the file.
+- **An agent that works alone can put a file on a record, but can't open one from a record later.** A short name opens for a person,
+  and such an agent works for nobody. If it must use what a file says later, have it save the text in a column too.
 - **Not from anywhere else:** not in the sandbox, a script, a list, an automation, an eval, a page or by hand. A record's file also goes
   onto no other record and into no library.
 - **Whoever got a copy keeps it.** Deleting the record doesn't take it back from the chat. A text that the agent read stays in the
@@ -780,12 +786,15 @@ does not open here)", and one that was erased reads "(a file that was erased)". 
 
 ### Erasing files, and taking them with you
 
-Deleting a record, or emptying its `file` column, erases no file: WayAI doesn't see which files your records still name. An organization admin erases them on the base's page
+Deleting a record, emptying its `file` column, or publishing a change that deletes the column, erases no file: WayAI doesn't see which files your records still name. An organization admin erases them on the base's page
 in the web app, under **Files on records**. The page shows each file's id, name, size, date and who brought it, by that person's id. It asks for the admin's own sign-in: the CLI, an API token and
 WayAI's staff can't do it. It works on a preview and on a production base.
 
 - **An erased file is gone for good**, at once for everybody and within minutes from storage. Its id stays in your records and says "(a file that was erased)". A call that
   is sent again, an upload that was late or a database that you restored doesn't bring it back.
+- **A base that WayAI hosts and that goes back in time** keeps all its files, and a record that comes back opens its own again. The page marks each file whose record may be gone by that. A file that you erased stays erased.
+- **A Postgres of your own that goes back in time** is restored in place, in the same Neon branch: its files open as before. WayAI doesn't see the restore: say its moment on the base's page, under
+  **People and their records**. Until then, a short name given before it still opens for the rest of its 15 minutes. For WayAI, another branch is another database, and no file of before opens there.
 - **All files of one person**: show only that person's id, then erase. It takes what they sent and what an agent brought for them.
 - **What a person's id does not find**: a file that somebody on your team brought *about* them. It counts as brought by your team member. Look for it in the list, or have a tool
   of yours show which file ids stand on that person's records, for a person of your team to check.

@@ -81,7 +81,7 @@ wayai bases connection <base-id>--dev         # the connection and the published
   | An agent's in an [eval that names a `test_person`](../evals.md#play-an-invented-person-of-a-postgres-base-test_person), as that person | Yes |
   | The same on WhatsApp, Instagram or Telegram, for [somebody from outside your staff](people-outside.md) | Once WayAI opens it |
   | An [automation's run](people-outside.md#an-automation), for itself | Once WayAI opens it |
-  | [An agent that works alone](people-outside.md#an-agent-that-works-alone), for itself | Once WayAI opens it, on a preview hub |
+  | [An agent that works alone](people-outside.md#an-agent-that-works-alone), for itself | Once WayAI opens it |
   | A [page's](../pages.md#a-page-over-a-postgres-base), for the person who looks at it | Once WayAI opens it |
   | Any other: an agent on a person's own AI plan, a message by email or in a conversation an automation moved to one, a voice call, a delegated task, a consult, an eval that names no `test_person` | No: refused before it is sent. Nothing is read or changed, and no approval is asked |
 
@@ -184,7 +184,7 @@ one. Of a base that WayAI hosts, all below holds but what is said of Neon, of lo
 - **Its hubs.** A production hub uses the production base, and a preview hub the preview base, never the other way round. The order: publish the base,
   then publish the hub, which [connects production by itself](../connections.md#base-toolset). Which calls are served is as on a preview, without the invented people:
   an agent, while it answers one person's own message in the WayAI app, and once WayAI opens each of them, a message on WhatsApp,
-  Instagram or Telegram, an automation and a page. A call from an agent that works alone is refused.
+  Instagram or Telegram, an automation, an agent that works alone and a page.
 - **When something goes wrong, `wayai bases stop <base-id>`** turns it off at once, with no question and no code. The
   connection stays, so it can be turned on again in the app. The command never opens a base further.
 - **Cutting off** stops WayAI's use of the database and erases the login. The database and its records stay as they

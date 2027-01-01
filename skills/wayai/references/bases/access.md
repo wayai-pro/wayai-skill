@@ -124,7 +124,8 @@ What a person is on the hub, checked in this order; the first that matches wins:
 they write on a channel that verifies its sender: the app (their signed-in account), WhatsApp,
 Instagram or Telegram. A message from any other channel, such as email or an API channel (whose
 email address is free text), makes them **everyone else** until the conversation has answered them
-and they write on a verified channel again. `wayai send-message` writes on the app channel as you.
+and they write on a verified channel again. `wayai send-message` writes on the app channel as you, but a
+[Postgres base](postgres-bases.md) does not take it as yours: to ask one through an agent, write in the WayAI app itself.
 
 ### Who is customer-facing
 
