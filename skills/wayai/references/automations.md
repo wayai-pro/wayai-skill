@@ -476,7 +476,7 @@ On a **task hub**, a `run_agent` opens one task per item. `key` alone is enough,
 - **On a preview hub** it sends for real, to contacts the preview sees, and a run whose source names more than 50 of your contacts (or lists more than 50 items, without `contact`) is refused whole, a test run included. Those already handled count, and `pace` does not lower the count.
 - **Test it first.** **Test run** (`wayai automations test-run <id>`) reads the source and shows who the next run would send to, or what it would open a task for. It sends nothing and opens nothing. It does not say who stopped these messages: that is read when each is sent.
 - **What a person looks at:** the automation's page shows each run's counts, why a run did nothing, and the **open items**, each task with a link to it. **Run open items again** (`wayai automations run-open-items <id>`) asks again for items refused, not started or changed, of the current day, week or month when it repeats. It never runs an **unknown** one again, since the person may have been reached or the task may stand: a person says first, on the page, whether it happened.
-- **On production** it waits for a hub admin to approve each version, as an automation that runs a tool of its own does ([Enabling, Pausing and Run Now](#enabling-pausing-and-run-now)). A change to its source, its tool, its access or what it sends or opens asks again; its name and schedule do not.
+- **On production** it waits for a hub admin to approve each version, as an automation that runs a tool of its own does ([Enabling, Pausing and Run Now](#enabling-pausing-and-run-now)). A change to its source, its tool, its access or what it sends or opens asks again; its name and schedule do not. Nor does a publish of a [Postgres base](bases/people-outside.md#a-message-to-the-people-linked-to-a-record) that changes what the tool lists.
 - **Cost:** one operation per run, plus one per extra 10 seconds the source's read took, whether or not anything was sent. Each person reached, and each task opened, bills beside it as it does in a run over a list. So a source read every 15 minutes bills 96 operations a day before anyone is reached: run it as often as the work needs.
 - **In the app** a source is shown, and its access is edited; the source itself is written in `hub.yaml`. Saving the automation's form keeps it; the form changes only what fills the template's `variables`.
 
@@ -750,7 +750,7 @@ wayai.rows('matches', (
 
 ### Writing to a base
 
-The Step may be a base's tool that writes: each item is written to the base as the automation, with its `access_values` and no person. A [Postgres base](bases/people-outside.md#an-automation) serves an automation only once WayAI opens that, on a preview hub, and gives it a role of its own in `access.yaml`. Name it under `tools: { mcp: [...] }` with its toolset connection, as the Source is; `map` gives the tool's arguments.
+The Step may be a base's tool that writes: each item is written to the base as the automation, with its `access_values` and no person. A [Postgres base](bases/people-outside.md#an-automation) serves an automation only once WayAI opens that, and gives it a role of its own in `access.yaml`. Name it under `tools: { mcp: [...] }` with its toolset connection, as the Source is; `map` gives the tool's arguments.
 
 ```yaml
     items: { from: delivery }                      # a webhook's body: [{ "order_id": "A-1", "fields": { ... } }, ...]

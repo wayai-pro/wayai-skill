@@ -79,9 +79,11 @@ wayai bases connection <base-id>--dev         # the connection and the published
   | An agent's, while it answers one person's own message, sent in the WayAI app by that person signed in, with nobody else in the conversation | Yes |
   | One by hand, [as an invented person](postgres-bases.md#call-a-tool-as-an-invented-person) | Yes |
   | An agent's in an [eval that names a `test_person`](../evals.md#play-an-invented-person-of-a-postgres-base-test_person), as that person | Yes |
-  | An [automation's run](people-outside.md#an-automation), for itself, or [an agent that works alone](people-outside.md#an-agent-that-works-alone) | Once WayAI opens it, on a preview hub |
+  | The same on WhatsApp, Instagram or Telegram, for [somebody from outside your staff](people-outside.md) | Once WayAI opens it |
+  | An [automation's run](people-outside.md#an-automation), for itself | Once WayAI opens it |
+  | [An agent that works alone](people-outside.md#an-agent-that-works-alone), for itself | Once WayAI opens it, on a preview hub |
   | A [page's](../pages.md#a-page-over-a-postgres-base), for the person who looks at it | Once WayAI opens it |
-  | Any other: an agent on a person's own AI plan, a message from another channel or in a conversation an automation moved to one, a voice call, a delegated task, a consult, an eval that names no `test_person` | No: refused before it is sent. Nothing is read or changed, and no approval is asked |
+  | Any other: an agent on a person's own AI plan, a message by email or in a conversation an automation moved to one, a voice call, a delegated task, a consult, an eval that names no `test_person` | No: refused before it is sent. Nothing is read or changed, and no approval is asked |
 
   A tool the sync did not record as only reading counts as one that writes: sync again after a change in the base.
 - **What each person sees** is decided by the base, by who they are and the values they hold:
@@ -181,8 +183,8 @@ one. Of a base that WayAI hosts, all below holds but what is said of Neon, of lo
 - **Its hubs.** A production hub uses the production base, and a preview hub the preview base, never the other way round. The order: publish the base,
   publish the hub, then bind its production connection, in the app or with `wayai bind-toolset-connection --hub <production-hub>
   --connection "<name>"`. Binding reads the base's tools. Which calls are served is as on a preview, without the invented people:
-  an agent, while it answers one person's own message in the WayAI app. From another channel, from an automation, from an agent
-  that works alone or from a page they are refused.
+  an agent, while it answers one person's own message in the WayAI app, and once WayAI opens each of them, a message on WhatsApp,
+  Instagram or Telegram, an automation and a page. A call from an agent that works alone is refused.
 - **When something goes wrong, `wayai bases stop <base-id>`** turns it off at once, with no question and no code. The
   connection stays, so it can be turned on again in the app. The command never opens a base further.
 - **Cutting off** stops WayAI's use of the database and erases the login. The database and its records stay as they

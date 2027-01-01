@@ -805,7 +805,7 @@ in `structuredContent`. It is an error because nothing was done: a page that kno
 | `waiting` | `null` | Waiting for approval, until `deadline_at` |
 | `approved` | `null` | Approved; WayAI is sending it |
 | `approved` | `done` | Done: read the records again and show them |
-| `approved` | `refused` | Approved, but the tool refused it |
+| `approved` | `refused` | Approved, but the tool refused it, or its base was busy, as while a change of it is published. The person looks at the page, and asks again there if it is still needed |
 | `approved` | `stopped` | Approved, but not sent: the person, the page or the setup changed first |
 | `approved` | `unknown` | Whether it was done is not known: ask someone to check, never send it again by itself |
 | `declined`, `expired`, `closed`, `withdrawn` | `null` | Not approved, and nothing was sent: the person may ask again. With `sent_before`, see below |

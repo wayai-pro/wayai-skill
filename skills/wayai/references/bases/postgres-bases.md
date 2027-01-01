@@ -483,7 +483,7 @@ numbers on the page and is approved again. If that happens twice, run the comman
 | Published, and something else is live now | 4 | Another change came after it, or the database was taken back: look at what is live |
 | Not known | 5 | It may be live, and it may not. Look in the database before anything else, and count on neither |
 
-- **The base first, then its hub.** Publishing or syncing a hub is refused, with nothing changed, while an agent or a page of it uses a tool that the production base
+- **The base first, then its hub.** Publishing or syncing a hub is refused, with nothing changed, while an agent, an automation or a page of it uses a tool that the production base
   does not have, or has with other arguments. The refusal names each tool. To take a tool away, publish the hub without it first, then the base.
 - **A rehearsal does not prove everything.** It does not call the tools on the real records, so an older tool that needs a column the change deletes can pass and
   then fail. It does not test two people at the same moment either. Tell the person so when the change touches either.

@@ -22,8 +22,8 @@ push refuses. Read the guide of Postgres bases first.
 - **A hub's page can call the tools of a Postgres base**, once WayAI opens it: [A page over a Postgres base](../pages.md#a-page-over-a-postgres-base). Until then its calls are refused, and nothing is sent. A page of an organization's app can too, for members of the organization only: nobody from outside opens one.
 - **A page connects real people.** Whoever registers through a page, or is registered by your team from a page over
   their conversation, is connected to the new record. Your team cannot yet connect a person to a record that was there before.
-- **An automation of a preview hub can call them too**, once WayAI opens it: [An automation](#an-automation). Until then its calls are refused, and nothing is sent.
-  The same goes for [an agent that works alone](#an-agent-that-works-alone).
+- **An automation can call them too**, once WayAI opens it: [An automation](#an-automation). Until then its calls are refused, and nothing is sent.
+  The same goes for [an agent that works alone](#an-agent-that-works-alone), on a preview hub only.
 - **An eval can play them**, somebody new too: name one as the scenario's
   [`test_person`](../evals.md#play-an-invented-person-of-a-postgres-base-test_person).
 - A person of `people.yaml` from outside, or with `links`, cannot be played by hand (`--as`) yet.
@@ -250,7 +250,7 @@ The other tools are ordinary ones, as in [the sales base](postgres-bases.md#a-co
   staff alone**, and customers as before.
 - `anyone` is the role of every person outside, connected or not. It has only `tools`, and all tables of those are `shared`.
 - `apps` can name a page, `hub/page`: the hub by its name, and the page by its short name. `automations` gives an
-  automation, `hub/automation`, a role of its own. The hub is a preview that is bound to the base, as for an agent.
+  automation, `hub/automation`, a role of its own. The hub is a preview that is bound to the base, as for an agent. Published, the line is that of its production hub.
 - **A new name changes nothing in the base.** When a team, a hub or an automation is renamed, what is live goes on
   working. The next push refuses the old name: write the new one, and the same line stays.
 - **What is deleted leaves a line that nobody can use**, until you push without it. A page is known by its hub and its
@@ -393,13 +393,15 @@ field holds the patient's id, and WayAI writes to whoever is linked to that reco
 
 - **`started`** reaches everybody whose link to the record stands: people whose record was started for them in a talk or by themselves, and those your team checked. A link that ended or rests (`rest_after`) does not count.
 - **`linked`** reaches only those whose link your team checked. It is for later: teams cannot connect people yet, so today it reaches nobody.
+- **A hub admin approves the automation in production, not each change of its tool.** When you publish the base with another list in
+  that tool, the next run writes to the people of the new list. Check the list on the preview before you publish it.
 - **It writes only to people who have a WhatsApp conversation with this hub.** Everybody linked to the record gets the message, once for each item.
 - **Who gets nothing** is counted on the run: **No linked person**, **Link not checked by the team**, **Not known to this hub**.
   In an older hub, **Not known to this hub** can be many: people whose last message is old may count there too. Once they write again, the next run reaches them.
 - **The link is looked at again just before each message.** If it ended, or if the person was blocked, asked to stop, or is deleting their account, nothing is sent, and the item says why.
 - **`max` counts the messages too**, one for each person and item, those sent before included. With more, nothing is sent to anybody. On a preview hub, a run of more than 50 messages is refused whole in the same way.
-- A push to the base in the middle of a run stops it before its next group of up to 100 people. The next run goes on with those who are left.
-- It works on preview hubs only for now, and on WhatsApp only. It takes no `steps`, and fills the template from the item alone.
+- A push to the base, or in production a publish, in the middle of a run stops it before its next group of up to 100 people. The next run goes on with those who are left.
+- It works on WhatsApp only. It takes no `steps`, and fills the template from the item alone.
 
 ## An agent that works alone
 
