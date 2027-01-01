@@ -84,7 +84,7 @@ A **knowledge base** is a base of its own that holds files and nothing else. An 
    ```
    With both pairs, the files are at `data/policies/…` and the agent uses `list_files` and `read_file` alone. Name the
    path in its instructions: "For refunds, read `data/policies/refunds.md`."
-7. **After the hub is published**, bind production's connection too: `wayai bind-toolset-connection --hub <production hub>
+7. **After the hub is published**, bind production's connection too, as no push or publish binds a knowledge base's: `wayai bind-toolset-connection --hub <production hub>
    --connection documents`. A publish never carries a binding.
 
 A whole hub that does this: [canonical example](../canonical-example/README.md).

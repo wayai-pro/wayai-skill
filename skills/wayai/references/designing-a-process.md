@@ -324,7 +324,7 @@ tools:
     - { type: team, tool: transfer_to_team, target: Finance }
 ```
 
-**Order**, as in [From nothing to an agent that answers](bases/postgres-bases.md#from-nothing-to-an-agent-that-answers). Make the base, in Neon or hosted by WayAI, and the organization teams, [linked to the hub](bases/postgres-bases.md#from-nothing-to-an-agent-that-answers) for people who are not members of the organization. Push the hub, named "Expense Desk", **without** the agent's `mcp:` block, and bind it: `wayai bind-toolset-connection --hub <hub> --connection Expenses`. Give the hub its values. Push the base, fill its preview with `wayai bases reset expenses--dev`, and run `wayai sync-mcp --hub <hub> --connection Expenses`. Then add the block and push the hub again. The employee writes in the WayAI app, signed in: a base's tools answer nobody whom WayAI cannot be sure of.
+**Order**, as in [From nothing to an agent that answers](bases/postgres-bases.md#from-nothing-to-an-agent-that-answers). Make the base, in Neon or hosted by WayAI, and the organization teams, [linked to the hub](bases/postgres-bases.md#from-nothing-to-an-agent-that-answers) for people who are not members of the organization. Push the hub, named "Expense Desk", **without** the agent's `mcp:` block, which connects it to the base. Give the hub its values. Push the base, fill its preview with `wayai bases reset expenses--dev`, and run `wayai sync-mcp --hub <hub> --connection Expenses`. Then add the block and push the hub again. The employee writes in the WayAI app, signed in: a base's tools answer nobody whom WayAI cannot be sure of.
 
 ```markdown
 <!-- skills/expense-rules/SKILL.md, after its frontmatter -->

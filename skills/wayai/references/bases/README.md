@@ -36,7 +36,7 @@ The records are kept in one of two places. Tables, access, tools, tests and comm
 | Many people at once | Up to a few calls at the same moment | One call after another. A few wait; more are told to try again, an agent's call and a page's only after up to 25 seconds |
 | Extensions | [Eight](postgres-bases.md#the-rules-of-each-file) | None |
 | Looking into the database | At Neon, in its SQL editor | Nobody can: only through the base's tools |
-| Backup | WayAI makes none: see to it at Neon | None |
+| Backup | WayAI makes none: see to it at Neon | Of production, its last 30 days: an admin of the base [takes it back](postgres-bases.md#take-production-back-to-an-earlier-state). Of the preview, none |
 | Cut it off | `wayai bases disconnect`: the records stay at Neon | Not possible |
 | Delete the preview | The records stay at Neon | They are kept, and come back with the base. With `--purge`, only on the person's yes, they are gone for good |
 | **Real records** | **Only in [production](#a-production-base)**, once WayAI has opened it for the organization | The same |
@@ -66,7 +66,7 @@ wayai bases connection <base-id>--dev         # the connection and the published
 - **An id never changes.** Choose one that lasts, in lowercase.
 - **Work on the preview, and show before you do.** First the `--dry-run` of a push, then the person's yes. A reset needs a yes too.
 - **Its tools in a hub.** Give a preview hub's **Base Toolset** connection the toolset `tools`, the one
-  every Postgres base has, and bind it to the preview base
+  every Postgres base has, and the preview base: a push binds it
   ([`../connections.md`](../connections.md#base-toolset)). A tool sync then asks the database for its
   published tools and their arguments. A tool that writes says "Changes records in the base." at the start
   of its description. A production hub is bound to the production base, once
@@ -153,7 +153,7 @@ wayai bases create sales --name "Sales" --storage postgres --host wayai   # make
 - Its `base.yaml` also says `host: wayai`. Files that say so are refused by a base in your own Postgres.
 - If the command says that the preview is not connected, run `wayai bases connect sales--dev`, which asks for nothing.
 - **Its production** is made by the first `wayai bases promote sales`, empty: nobody connects it, and there is no login, key or Neon account. It needs the Solo or the
-  Team plan, and WayAI to have [opened it](#a-production-base) for the organization. WayAI makes **no backup** of it yet: say so before real records go in.
+  Team plan, and WayAI to have [opened it](#a-production-base) for the organization. It can be [taken back](postgres-bases.md#take-production-back-to-an-earlier-state) to any moment of its last 30 days, and WayAI keeps no other copy of it: say so before real records go in.
 
 ### A production base
 
@@ -171,6 +171,7 @@ one. Of a base that WayAI hosts, all below holds but what is said of Neon, of lo
 | Approve a change that deletes something or gives somebody more access | An admin of the base | The app alone, on the base's Approvals page, with a two-step code |
 | Turn it on again, or from off to read-only | An admin of the base | The app, with a two-step code |
 | Make it read-only, or turn it off | Anyone who manages the whole organization | The app, or `wayai bases stop <base-id> [--read-only]` |
+| Take one that WayAI hosts back to an earlier state ([how](postgres-bases.md#take-production-back-to-an-earlier-state)) | An admin of the base | The app alone, with a two-step code |
 | Cut it off | An admin of the base | The app, or `wayai bases disconnect <base-id>`, with a two-step code |
 
 - **Its admins** are the organization's owner and up to 50 members whom the owner names. The app shows them on the
@@ -181,8 +182,7 @@ one. Of a base that WayAI hosts, all below holds but what is said of Neon, of lo
   On, both. **A database that was just connected is off, and its first published change turns it on.** Once somebody set the state, only an admin
   of the base turns it on again, in the app. A new password of the same database leaves the state as it was.
 - **Its hubs.** A production hub uses the production base, and a preview hub the preview base, never the other way round. The order: publish the base,
-  publish the hub, then bind its production connection, in the app or with `wayai bind-toolset-connection --hub <production-hub>
-  --connection "<name>"`. Binding reads the base's tools. Which calls are served is as on a preview, without the invented people:
+  then publish the hub, which [connects production by itself](../connections.md#base-toolset). Which calls are served is as on a preview, without the invented people:
   an agent, while it answers one person's own message in the WayAI app, and once WayAI opens each of them, a message on WhatsApp,
   Instagram or Telegram, an automation and a page. A call from an agent that works alone is refused.
 - **When something goes wrong, `wayai bases stop <base-id>`** turns it off at once, with no question and no code. The

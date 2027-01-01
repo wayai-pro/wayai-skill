@@ -133,6 +133,6 @@ connections:
     settings:
       toolset: support-faq
       base: <preview knowledge base id>   # the base whose toolset it reaches, in this hub's environment
-    # No credential and no token: a push binds nothing and lists the connection as unbound; bind it then
+    # No credential and no token: a push does not bind a knowledge base's connection, and lists it as unbound; bind it then
     # (`wayai bind-toolset-connection --connection company-faq`). Production's connection is bound on its own,
-    # to the production knowledge base (the same command with `--hub <production hub>`): publish and sync never bind it.
+    # to the production knowledge base (the same command with `--hub <production hub>`). A Postgres base's connection needs neither: a push and a publish bind it.

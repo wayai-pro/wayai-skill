@@ -126,7 +126,7 @@ The rule is **asymmetric**, and the credential's tags are the side that gates: a
 
 **Key entered on the connection (no org credential):**
 - Tool / custom variant (REST API), Tool / native variant (External Resources) and Tool / mcp variant (MCP Server — Bearer Token auth): created by `wayai push` without its key, then the key set with `wayai set-connection-credential` (or in the console), in the steps [Keys entered on the connection](#keys-entered-on-the-connection-rest-api-external-resources-mcp-server) gives
-- Tool / native variant (Base Toolset): created by `wayai push`, then bound to its base with `wayai bind-toolset-connection` or by saving it in its form; it takes no key ([Base Toolset](#base-toolset))
+- Tool / native variant (Base Toolset): created by `wayai push`, which binds it to a Postgres base; to a knowledge base, `wayai bind-toolset-connection` does, or saving it in its form; it takes no key ([Base Toolset](#base-toolset))
 
 **Not supported (OAuth — requires UI):**
 - Channel connectors (WhatsApp, Instagram)
@@ -749,9 +749,10 @@ Connects the hub to one toolset of a [base](bases/README.md): the tools that age
          toolset: tools
          base: sales--dev   # a base of this hub's environment
    ```
-2. `wayai push hubs/<hub>`. A push binds nothing: it lists the connection as unbound. A save in the app binds it, when the person saving may change the whole organization.
-3. `wayai bind-toolset-connection --hub <hub> --connection "sales"`. It takes hub write and `org:write` over the whole organization, and on a production hub, hub admin too.
-4. Give the tools to agents, below. When the base has no tools yet, push its files first and run `wayai sync-mcp --hub <hub> --connection "sales"`.
+2. `wayai push hubs/<hub>`. On a Postgres base this binds an unbound connection, before it looks up the tools that agents and pages use: one push can bring them all. A connection that a push points at another base is bound at its end: push the pages that use the new base's tools after that.
+3. Give the tools to agents, below. When the base has no tools yet, push its files first and run `wayai sync-mcp --hub <hub> --connection "sales"`.
+
+**Who binds.** A push, and for production a publish or sync, binds by itself when a person runs it in their own sign-in with `org:write` over the whole organization, and for production hub admin from before the publish. Anyone else, an API token or publishing from GitHub binds nothing: the connection is listed as unbound, and somebody with those rights runs `wayai bind-toolset-connection --hub <hub> --connection "sales"`, or pushes. That command, or a save in the app, is also how to bind a knowledge base, and a Postgres base's connection whose binding was revoked. Being bound opens no record: the base's `access.yaml` decides what each agent, page and automation reaches, and one it does not name is refused.
 
 **No credential.** A token or an organization credential for this connection is refused, in its form, by `wayai set-connection-credential` and in a push's `credential:`; the refusal names the bind. A connection that was given a token long ago reaches nothing until it is bound.
 
@@ -785,7 +786,7 @@ tools:
 
 An organization connection's binding, once revoked, is gone for every hub and app that uses it in that environment, until an org admin binds it again.
 
-**Publish, sync and new previews.** A binding stays in its own hub: publishing, syncing and creating a preview never copy it, whatever `sync_credentials_to_production` says. Bind production's connection with the same command and the production hub's id: to the base `--base` names, or with none, to production's own base or the one its preview's base belongs to. Until then the connection raises a "production credential missing" alert. When the preview is on a Postgres base, production has nothing to bind, and raises no alert, until WayAI has opened [production bases](bases/README.md#a-production-base) for the organization, unless the sync took away the base production was bound to. If the preview names a different toolset, or a base of another production base, the next sync clears production's binding.
+**Publish, sync and new previews.** A binding stays in its own hub: publishing, syncing and creating a preview never copy it, whatever `sync_credentials_to_production` says. On a Postgres base, a publish or sync binds production's own connection to the production base that its preview's base belongs to; what it will bind is shown before you confirm. Else bind it with the command and the production hub's id: to the base `--base` names, or with none, to production's own base or the one its preview's base belongs to. Until then the connection raises a "production credential missing" alert. When the preview is on a Postgres base, production has nothing to bind, and raises no alert, until WayAI has opened [production bases](bases/README.md#a-production-base) for the organization, unless the sync took away the base production was bound to. If the preview names a different toolset, or a base of another production base, the next sync clears production's binding.
 
 **When production's tools differ.** On a Postgres base that production hubs can use, a publish or sync is refused, and nothing changes, while an agent, an automation or a page of the preview uses a tool that the production base lacks, or has with other arguments, or while WayAI cannot read that base. [Publish the base's change](bases/postgres-bases.md#publish-a-change-to-production) first, then the hub. On a knowledge base the publish goes through with a warning: promote it (`wayai bases promote`).
 

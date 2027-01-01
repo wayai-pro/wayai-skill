@@ -27,7 +27,7 @@ An index of the `wayai` commands: what each is for and when to reach for it. The
 **Keys and connections**
 - `wayai create-credential` · `update-credential` — an organization key, created or rotated by name.
 - `wayai set-connection-credential` — set one connection's credential directly, on a preview or a production hub ([connections.md](connections.md)).
-- `wayai bind-toolset-connection` — bind a preview's or production's Base Toolset connection to its base's toolset, with no token; a push lists the ones it left unbound ([connections.md](connections.md#base-toolset)).
+- `wayai bind-toolset-connection` — bind a preview's or production's Base Toolset connection to its base's toolset, with no token, when no push or publish did; each lists the ones it left unbound ([connections.md](connections.md#base-toolset)).
 - `wayai bases bindings list` · `revoke` — a base's bindings: the hub and organization connections bound to it with no token, and cutting one off (an organization connection's cuts off every hub and app using it in that environment) ([connections.md](connections.md#base-toolset)).
 - `wayai sync-skills` — after a push changed skills, sync them to the Anthropic and OpenAI connections.
 - `wayai sync-mcp` — re-discover an MCP or Base Toolset connection's tools when they changed; `--org-connection <id|name>` an organization's Base Toolset connection's, for every hub and app using it, and `--check` only reports what changed ([connections.md](connections.md#referencing-an-organization-connection)).
@@ -67,7 +67,7 @@ An index of the `wayai` commands: what each is for and when to reach for it. The
 **Reports** — `wayai report`: file a platform bug and follow up on it (`get`, `accept`, `contest`). Run `wayai alerts` first: a misbehaving hub is often a key or a connection, not a platform bug.
 
 **Bases — the organization's records** ([bases/README.md](bases/README.md) first). A base belongs to the organization and is a separate entity from a hub: never substitute one for the other.
-- `wayai bases create <id> --name <name> --storage postgres` — a Postgres base and its preview, in the customer's Neon; `--host wayai` for one that WayAI hosts. `connect`, `connection`, `disconnect` and `stop` are its database, `reset` empties a preview and fills it anew, `promote` tries a change on production's records and publishes it.
+- `wayai bases create <id> --name <name> --storage postgres` — a Postgres base and its preview, in the customer's Neon; `--host wayai` for one that WayAI hosts. `connect`, `connection`, `disconnect` and `stop` are its database, `moments` what a hosted production one can go back to, `reset` empties a preview and fills it anew, `promote` tries a change on production's records and publishes it.
 - `wayai pull` · `push bases/<base>` — a base's files: tables, access, tools, tests ([postgres-bases.md](bases/postgres-bases.md#push-pull-and-reset)).
 - `wayai files pull` · `push` — a file type of a knowledge base as a local folder. Documents are data, so it writes any base, production included ([bases/files.md](bases/files.md)). `wayai file-types` and `wayai toolsets` hold its configuration, and `wayai bases promote` takes it to production.
 - `wayai use`/`unbind` keep one scope for hubs, bases and communities (`wayai use bases/sales--dev`).

@@ -92,7 +92,7 @@ tools:                          # the names the page calls them by must be uniqu
 
 - the hub has no connection of that name, or two connections share it;
 - the connection is not a Base Toolset, nor on a team page an MCP Server connection;
-- the connection is not bound yet (bind it first: [`wayai bind-toolset-connection`](connections.md#base-toolset));
+- the connection is not bound, and [the push does not bind it](connections.md#base-toolset);
 - on a user page, the toolset of a [knowledge base](bases/files.md) can write files; the refusal says what it reaches ([User Pages](#user-pages));
 - the tool is not in the connection's synced tool list, or is turned off there (sync its tools first: `wayai sync-mcp --connection "<name>"`);
 - the tool hands back a signed file URL, which a page never receives.
@@ -186,7 +186,7 @@ apps:
 - **A user page opens only for people who were given access to the hub** (*Who sees one*, [User Pages](#user-pages)). Members of the organization see none.
 - **An answer comes as `{ "data": … }`**, with what the tool answered under `data`.
 - **A change is made once.** WayAI names each press, so the same call made again after a lost answer is the same change. A second press after an answer is a new one: turn the button off while a call is open.
-- **A base answers a few calls at the same moment.** A page's call beyond those waits for its turn, up to 25 seconds, and so does one made while the base is being published; then it says to try again. Open with few reads, best one that brings what the first view needs.
+- **A base answers a few calls at the same moment.** A page's call beyond those waits for its turn, up to 25 seconds, and so does one made while the base is being published; then it says to try again. So let one tool answer all that the opening screen shows, and open with that one read.
 - **An approval rule can hold a change** ([When a Call Waits for Approval](#when-a-call-waits-for-approval)). Before it is sent, WayAI looks again at what the person may do. If they left the team, or the conversation has another end user by then, it is not sent, and the request and the page say so.
 - **Not yet:** a file: a tool that takes one is refused.
 - **A tool that deletes runs at once.** The host asks nobody, so the page does, in a [dialog](#controls-dialogs-and-icons).
@@ -214,14 +214,12 @@ async function book(slot, role) {
   if (said.code === 'WHICH_ROLE') return askRole(said.roles, (chosen) => book(slot, chosen));
   if (said.code === 'CHANGE_UNKNOWN') return offerCheck(result.content[0].text, () => book(slot, role));
   if (result.isError) return showError(result.content[0].text);
-  if (said.data) drawVisit(said.data);   // the changed row at once, from the answer
-  loadVisits();   // then read again, with what is drawn left on screen: also right for `done: true`, which has no `data`
+  if (said.data) return drawVisit(said.data);   // the changed row and the day's total, from the answer: no read
+  loadVisits();   // `done: true` has no `data`: read again, with what is drawn left on screen
 }
 ```
 
-A save feels as fast as its own answer when the page draws the changed row from it, instead of waiting for the read. So let a tool that changes a record answer with that record as the page shows it.
-
-**After a save, read again everything on the screen that the save can change, totals included**: each list, count and sum, not only the list it was made in. If the page reads only another list, WayAI may take that for the read of the change and not raise `wayai.refresh` for it, and the rest stays as it was before the save.
+**After a save, draw what it answered instead of reading again.** So let a tool that changes a record answer with everything on the screen that it changes: the record as the page shows it, and each count and sum. Read again only when the answer does not hold all of that, and then everything on the screen that the save can change ([Live Refresh](#live-refresh)).
 
 [Live Refresh](#live-refresh) works as for any base, with two differences: a change made in the database itself, outside WayAI, raises nothing, and nor does your page's own change once the page has read again through the same connection.
 
@@ -310,11 +308,11 @@ The fallback goes out as any message of the agent's does on the conversation's c
 - **Pull** writes each page's folder whenever the hub has pages, removes the folders of deleted pages, and removes `pages/` once the hub has none. `page.yaml` comes back with its defaults left out.
 - **Diff** shows pages under **Pages:**: `+ <slug>` added, `- <slug>` deleted, and `~ <slug>: <fields>` changed, where `html` in the field list means the HTML changed. Every push-time refusal above prints with push's other warnings, and the push writes none of the refused pages. A page the push leaves in place keeps every connection it names from being deleted by that push.
 - **Publish** copies the preview's pages to production, by slug. The publish summary lists added, updated and removed pages under **Pages**. Every publish that syncs a change checks every page again against **production's own** connections and synced tool lists, the pages it does not change included, and a page production refuses fails the publish, naming its issues. A publish with nothing to sync (`Production is already up to date`) checks nothing.
-- **A connection not bound yet is checked only partly when a page is copied.** A toolset connection's binding never travels with a copy. So on a first publish, a new preview or a CI branch preview, each toolset connection arrives unbound, and its pages are still copied. Only the checks that need the binding wait: on a user page whether the toolset only reads files ([User Pages](#user-pages)), and signed file URLs on both. The page calls nothing through that connection until the hub binds it ([`wayai bind-toolset-connection`](connections.md#base-toolset), or the connection in the console). The first publish that syncs a change after production is bound checks the page fully; binding it alone is no change to publish.
+- **A connection not bound yet is checked only partly when a page is copied.** A toolset connection's binding never travels with a copy. So on a first publish, a new preview or a CI branch preview, each toolset connection arrives unbound, and its pages are still copied. Only the checks that need the binding wait: on a user page whether the toolset only reads files ([User Pages](#user-pages)), and signed file URLs on both. The page calls nothing through that connection until it [is bound](connections.md#base-toolset), which a publish does by itself on a Postgres base. The first publish that syncs a change after production is bound checks the page fully; binding it alone is no change to publish.
 - **Push and diff say where each page appears**, by the rule in [Where people open them](#pages): a page with `show_in_conversation: true` appears in the conversation menu and in Pages (the web's **Apps** entry and the mobile app's **Apps** tab); any other page in Pages only. They print one line for each page they carry, under **Where pages appear**, for example `page "results": conversation menu and Pages, for team members` or `page "team-board": Pages only, for team members`. The line is information: it never stops a push. `wayai page check` prints the same line as **Appears in**, and `wayai page new` prints it for the page it writes.
 - **The publish list names the external sites.** When a page gains a site in [`link_hosts`](#opening-an-external-link), or a site gains `allow_query`, the list a person confirms before publishing names the page and the site, for a hub and for an [app](#apps), in the CLI and in the app.
 - **Design warnings never stop a push.** Push and diff also print a warning for each design rule a page breaks, in the same block, marked `(design)`: [The Design Warnings](#the-design-warnings).
-- **A push checks only the pages it writes.** Pushing a page the hub already holds unchanged checks nothing, so a CI branch preview takes back its own pages. Pushing a changed or new page is held to every rule, so bind a preview's toolset connection before you push a page that calls it.
+- **A push checks only the pages it writes.** Pushing a page the hub already holds unchanged checks nothing, so a CI branch preview takes back its own pages. Pushing a changed or new page is held to every rule, so a preview's connection to a knowledge base must be bound before you push a page that calls it; one to a Postgres base [binds in the same push](connections.md#base-toolset).
 
 ## Checking a Page
 
@@ -803,9 +801,9 @@ in `structuredContent`. It is an error because nothing was done: a page that kno
 | `status` | `run_outcome` | What to show |
 |----------|---------------|--------------|
 | `waiting` | `null` | Waiting for approval, until `deadline_at` |
-| `approved` | `null` | Approved; WayAI is sending it |
+| `approved` | `null` | Approved; WayAI is sending it, which can take up to about 10 minutes while a Postgres base is busy |
 | `approved` | `done` | Done: read the records again and show them |
-| `approved` | `refused` | Approved, but the tool refused it, or its base was busy, as while a change of it is published. The person looks at the page, and asks again there if it is still needed |
+| `approved` | `refused` | Approved, but the tool refused it, or its base stayed busy. The person looks at the page, and asks again there if it is still needed |
 | `approved` | `stopped` | Approved, but not sent: the person, the page or the setup changed first |
 | `approved` | `unknown` | Whether it was done is not known: ask someone to check, never send it again by itself |
 | `declined`, `expired`, `closed`, `withdrawn` | `null` | Not approved, and nothing was sent: the person may ask again. With `sent_before`, see below |
@@ -1213,11 +1211,11 @@ async function loadAthletes() {
 ```
 
 - **What raises it on a team page:** a change in a base that one of the page's Base Toolset connections reaches, in that connection's environment, and the app's live connection coming back after a drop. Changes made while the connection was down are not replayed; the raise on its return stands for them.
-- **It is a hint, and it can be wrong both ways.** It says that something in those bases may have changed, never what. It rises for changes your page does not show. It can also miss one: when a base changes several times within about 5 seconds, only the first change may raise it (on a [Postgres base](#a-page-over-a-postgres-base) the last one does too). So read again after your page's own writes instead of waiting for it, and treat what your tool calls answer as the truth.
-- **Your page's own change on a [Postgres base](#a-page-over-a-postgres-base) raises nothing once the page has read again.** What counts is a read through the same connection, sent after the change was answered, that answers without an error: WayAI cannot tell which list it was, so after a save read again everything on the screen that the save can change, totals included. With no such read begun, it rises, about a second after the signal of the change arrives. Another person's change, and a change whose answer was lost, raise it as always. So can your own, now and then.
+- **It is a hint, and it can be wrong both ways.** It says that something in those bases may have changed, never what. It rises for changes your page does not show. It can also miss one: when a base changes several times within about 5 seconds, only the first change may raise it (on a [Postgres base](#a-page-over-a-postgres-base) the last one does too). So do not wait for it after your page's own writes: draw what they answered, which is the truth, or read again.
+- **Your page's own change on a [Postgres base](#a-page-over-a-postgres-base) raises nothing once the page has read again.** What counts is a read through the same connection, sent after the change was answered, that answers without an error: WayAI cannot tell which list it was, so a read after a save is of everything on the screen that the save can change. With no such read begun, as when the page drew the answer, it rises, about a second after the signal of the change arrives. Another person's change, and a change whose answer was lost, raise it as always. So can your own, now and then.
 - **It rises at most once until your page reads.** After a raise, WayAI raises it again only once a tool call your page makes has been answered, then once for every change since. While the page is hidden (another browser tab is in front, or the mobile app is in the background), it does not rise; it rises once when the page is shown again.
 - **Every read counts toward the call limits** ([Limits](#limits)). Read again only what the page shows, start those reads together, and keep what is drawn on screen until they answer.
-- **On a user page it rises only when the person comes back.** A change signal does not say whose record changed, so a user page never hears of changes in the base, which would tell a user of other users' activity. Its `wayai.refresh` rises when the person comes back to it, at most once until the page reads, as above: on web, when the app's browser tab is shown again after it was hidden; in the mobile app, when the app comes back from the background, or the conversation's screen is shown again with the page open. Read again then, after the page's own writes, and when the viewer asks.
+- **On a user page it rises only when the person comes back.** A change signal does not say whose record changed, so a user page never hears of changes in the base, which would tell a user of other users' activity. Its `wayai.refresh` rises when the person comes back to it, at most once until the page reads, as above: on web, when the app's browser tab is shown again after it was hidden; in the mobile app, when the app comes back from the background, or the conversation's screen is shown again with the page open. Read again then, when the viewer asks, and after a write of the page whose answer does not hold all that it changed.
 - **Where it does not exist:** on a team page in a mobile app not yet updated to it, which never raises `wayai.refresh`, so a page still works without it.
 
 ## Designing a Page

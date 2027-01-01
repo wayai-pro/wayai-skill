@@ -12,6 +12,7 @@ records are kept in the customer's own Neon project or in a database that WayAI 
 - [Push, pull and reset](#push-pull-and-reset)
 - [Rehearse a change of production](#rehearse-a-change-of-production)
 - [Publish a change to production](#publish-a-change-to-production)
+- [Take production back to an earlier state](#take-production-back-to-an-earlier-state)
 - [Call a tool as an invented person](#call-a-tool-as-an-invented-person)
 - [The rules of each file](#the-rules-of-each-file)
 - [Writing tools](#writing-tools)
@@ -92,9 +93,8 @@ connection string or a key: no step needs one in the chat.
    preview uses. **A preview hub that was never published has none, and its changes are refused: publish it once**, on the person's yes.
    This matters **even when no table here uses the dimension**: a hub that holds only some values of `region`, or may
    only read them, is refused in a table without a column `region`. Give it every value of that dimension, to read and to write.
-4. **Bind the hub before you push.** Give the preview hub a **Base Toolset** connection with the toolset
-   `tools` and the base `sales--dev`, push the hub, then
-   `wayai bind-toolset-connection --hub <hub> --connection "<name>"`. The access file can only name agents of
+4. **Push the hub before the base.** Give the preview hub a **Base Toolset** connection with the toolset
+   `tools` and the base `sales--dev`, and push the hub: that [connects it](../connections.md#base-toolset). The access file can only name agents of
    hubs that are bound to the base, and an agent it does not name is refused every call. Name the agent "CRM assistant"
    of the hub "Sales" as `sales/crm-assistant`, or by its exact name, `CRM assistant`. The name of its file alone,
    `crm-assistant`, is neither: a push refuses it and lists the names that can be written.
@@ -126,11 +126,11 @@ Neon. This differs:
 | Looking into the database | Nobody can, not even its owner. Read and change records with the base's tools, called [as an invented person](#call-a-tool-as-an-invented-person) |
 | Extensions | None, not even those that a base in your own Postgres may have. A file that needs one (`citext`, `pg_trgm`, `btree_gist`, …) is refused |
 | How long a push may work | About 35 seconds; one that takes more is undone whole. Start with a few tables |
-| Calls while a push or a dry run works | Told to try again. An agent's call and a page's first try again by themselves for up to 25 seconds (a page's call that a person approved, for about 3); a list and an automation's Step wait and go on, while an automation whose Source is read just then ends its run with nothing sent. A call by hand is told so at once |
+| Calls while a push or a dry run works | Told to try again. An agent's call and a page's first try again by themselves for up to 25 seconds; a page's call that a person approved and an automation's Source, a few times within 10 minutes; a list and an automation's Step wait and go on. A call by hand is told so at once |
 | New versions of the kernel | WayAI brings your base up to date by itself, right after a call. For a few seconds other calls are told to try again, as while a push works. Never run `connect` for it |
 | The version's number | May jump, say from 1 to 34, when the base was at rest between two pushes. Nothing is missing |
 | Its production | The first `wayai bases promote` makes it, empty, with `--dry-run` too. Never run `connect` for it. A trial runs in production itself, which undoes it: calls go on, each after the step that runs. While the change is published they wait, as while a push works, so promote a large change at a quiet hour |
-| Backup of production | None yet. What a publish deletes is gone: read the approval page with care |
+| Backup of production | Its last 30 days: [take it back](#take-production-back-to-an-earlier-state) to before a publish, or to any moment. What changed since then is lost, so still read the approval page with care |
 
 ## A complete example
 
@@ -396,7 +396,8 @@ live, or nothing.
 
 - **`--dry-run`** stops before the question. It does run in the preview's database: the table files, the tools, `seed.sql`
   and every example (in your own Postgres 30 seconds at most), and then the database undoes all of it. No record, table or tool changes, only
-  the number of the next version may jump. WayAI charges nothing for it. It wakes a database that sleeps. An agent's call
+  the number of the next version may jump. It does not check what a tool answers, how fast it is with as many records as real use has,
+  or what is in the hub: the HTML of its pages, its agents' instructions, and the values it gives to people. WayAI charges nothing for it. It wakes a database that sleeps. An agent's call
   that comes in meanwhile waits, and fails if that takes too long.
 - `--yes` publishes without the question: read a dry run first.
 - **`based_on` in `base.yaml`** is the version your files are based on. `push` and `pull` write it: commit it.
@@ -496,6 +497,23 @@ numbers on the page and is approved again. If that happens twice, run the comman
 - **When the page or a mail asks to reset a password in Neon**, the person does it soon: WayAI could not close its own login for publishing. Without that notice there is
   nothing to do about it.
 
+## Take production back to an earlier state
+
+Only of a base that WayAI hosts. A database in your own Neon project is taken back there: open its production branch and choose
+Restore, then say the moment on the base's page, under **People and their records**.
+
+- **If only a tool is wrong, correct it and promote it.** Then nothing is lost. Go back only when records are wrong or gone.
+- **An admin of the base does it in the app**, on the base's page: **Go back to before this** beside a publish, or a time. The page
+  shows what would be lost, and asks once. No command does it. `wayai bases moments <base-id>` shows the moments, and how the last return stands.
+- **It takes two to three minutes.** No call is answered meanwhile, and nothing is published. Then the base works again by itself, in the state it
+  had: on, read-only or off. By a time, it comes back up to two minutes earlier than asked, never later.
+- **Everything since that moment is lost in the base**: records, tables, tools and versions. Records that were deleted since come back.
+  What left the base stays: messages, payments, files on records, conversations. Automations do not repeat what they did, and a
+  call that was sent before and is sent again is refused with `taken_back`: look at the records, and make the change again only if it is not in them.
+- **People who were linked to a record since then** are paused, since that record may be gone: **People and their records** on the page resumes them.
+- **It can be undone for 30 days**, as one more entry in the same list.
+- The next promote lists again what was taken back, and asks for an approval again where it deletes something.
+
 ## Call a tool as an invented person
 
 ```bash
@@ -506,7 +524,7 @@ It calls one tool of the preview as somebody in `people.yaml`, through an agent 
 would get: the answer, and under `left_out` what was kept back and why. It also says who was played, through which agent, and what the
 hub and that agent may reach.
 
-- **Before the first call:** bind the hub, push, run `wayai bases reset`, and sync the hub's tools (steps 4 to 7). Without the reset the
+- **Before the first call:** push the hub, push the base, run `wayai bases reset`, and sync the hub's tools (steps 4 to 7). Without the reset the
   preview has no records, and an invented customer reaches none.
 - **`--as` takes a name of the `people.yaml` that is live**, not of your local file: push first. A person of
   `kind: outside`, or one with `links`, cannot be played by hand yet: an [eval](../evals.md#play-an-invented-person-of-a-postgres-base-test_person) and the examples of a push run as them. Nobody else can be played, a real
@@ -621,7 +639,7 @@ roles:
 **`people.yaml`** invents people for the examples and for [calls by hand](#call-a-tool-as-an-invented-person): `kind: staff` with `teams` and `values`, or `kind: customer` with
 `contact`, the id of a record in `seed.sql`. Give them ids of your own such as `ex_rep`. The id of a real person is refused.
 
-**`examples/<tool>.yaml`** holds at least one call for each tool: `as` (the agent, its `bound`, and `for` whom) and
+**`examples/<tool>.yaml`** holds at least one call for each tool: `as` (the agent, or the page as `app: clinic/desk`, its `bound`, and `for` whom) and
 `args`, nothing else. The bound is what the hub and the agent may reach: `{ region: { read: ["*"], write: ["*"] } }`. The
 records it needs go into `seed.sql`. An example proves that the call works, not what it answers.
 A tool that only an automation uses needs no agent: `- { as: { automation: sales/weekly-digest, bound: {} }, args: {} }`, with a line
@@ -802,9 +820,9 @@ WayAI's staff can't do it. It works on a preview and on a production base.
 | It says | Do |
 |---|---|
 | This is not a team of the organization | Write the exact name of an organization team, or its id. Not a hub's own team, and not a person: make a team of that one person |
-| No agent of a hub that this base is bound to has this id or name | Bind the hub's connection to the base first. Then write one of the names it lists |
-| No page of a hub that this base is bound to, nor of an app that uses it, is called so | Bind the hub, or the organization connection that the app uses, first. Then write one of the names it lists. An app that was made again needs a new push of the base |
-| No automation of a hub that this base is bound to is called so | The same: bind the hub first, then write one of the names it lists |
+| No agent of a hub that this base is bound to has this id or name | [Push the hub, which binds it](../connections.md#base-toolset), first. Then write one of the names it lists |
+| No page of a hub that this base is bound to, nor of an app that uses it, is called so | Push the hub, which binds it, or bind the organization connection that the app uses, first. Then write one of the names it lists. An app that was made again needs a new push of the base |
+| No automation of a hub that this base is bound to is called so | The same: push the hub first, then write one of the names it lists |
 | WayAI takes no more requests from you for now | Wait as long as it says, then run the same command again. Exit code 3: nothing was changed; 5: run it again to learn whether the push is live |
 | The tool … has no example | Every tool needs one, run on `seed.sql` |
 | Migration … would lose records or values | Empty the column or table in one file, delete it in a later one |
