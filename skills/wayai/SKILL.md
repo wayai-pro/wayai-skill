@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.1023
+version: 7.0.1026
 description: |
   Set up and run WayAI, where AI agents and people serve end users and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -212,7 +212,7 @@ Decide first:
 - **The fewest tools that do the job.**
 - **What a consult to another hub carries** (`context_boundary`): the request only, a summary, or the whole end-user transcript. Hubs differ in who may see it: choose it each time.
 
-On any tool, `enabled: false` turns it off. Set `keep_in_history: true` on a new custom, MCP or `tool_script` one unless its reference bars it.
+On any tool, `enabled: false` turns it off. Later turns see what a custom tool, an MCP tool or a function answered, unless its entry says `keep_in_history: false` ([when to](references/agents/prompt-principles.md#context-placement--match-each-piece-to-the-lifetime-of-its-slot)).
 
 Read [`references/agents/native-tools.md`](references/agents/native-tools.md) before assigning a built-in, MCP or delegation tool, and [`references/agents/custom-tools.md`](references/agents/custom-tools.md) before writing a custom one.
 

@@ -62,7 +62,7 @@ tools:
   functions:
     - judge_tender
     - name: summarize_notice
-      keep_in_history: true   # default false
+      keep_in_history: false  # a new one keeps its answers
       enabled: false          # default true
     - name: classify_ticket
       run_over_list: true     # default false
@@ -70,7 +70,7 @@ tools:
       callable_from_code: true    # a script may call it too; default: agent only
 ```
 
-`keep_in_history` and `enabled` change only when stated: leaving one out keeps what the agent has. Write `keep_in_history: true` on a new [function that calls tools](#a-function-that-calls-tools) ([State vs tool-history](agents/prompt-principles.md) says why, and when not to). `run_over_list` and `list_max_usd` are kept in the file: an entry without them, `- judge_tender` included, turns `run_over_list` off and returns `list_max_usd` to the platform's limit, and `wayai pull` writes them back when they are set. `list_max_usd` is the most, in US dollars above 0 and at most 1,000, that one list of the function, or one script's calls of it, may spend ([Over a list](#over-a-list), [From code](#from-code)). `callable_from_code: true` lets a script the agent runs call the function ([From code](#from-code)); `false` keeps it to the agent, as no word does. An entry without it returns the grant to no word, and `wayai pull` writes it back where it is set.
+`keep_in_history` and `enabled` change only when stated: leaving one out keeps what the agent has. A function newly given to an agent keeps its answers in the agent's history unless you write `keep_in_history: false` ([State vs tool-history](agents/prompt-principles.md) says when to). `run_over_list` and `list_max_usd` are kept in the file: an entry without them, `- judge_tender` included, turns `run_over_list` off and returns `list_max_usd` to the platform's limit, and `wayai pull` writes them back when they are set. `list_max_usd` is the most, in US dollars above 0 and at most 1,000, that one list of the function, or one script's calls of it, may spend ([Over a list](#over-a-list), [From code](#from-code)). `callable_from_code: true` lets a script the agent runs call the function ([From code](#from-code)); `false` keeps it to the agent, as no word does. An entry without it returns the grant to no word, and `wayai pull` writes it back where it is set.
 
 An agent of any answering role, an advisor or a consultant can have a decision, an llm or a script function; a voice agent, only a decision (who may have [one that calls tools](#a-function-that-calls-tools) or [a program](#a-program) is said there). An agent cannot have a function and another tool of the same name.
 

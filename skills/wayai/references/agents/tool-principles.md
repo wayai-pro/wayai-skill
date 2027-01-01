@@ -39,4 +39,4 @@ Surface curation is author-owned only where you write the schema:
 
 ## The thread to context & evals
 
-The surface you curate is what the agent acts on, in this turn and in later ones: a tool with `keep_in_history: true` sends its results again on every later turn, so one that returns only the fields the agent needs is cheaper and clearer. A clean surface is therefore also an **evals-reliability** lever. See [`prompt-principles.md`](prompt-principles.md) ("Context placement", state vs tool-history) and [`../evals.md`](../evals.md) (the false-PASS).
+The surface you curate is what the agent acts on, in this turn and in later ones: a tool that keeps its results in history (`keep_in_history`) sends them again on every later turn, so one that returns only the fields the agent needs is cheaper and clearer. A clean surface is therefore also an **evals-reliability** lever. See [`prompt-principles.md`](prompt-principles.md) ("Context placement", state vs tool-history) and [`../evals.md`](../evals.md) (the false-PASS).

@@ -107,8 +107,8 @@ connection string or a key: no step needs one in the chat.
    wayai bases reset sales--dev --yes       # after another yes: empties the preview, and loads the records of seed.sql
    ```
 7. **Give the agent the tools.** `wayai sync-mcp --hub <hub> --connection "<name>"` reads the published
-   tools; read what it warns about. Assign them to the agent with `keep_in_history: true`
-   ([how](../connections.md#base-toolset), [why](#instructions-for-the-agent)), push the hub, and sync once more. Then
+   tools; read what it warns about. [Assign them to the agent](../connections.md#base-toolset),
+   push the hub, and sync once more. Then
    [call each tool by hand](#call-a-tool-as-an-invented-person), as each person of `people.yaml`, and
    read the answers: an example proves that a call works, not what it answers.
 8. **Ask the agent in the WayAI app**, signed in as somebody on one of the teams. `wayai send-message` cannot stand in for
@@ -819,8 +819,8 @@ WayAI's staff can't do it. It works on a preview and on a production base.
 
 ## Instructions for the agent
 
-- **Set `keep_in_history: true` on every tool of a base.** Without it the agent does not see its earlier calls in the
-  next turn, and takes back answers that were right.
+- **Leave `keep_in_history` on for a base's tools**, as a new tool has it. With `false` the agent does not see its earlier
+  calls in the next turn, and takes back answers that were right.
 - **Give it room**: at 2,048 tokens for an answer, a list of 50 records is cut in the middle. Use 4,096.
 - Tell it to name what an answer leaves out ("I see only your own deals"), to take numbers from a tool and
   never count, and to tell an end user no names of tables and no ids.

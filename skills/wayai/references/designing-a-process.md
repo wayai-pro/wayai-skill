@@ -319,7 +319,7 @@ skills:
 tools:
   native: [read_file, copy_to_sandbox, bash, update_kanban_status, close_conversation]
   mcp:
-    - { name: save_report, connection: Expenses, keep_in_history: true }
+    - { name: save_report, connection: Expenses }
   delegation:
     - { type: team, tool: transfer_to_team, target: Finance }
 ```

@@ -522,7 +522,9 @@ You can exercise a WhatsApp/Instagram/Telegram channel on a **preview** hub befo
 2. In **Settings → Hub → Users → Test Identities**, generate a claim code for the channel and share the `#test CODE` message with your tester.
 3. The tester sends `#test CODE` to the channel. They're registered as a tester, and their subsequent messages route to the preview hub's AI.
 
-Only registered testers reach a preview-owned channel — all other inbound is dropped, so this never touches production traffic. Publish/sync when ready (see SKILL.md → Hub Environments).
+   On a channel that only this preview uses, that holds from the confirmation on. On a channel that production or another preview also uses, it can take about a minute to start, and the confirmation says so: until then a message may be answered by another hub (production included) or get no reply, so wait before the first test.
+
+Only registered testers reach a preview-owned channel — all other inbound is dropped, so this never touches production traffic. A tester you remove can still reach the preview for about a minute. Publish/sync when ready (see SKILL.md → Hub Environments).
 
 ### Instagram
 
@@ -764,7 +766,6 @@ tools:
   mcp:
     - name: find_deals     # the tool's name in the base
       connection: sales    # the connection's name
-      keep_in_history: true
 ```
 
 **After the base's tools change**, run `wayai sync-mcp --hub <hub> --connection "<name>"`, or click **Sync toolset tools**. `wayai push` also records a tool that it doesn't know yet. A call of a tool that the base no longer has is refused. A production hub can't sync: it takes the tools from its preview at a publish, and what a knowledge base's file tools reach when it is bound again.

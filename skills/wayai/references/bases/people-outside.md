@@ -14,6 +14,7 @@ push refuses. Read the guide of Postgres bases first.
 - [Rules that work by a link](#rules-that-work-by-a-link)
 - [An automation](#an-automation)
 - [An agent that works alone](#an-agent-that-works-alone)
+- [Try your assistant as a customer](#try-your-assistant-as-a-customer)
 - [When a call is refused](#when-a-call-is-refused)
 
 ## What works today
@@ -26,6 +27,7 @@ push refuses. Read the guide of Postgres bases first.
   The same goes for [an agent that works alone](#an-agent-that-works-alone).
 - **An eval can play them**, somebody new too: name one as the scenario's
   [`test_person`](../evals.md#play-an-invented-person-of-a-postgres-base-test_person).
+- **You can be one of them yourself**, in the chat of a preview hub: [Try your assistant as a customer](#try-your-assistant-as-a-customer).
 - A person of `people.yaml` from outside, or with `links`, cannot be played by hand (`--as`) yet.
 - The database needs version 10 of WayAI's kernel or a later one. An older one refuses the new words as unknown: run
   `wayai bases connect <base>--dev --neon` again, which upgrades it and keeps every record.
@@ -451,6 +453,23 @@ plan, or in an eval. The next task that the automation opens is a new one, with 
 - When nobody can say whether a change was made, the agent finds out with exactly the same call, in the same task, within a day.
 - A script of the agent (`tool_script`) calls the base as the agent does.
 - It may put a file that it downloaded onto a record: which one, [Files of a conversation](postgres-bases.md#files-of-a-conversation) says. It cannot open the file of a record.
+
+## Try your assistant as a customer
+
+In the WayAI app, your own messages to the assistant are those of your staff: you get your team's tools, and never a card. To meet it
+as a customer does, the person opens the chat of the **preview** hub in the WayAI web app, and in the ⋮ menu picks **Talk as a customer** ("Falar como
+cliente"). Only they can: no command does it, and a production hub does not offer it.
+
+- **It begins a new conversation**, and in that one they have no team, no role and no value of their own, for as long as it lasts: only what any
+  customer signed in to the app has with that assistant. A line at the top says so, also to a colleague who opens it in Support. The phone app goes on with the same conversation but shows no such line, so try it in the web app.
+- **In a chat hub their open conversation ends for it.** If somebody of the team is answering there, the app asks first. In a task hub it is one more task.
+- **"Talk as the team again" ends it.** After that, or once it closes by itself, their next message is from your staff again. So look for the line before you judge an answer.
+- **They book for real in the preview base.** The first visit makes a card of their own account, and the next time that they talk as a
+  customer the assistant finds it. To begin without a card, [reset the preview base](postgres-bases.md#push-pull-and-reset): it deletes every record there, so it needs their yes.
+- **The assistant still remembers them.** What it keeps about a person is the same in both kinds of conversation. To try as somebody new, use an account with no memory in that hub, or clear it.
+- **A page for customers over [a base of the earlier form](README.md#a-base-of-the-earlier-form) is not part of it:** it still opens with what they see as staff. Judge
+  such a page with an account outside your team. One over a Postgres base shows them what a customer sees.
+- It shows level `app`. What opens at `message` opens there too, but only a message from a phone shows what a phone alone opens.
 
 ## When a call is refused
 

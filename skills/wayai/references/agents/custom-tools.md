@@ -42,14 +42,13 @@ tools:
       method: get
       path: /orders/{{order_id}}
       connection: my-api-connection    # Must match a connection name
-      # no keep_in_history: a status changes, so the agent calls again
+      keep_in_history: false           # a status changes, so the agent calls again
     - name: create_ticket
       description: Create a new support ticket
       method: post
       path: /tickets
       body_format: json
-      connection: my-api-connection
-      keep_in_history: true            # later turns see the ticket it created
+      connection: my-api-connection    # later turns see the ticket it created
 ```
 
 #### Names in a file
@@ -119,7 +118,7 @@ A new tool left on the default configuration takes its `name` from Tool Name (`M
 | `tool_headers` | Additional headers array: `[{key, value}]`. Sent only to the host `tool_path` or the base URL fixes, never one an agent fills in. A redirect to another origin goes on without them and without the connection's headers; a redirect that would resend the body there is refused. |
 | `tool_body_format` | Body encoding: `json` (default) or `form` (`application/x-www-form-urlencoded`) |
 | `tool_instructions` | AI guidance for when/how to use the tool |
-| `keep_in_history` | When `true`, this tool's call and result are kept in the agent's message history across turns. An entry without the key means `false`, on a new tool and on a stored one, so deleting the line turns it off. Write `true` on a new tool unless one of the exceptions in [State vs tool-history](prompt-principles.md) applies. When invoked via a meta tool (`get_tool_schema` or `execute_tool`), this flag AND-combines with the meta tool's own — both must be `true` to remain in history. See [native-tools.md](native-tools.md#meta-tools). |
+| `keep_in_history` | Whether this tool's call and result are kept in the agent's message history across turns. A new tool keeps them unless you write `false` ([State vs tool-history](prompt-principles.md) says when to). On a stored tool, an entry without the key leaves it as it is, so deleting the line changes nothing. `wayai pull` writes `true` or `false`. When invoked via a meta tool (`get_tool_schema` or `execute_tool`), this flag AND-combines with the meta tool's own — both must be `true` to remain in history. See [native-tools.md](native-tools.md#meta-tools). |
 | `expose_schema_to_llm` | When `false`, the tool's schema is excluded from the agent's inline tool list. Default `true`. The value is `true` or `false`, and a push refuses anything else. This is a prompt-token optimization — the tool stays executable via `execute_tool` (no access-control gating). Set this on the deferred tool itself; the meta tools stay exposed inline. See [native-tools.md](native-tools.md#meta-tools). |
 | `idempotency_header` | A header your API reads to recognize a repeated request (e.g. `Idempotency-Key`). A write's call (any method but GET, HEAD, OPTIONS) that the platform records sends a key in it, unique to that call, so your API can tell a repeat of the call from a new one; a call the agent repeats because the first one's outcome is unknown sends the first one's key. A header name: letters, digits and dashes, at most 64; not one the platform sets (`Authorization`, `Content-Type`, `Host`, `Cookie`, …). The key replaces a `tool_headers` entry of the same name. See [If a call is interrupted](#if-a-call-is-interrupted). |
 | `replay_override` | `rerun` or `reconcile`: what may follow a call of this tool whose outcome was lost, when you know better than its method. See [If a call is interrupted](#if-a-call-is-interrupted). |
@@ -217,7 +216,6 @@ tools:
       path: /orders
       connection: shop-api
       idempotency_header: Idempotency-Key   # each call sends its own key in this header
-      keep_in_history: true
     - name: refund_payment
       description: Refund a payment
       method: post
@@ -569,7 +567,6 @@ tools:
       method: post
       body_format: json
       connection: my-api
-      keep_in_history: true
 ```
 
 **AI call generates:**
