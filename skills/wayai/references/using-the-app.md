@@ -99,7 +99,7 @@ A person who joined an organization's community reads and writes in its rooms an
 
 The iOS and Android apps hold the same agents and conversations as the web. This describes the app as it is built today: an older install may lack parts of it (such as the Community tab, the camera and Photo library, **Send location**, links in a message opening in the app, **Withdraw AI consent**, or **Appearance**, where it shows a **Dark mode** switch) until it is updated.
 
-- **Tabs:** **Chat**, **Support** and **You**, plus **Community** for a member of a community, **Apps** for someone offered a page, or an owner, admin or team member of an organization, whether or not one of its apps admits them (**Pages** in an older install), and **Cases** for a member of a case space. With all four of Support, Community, Apps and Cases, **More** takes the place of **You**, holding **Cases** and **You**.
+- **Tabs:** **Chat**, **Support** and **You**, plus **Community** for a member of a community and **Apps** for someone offered a page, or an owner, admin or team member of an organization, whether or not one of its apps admits them (**Pages** in an older install).
   - **Chat** is the list at `/chat`.
   - **Support** is the team inbox, which reads "No support conversations." for someone on no hub's team.
   - **Apps** lists the organization apps and the hub pages offered to the person, as the web's **Apps** entry does, each page opening in a full-screen sheet ([pages.md](pages.md#pages)).

@@ -1,6 +1,6 @@
 ---
 name: wayai
-version: 7.0.1004
+version: 7.0.1014
 description: |
   Set up and run WayAI, where AI agents and people serve end users and run operations, from its
   hub folders and the wayai command line. Use when someone wants to: create, change or publish a
@@ -10,9 +10,8 @@ description: |
   talk to an agent on a live voice call; see how a hub performs and what its AI costs; keep
   business data agents read and write (Postgres bases); limit the
   records each person, hub or agent reaches; run a community (join links, paid tiers, rooms,
-  courses, moderation); hold a case type as files and push a draft of it; build a page a team
-  or its end users open; or learn how people use the app (inbox, board, mobile and desktop
-  apps) or what a WayAI term means. Working one case in its clone is the wayai-cases skill.
+  courses, moderation); build a page a team or its end users open; or learn how people use the
+  app (inbox, board, mobile and desktop apps) or what a WayAI term means.
 ---
 
 # WayAI Skill
@@ -122,8 +121,6 @@ End with a three-line report, with no file location, no word about commits and n
 | Communities — read a room; post a chat message, forum post or reply, or announcement (with at most one image) as the signed-in person | CLI (`wayai communities rooms`, `read`, `send`; browser sign-in only; an announcement asks first) or UI — see [`references/communities.md`](references/communities.md#reading-and-posting) |
 | Communities — read a community's published courses as a member: the list with your progress, a course's outline, one lesson's text (to study a course with an AI assistant in the terminal) | CLI (`wayai communities courses`; browser sign-in only; reads only) or UI — see [`references/communities.md`](references/communities.md#reading-courses) |
 | Communities — moderators, reports, bans, the moderation log; what members see (joining, rooms, limits, courses, notifications) | UI only (a member also reads courses with `wayai communities courses`, above) — see [`references/communities.md`](references/communities.md#moderation) and [For members](references/communities.md#for-members) |
-| Cases — connect this machine to one case and work it in the case's clone (clone, pull, push, the read-only mirror, the work commands, graph review verdicts) | The operator skill, `wayai-cases`, installed in the clone's folder (`mkdir -p .claude && npx skills add wayai-pro/wayai-skill --skill wayai-cases -y`) — see [its full text](https://github.com/wayai-pro/wayai-skill/blob/main/skills/wayai-cases/SKILL.md) and [`references/cases.md`](references/cases.md) |
-| Cases — open a case, submit, sign off, approve, publish, Keep, accept a stopped review chain, publish a case type draft, and every other human decision | UI only (sign off, approve, return, publish a delivery and correct also in the mobile app; a case type draft is published in the web app only) — see [`references/cases.md`](references/cases.md#what-only-a-person-does) |
 | Organization — create | CLI (`wayai org create`) or UI |
 | Organization — update, delete | UI |
 | Publish/sync a preview to production | CLI (`wayai publish`, alias `wayai sync`) or UI |
@@ -409,11 +406,11 @@ Before a command you have not used in this session, read its index entry and its
 
 ### Worktree scope
 
-Each checkout carries one scope (hubs, bases, communities, case spaces) that `pull`, `push`, `publish` and others refuse to leave. Read [CLI commands → Worktree scope](references/cli-commands.md#worktree-scope) before changing it with `wayai use` or `unbind`.
+Each checkout carries one scope (hubs, bases, communities) that `pull`, `push`, `publish` and others refuse to leave. Read [CLI commands → Worktree scope](references/cli-commands.md#worktree-scope) before changing it with `wayai use` or `unbind`.
 
 A worktree legitimately scoped to several entities is normal — a base serving several hubs, or delegation wiring hub A to hub B. Widen with `--add` for those; do not clear the tripwire to get past them.
 
-If `push`/`pull` errors with a scope refusal, **stop and ask the user before doing anything else**. It usually means a prompt was meant for a different worktree. Do **not** run `wayai unbind`, `wayai use` (with or without `--add`), `wayai bases unbind`, `wayai bases use`, or edit the scope file without explicit user instruction in the current session — widening the scope is as much a session-routing action as clearing it, and both change which hub, base, community or case space the user thinks you're working on.
+If `push`/`pull` errors with a scope refusal, **stop and ask the user before doing anything else**. It usually means a prompt was meant for a different worktree. Do **not** run `wayai unbind`, `wayai use` (with or without `--add`), `wayai bases unbind`, `wayai bases use`, or edit the scope file without explicit user instruction in the current session — widening the scope is as much a session-routing action as clearing it, and both change which hub, base or community the user thinks you're working on.
 
 ## Repository Structure
 
@@ -445,9 +442,6 @@ wayai-ws/                                # All WayAI config-as-code (init create
 │   ├── skills.yaml
 │   ├── skills/<skill_name>/
 │   └── apps/<folder>/                   # Apps: app.yaml, pages/ (wayai app)
-├── cases/                               # Case types as files — `wayai pull cases/<space_id>/<type_id>` (references/cases.md)
-│   └── <space>/                         #   One folder per case space, any name: its types' markers bind it
-│       └── <type>/                      #   type.json, instructions/, templates/, tools/, sources/, .wayai-case-type.json
 ├── communities/                         # One folder per community — `wayai pull communities/<community_id>`
 │   └── <community-slug>/                #   (see references/communities.md; push edits the LIVE community)
 │       ├── community.yaml               # Identity, settings, join link state, rooms, course folders in order — with ids and revs
@@ -545,8 +539,6 @@ One reference per domain, in hub navigation order; when to open one: [How to use
 | **Automations** | [`references/automations.md`](references/automations.md) | Automations (schedule, event or webhook trigger, contact-list, source or no target, `send_message` / `run_agent` / `run_tool`), webhook deliveries (signing, the secret, rotation), valid combinations per hub type, task-hub tasks, gates, absent-key vs `[]`, enabling, pausing, run now, message templates, limits, hub lists (`contact_lists:`), the organization's contact book (contacts, visibility, org lists, CSV import) |
 | **Pages** | [`references/pages.md`](references/pages.md) | Writing a team or user page: the folder layout, the manifest (`audience`, `team_writes`, `teams`, `user_writes`, `show_in_conversation`, `allow_messages`, `pickers` (`wayai/pick-person`), `link_hosts` (`ui/open-link`), `design`, `params`, `tools`, `functions`, `notify`), who sees a team page, user pages (Hub Users, whose records each call reaches, blocked people, opt-in writes, their limits), page cards (`open_page`: who is offered which pages, params, each surface's fallback), push / pull / diff / publish (the `pages/` folder as the desired set, the checks against production), checking a page after a push (`wayai page check`), apps (`wayai app`), the messages a page may send and those refused, putting text in the person's message box (`allow_messages`, `ui/message`: it never sends), linking to another page and keeping the view in the URL (`wayai/open-page`, `wayai/replace-params`), the host's confirmation of deletes, the viewer's level, who uses the page (`wayai.viewer`: name, a team page's person id) and the hub's time zone (`wayai.hub.timeZone`), reading a tool's input schema (`tools/list`: a user page's read tools only), loading a whole catalogue, showing a long list (a page per scroll), saving a file for the person (`ui/download-file`: CSV, text, PDF, xlsx, docx; a base's PDF or image: `wayai/save-file`), showing a base's PDF (`wayai/open-file`), printing the page's view (`wayai/print`: web only), live refresh (`wayai.refresh`: a lossy hint on team pages; the person's return on user pages), designing a page (`wayai page new`, the design warnings), the sandbox's rules, limits |
 | **Communities** | [`references/communities.md`](references/communities.md) | `wayai communities`: listing an organization's communities, reading, rotating or turning off a join link, source tags, stats, the access list and its entries' tiers (`access add --tier`, `access set-tiers`); reading rooms and posting messages, forum posts, replies and announcements with an image (`rooms`, `read`, `send`); a member reading a community's courses and lessons (`courses`); who may run it (owners and admins, members for `courses`; browser sign-in only) and its errors. Tiers: what a tier gates, entry and direct tiers, linking an entry to a member, giving tiers from a webhook with the `community_tiers` tool. Communities as code: `community.yaml` (its `admission`, `tier_managers`, `tiers` and the tiers each room names), `rules.md` and courses (`course.yaml` with its `tiers`, lesson files), room keys, names and revs, list order, how pull and push decide, conflicts, limits, `--dry-run` / `--theirs`. The web console's sections; moderation (ranks, appointing moderators, remove vs ban, reports, the log); what members see (joining and its refusals, rooms, send limits, courses, notifications and muting) |
-| **Cases** | [`references/cases.md`](references/cases.md) | A space administrator's case type folders (`type create` / `pull` / `diff` / `push`, or `cases/<space>/<type>` in the workspace), a type the CLI creates starting inactive until a person turns it on in the web app, the organization skills a type links (`type skills`) and the web app's draft review, where a draft publishes as a version or a package revision reaching new or open cases; what only a person does in the web app and the package's confidentiality. Working one case is the operator skill, `wayai-cases` ([full text](https://github.com/wayai-pro/wayai-skill/blob/main/skills/wayai-cases/SKILL.md)), installed in the case's clone |
-| **Cases** | [`references/case-type-definition.md`](references/case-type-definition.md) | Writing a case type's `type.json`: every field of the definition (phases, outputs, items, inputs, tasks, agenda groups, party roles, outcomes, case attributes) with its default and rules; how a case runs it (phase dependencies and activation, joint deliveries, input origins and what blocks submit, sign-off, approval and return, skeleton placeholders); the package's files, `tools/` and checks; the definition's, package's and space's limits and `review_too_large` |
 | **Analytics** | [`references/analytics.md`](references/analytics.md) | Variable categories/types, filter operators, time analysis, query workflows |
 | **Bases** | [`references/bases/README.md`](references/bases/README.md) | **Read first for any base work** — what a base is, Neon or hosted by WayAI, who can make one today, the commands |
 | **Bases** | [`references/bases/postgres-bases.md`](references/bases/postgres-bases.md) | Building a base from nothing, at Neon or hosted by WayAI: every step, a complete example, the rules of each file, tools, push, pull, reset, refusals |

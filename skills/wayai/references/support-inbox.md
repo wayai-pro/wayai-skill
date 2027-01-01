@@ -42,7 +42,7 @@ Some names keep the older word: a **customer-facing** agent or call is one that 
 
 ## The Inbox
 
-**`https://app.wayai.pro/support`** lists the conversations of every hub the person supports, most recent activity first.
+**`https://app.wayai.pro/support`** lists the conversations of every hub the person supports, most recent activity first. A task hub is one row for all its tasks ([Task Hubs](#task-hubs)).
 
 **Tabs.** `?status=agent|team|ended` opens a tab. Agent and Team show a count.
 
@@ -67,12 +67,22 @@ A hub admin who is on none of the hub's teams sees all of the hub's conversation
 - the unread count. Opening a conversation clears its count only once the person has claimed it.
 
 **Header controls:**
-- **Search:** on Agent and Team it matches the hub, the contact or the last message (and a task's title on a row with no contact), over the conversations already loaded. On Ended it searches recently ended conversations, and **Search archived instead** searches all of them.
+- **Search:** on Agent and Team it matches the hub, the contact, the last message or a task's title, over the conversations already loaded. On Ended it searches recently ended conversations, and **Search archived instead** searches all of them.
 - **Environment filter:** a globe icon, shown when the person's hubs include both previews and production.
 - **List / board toggle:** see [The Board](#the-board).
 - **Pages:** shown when the hub of the conversation in view offers the person a team page. It opens the navigation bar's **Apps** entry filtered to that hub, where **Show all pages** lists every hub's ([pages.md](pages.md#pages)).
 
 **The Support count** on the nav is the number of people waiting on the team. It counts each person once, in conversations that are unclaimed or claimed by you and have unread team messages or a due event.
+
+### Task Hubs
+
+Each tab shows a task hub as one row, however many tasks it has there, on the web and in the mobile app. The row shows the hub's name, its latest task's last message, and:
+- on Agent, how many tasks are in progress;
+- on Team, how many wait for someone (**2 waiting**) and how many the person holds (**1 yours**), or, with neither, how many are **with others**.
+
+It opens that hub's tasks (on the web, `https://app.wayai.pro/support/hubs/<hubId>`) on the same Agent, Team and Ended tabs (`?tasks=agent|team|ended` in the web's link). Each task shows its title, its end user and its last message; on Team, the tasks nobody holds come first, then the person's own, then the others', and a claimed one names who holds it. An open task's back arrow returns to that list.
+
+A search, or an outcome filter on Ended, lists the matching tasks themselves, each as `task - hub`.
 
 ## The Board
 
@@ -204,6 +214,7 @@ The mobile app's **Support** tab shows the same conversations as `/support`.
 
 - **The list:**
   - tabs **Agent**, **Team** and **Ended**. The app opens on Team when it has conversations, and on Agent otherwise.
+  - a task hub as one row, which opens its tasks ([Task Hubs](#task-hubs)). An older install lists the tasks themselves until it is updated;
   - search;
   - the claim, approval and flag badges, as on the web.
 - **The controls in a conversation:**

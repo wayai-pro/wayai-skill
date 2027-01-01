@@ -131,7 +131,7 @@ wayai bases disconnect <base-id>--dev [-y]         # cuts it off, and erases the
   for in a chat. Pushing takes a second login, of the role `wayai_publish`: `--for-changes` reads it the same way. Connecting
   again forgets that one.
 - **WayAI asks the database what it is before keeping the login.** It is refused, and the login erased, unless
-  WayAI's kernel (the access code installed in the database) is there in version 5 to 16, on Postgres 18.7 or a
+  WayAI's kernel (the access code installed in the database) is there in version 5 to 17, on Postgres 18.7 or a
   later 18, and was installed as a preview's. Tools that change records need version 9: below it they are refused,
   and `wayai bases connect <preview-id> --neon` offers the upgrade of a database it made.
 - **Another database cuts the hubs off.** Connecting again with a new password of the same database (the same
@@ -163,9 +163,9 @@ one. Never tell a person that their production base is ready before that command
 | Name and remove the base's admins | The organization's owner | The app, with a two-step code |
 | Make the database at Neon and connect it | An admin of the base, who is an admin of the Neon organization too | `wayai bases connect <base-id> --neon`, with a two-step code |
 | Connect a database that has WayAI's kernel already | An admin of the base | `wayai bases connect <base-id>`, with a two-step code |
-| Try a change on a copy of its database | Anyone who may push to its preview, signed in themselves: no API token | `wayai bases promote <base-id> --dry-run` ([how](postgres-bases.md#rehearse-a-change-of-production)). It publishes nothing |
-| Read a change and approve it, which publishes it | An admin of the base | The app alone, on the base's Approvals page, with a two-step code ([how](postgres-bases.md#publish-a-change-to-production)) |
-| Turn it on, or from off to read-only | An admin of the base | The app, with a two-step code |
+| Publish a change, which is tried on a copy of its database first | Anyone who may push to its preview, signed in themselves: no API token | `wayai bases promote <base-id>` ([how](postgres-bases.md#publish-a-change-to-production)). With `--dry-run` it is only tried |
+| Approve a change that deletes something or gives somebody more access | An admin of the base | The app alone, on the base's Approvals page, with a two-step code |
+| Turn it on again, or from off to read-only | An admin of the base | The app, with a two-step code |
 | Make it read-only, or turn it off | Anyone who manages the whole organization | The app, or `wayai bases stop <base-id> [--read-only]` |
 | Cut it off | An admin of the base | The app, or `wayai bases disconnect <base-id>`, with a two-step code |
 
@@ -174,10 +174,10 @@ one. Never tell a person that their production base is ready before that command
 - **The two-step code** is asked even where the organization does not require one. In a terminal the person runs
   `wayai 2fa verify` first. It is theirs to enter: never ask for it in a chat.
 - **Off, read-only, on.** Off, WayAI sends nothing to the database. Read-only, records can be read and none changed.
-  On, both. **A database that was just connected starts off**, and an admin of the base turns it on in the app. A new
-  password of the same database leaves the state as it was.
+  On, both. **A database that was just connected is off, and its first published change turns it on.** Once somebody set the state, only an admin
+  of the base turns it on again, in the app. A new password of the same database leaves the state as it was.
 - **Its hubs.** A production hub uses the production base, and a preview hub the preview base, never the other way round. The order: publish the base,
-  turn it on, publish the hub, then bind its production connection, in the app or with `wayai bind-toolset-connection --hub <production-hub>
+  publish the hub, then bind its production connection, in the app or with `wayai bind-toolset-connection --hub <production-hub>
   --connection "<name>"`. Binding reads the base's tools. Which calls are served is as on a preview, without the invented people:
   an agent, while it answers one person's own message in the WayAI app. From another channel, from an automation, from an agent
   that works alone or from a page they are refused.
@@ -187,7 +187,7 @@ one. Never tell a person that their production base is ready before that command
   are. When the login cannot be erased at once, WayAI keeps trying and both the app and `connection` say so until it
   is done; to be sure sooner, change the password in the database. For a key of the Neon project that can take up to
   seven days; to be sure sooner, end it at Neon.
-- **Connecting and turning on need the Solo or the Team plan.** Closing and cutting off work on every plan.
+- **Connecting and publishing need the Solo or the Team plan**, as publishing a hub does. What is live stays live without one, and can be turned off and on and cut off.
 - **`--neon` makes the production database, and only a person runs it**, in a terminal of their own: it takes no `--yes`
   and no `--json`. First it asks WayAI whether this person may connect the base and whether WayAI can keep the project's
   key, and stops there with nothing changed when not. The person then signs in to Neon in the browser. That sign-in is

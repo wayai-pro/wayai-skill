@@ -48,7 +48,7 @@ Some things only the person does, and the agent stops and asks for them:
 | Say yes to a push, after the agent has told what it changes, what it deletes and who may do what | Step 6 |
 | Say yes to a reset, after the agent has told that every record of the preview is deleted | Step 6 |
 | Ask the finished agent something in the WayAI app, and judge the answer | Step 8 |
-| Read each change of the production base in the web app, and approve it with their own sign-in and two-step code | [Once WayAI opens production](#publish-a-change-to-production) |
+| Say yes to publishing a change, and approve in the web app, with their own sign-in and two-step code, one that deletes something or gives somebody more access | [Once WayAI opens production](#publish-a-change-to-production) |
 | Run `wayai bases connect sales --neon` for the production base, sign in to Neon for it, and answer its question. The agent [settles the region](README.md#a-production-base) with them first | [Once WayAI opens production](README.md#a-production-base) |
 
 **The agent adds `--yes` only after the person said yes to that very step**, and never asks for a password, a
@@ -436,7 +436,8 @@ real records. It runs them on a short-lived copy of the production database, und
 - **What goes.** The files that are live on the preview, never your local ones: push first. Without `seed.sql`, `people.yaml` and `examples/`. Teams, agents, pages
   and automations become those of production; one that is not published yet is a warning: publish the base first, then its hub. A base with several previews takes `--from <preview-id>`.
 - **What it says.** Passed or failed, the file, a sentence on why, whether no, some or many records change, and how many seconds the calls of the
-  base wait. Never what the database said, since that can hold an end user's record: what is deleted is kept for the admins of the base. Don't write a file that tries to get a record out.
+  base wait. Of a passed one also whether an admin has to approve it, what to look at first, and who may do what after it. Never what the database said, since that can hold an end user's record: it says that something
+  is deleted, and only the approval page says what. Don't write a file that tries to get a record out.
 - **Good for 24 hours**, and for the last rehearsal only. A Neon project runs one at a time, and 20 in 24 hours.
 - **The person signs in** (`wayai login`): an API token cannot rehearse.
 
@@ -454,23 +455,30 @@ Exit codes: 0 passed; 1 failed or refused, mend it; 3 no result, run it again la
 
 ## Publish a change to production
 
-**No command publishes to production, and no agent can approve.** Once WayAI opens production bases, a change goes live only when an admin of the base
-approves it in the web app: base settings → **Approvals**, signed in as themselves, with the two-step code.
+Once WayAI opens production bases, `wayai bases promote <base-id>` tries the files that are live on the preview on a copy of production, as `--dry-run` does, and publishes them by itself when that
+passes. It needs the newest `@wayai/cli`. Tell the person what changes and who gets to see what, and run it on their yes.
 
-1. Rehearse the change with `wayai bases promote <base-id> --dry-run`. When it passes, it prints the page's address, and WayAI mails the admins of the base.
-2. Give the person that address, and tell them what you changed and why. The page shows them what the change adds, alters and deletes, how many records it
-   touches, who may do what before and after, and what was not tested. If they ask what something means, explain it: the decision stays theirs.
-3. The person approves within 24 hours of the rehearsal. Approving publishes at once.
-4. `wayai bases promote <base-id> --status` says how it stands. Ask again after a few minutes, never in a tight loop.
+**An admin of the base approves first** when the change deletes records, a table or a field, when somebody gets more access than they had, or when WayAI cannot tell. The command then ends with
+the page's address and publishes nothing, and WayAI mails the admins. Never on a base's first publish, which has no records yet, nor for a new table, column or tool that only your own team uses. A new table that is filled from
+another one does ask, as does any changed line of `tables.yaml`, a changed policy, a column that takes the old name of another, and a file in `tables/` that names a function of `rules.yaml`, or changes a view while there is one. So look yourself at a tool whose SQL you changed, and at a
+step that gives records to somebody else, or copies them into a table that others see: what a tool shows within its caller's rights is not compared.
+
+1. Tell the person what the command lists under "Look at these first", in words of teams and people, never of a role by its name alone. Then give them the address. What exactly is deleted, and how many records, only the page shows.
+2. They approve with their own sign-in and two-step code, within 24 hours. That publishes at once. The decision is theirs: never tell them to approve.
+3. `wayai bases promote <base-id> --status` says how it stands. Ask again after a few minutes, never in a tight loop.
+
+**When people change records between the trial and the publish**, it can delete or change more than was tried. Then nothing is published, and WayAI tries and publishes the same change once more by itself. An approved one shows its new
+numbers on the page and is approved again. If that happens twice, run the command again at a quieter hour.
 
 | It says | Exit code | Do |
 |---|---|---|
 | Live | 0 | Nothing |
-| Waiting for an admin to approve it | 3 | Give the person the address |
-| The rehearsal has no result that counts | 3 | Do what the sentence below it says, then rehearse again. No file is wrong |
-| Being published, or the rehearsal runs | 5 | Ask again in a few minutes |
-| Not published, and the same change can be approved again | 3 | Ask the person to approve it again |
-| Not published, or the rehearsal did not pass | 1 | Nothing of it is live. Mend what it names, push, rehearse again |
+| An admin of the base approves it first | 3 | Go through its points with the person, and give them the address |
+| Passed, and not published yet | 3 | It was only tried: run the command without `--dry-run` |
+| The rehearsal has no result that counts | 3 | Do what the sentence below it says, then run the command again. No file is wrong |
+| Being published, or the rehearsal runs | 5 | Ask with `--status` in a few minutes |
+| Not published, and the same change can be published again | 3 | Run the command again, or ask the person to approve it again |
+| Not published, or the rehearsal did not pass | 1 | Nothing of it is live. Mend what it names, push, run the command again |
 | Published, and something else is live now | 4 | Another change came after it, or the database was taken back: look at what is live |
 | Not known | 5 | It may be live, and it may not. Look in the database before anything else, and count on neither |
 
@@ -483,7 +491,7 @@ approves it in the web app: base settings → **Approvals**, signed in as themse
   is refused with nothing changed, until the hub has its new tools.
 - **Production hubs get the new tools by themselves**, within a few minutes: WayAI reads the tools of the base again for each production hub that is bound to
   it. It takes away a tool that is gone, and gives no agent one: a tool that is new in the base, or that it has again, reaches an agent when its hub is published or synced.
-- **There is no way back by command.** To undo a change, push the older files to the preview, rehearse and approve them. What a change deleted does not come back that way.
+- **There is no way back by command.** To undo a change, push the older files to the preview and publish them. What a change deleted does not come back that way.
 - **When the page or a mail asks to reset a password in Neon**, the person does it soon: WayAI could not close its own login for publishing. Without that notice there is
   nothing to do about it.
 
@@ -778,7 +786,7 @@ WayAI's staff can't do it. It works on a preview and on a production base.
 - Index what limits the records, together with what orders the list: `(owner_id, updated_at)`.
 - **A push warns of each table that has no such index**: `deals: no index begins with contact_id`. It refuses nothing. It names the
   file to write, such as `tables/003_deals_index.sql`: `create index on deals (contact_id);`. A small table may stay without one.
-- The first call after the database slept takes one to two seconds.
+- The first call after the database slept takes one to two seconds. Opening a page whose tools read the base starts the database a moment before the page asks.
 
 ## Instructions for the agent
 

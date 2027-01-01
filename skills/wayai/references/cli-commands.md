@@ -35,7 +35,7 @@ An index of the `wayai` commands: what each is for and when to reach for it. The
 - `wayai runner` — answers a person's own agents on their own Claude plan, on their computer, while it runs; `doctor`, `link`, `unlink` and `links` go with it. The person runs it themselves ([own-ai-plan.md](own-ai-plan.md)).
 
 **Hub config**
-- `wayai pull` · `push` — one verb each, routed by subtree: `hubs/<hub>`, `bases/<base>`, `communities/<community>` ([communities.md](communities.md)), `cases/<space>/<type>` ([cases.md](cases.md)). `wayai pull --help` gives the order a target is found in and what is refused; `wayai push --help` what a push does to each. A hub's push is per entry, not all or nothing: an entry it refuses is listed under Errors and not written, the rest is applied (a team, a connection), and the command exits 1; fix the entry and push again.
+- `wayai pull` · `push` — one verb each, routed by subtree: `hubs/<hub>`, `bases/<base>`, `communities/<community>` ([communities.md](communities.md)). `wayai pull --help` gives the order a target is found in and what is refused; `wayai push --help` what a push does to each. A hub's push is per entry, not all or nothing: an entry it refuses is listed under Errors and not written, the rest is applied (a team, a connection), and the command exits 1; fix the entry and push again.
 - `wayai create` — a new hub from a folder with no `hub_id`, then its first push; the verb when the workspace has more than one hub folder. `--personal` makes a hub only you can change ([own-ai-plan.md](own-ai-plan.md#personal-hub)).
 - `wayai diff` — what a push would change, read-only (`--production`: against the live hub). Against the preview, what the push would refuse is listed under Errors, as the push lists it, and the command fails (exit 1); warnings alone do not fail it, nor does anything `--production` finds.
 - `wayai automations` — a hub's automations: `list`, `show <id>`, `runs <id>` (of one that runs no tool of its own: its fires, and, for a hub admin, why contacts failed or were skipped; `--page <n>` for the next), `run-now <id>` (once, for real, on a preview hub only; `--inputs <file.json>`), and `pause`/`resume <id>`, which a production hub takes from its admin, as in the app; defining one stays `hub.yaml`'s ([automations.md](automations.md#enabling-pausing-and-run-now)). For one that runs a tool of its own, or [has a source](automations.md#an-automation-with-a-source) (whose `runs` lists the runs its record keeps, resumes among them, and with `--page 1` its fires): `approval`, `record`, `runs`, `run`, `items`, `timeline`, `open-items`, `test-run` (`--sample <n>`: its function Steps ask only the first n items), `run-open-items` and `release` ([automations.md](automations.md#an-automation-that-runs-a-tool-of-its-own)); an approval and a person's word on an unknown item are given in the app only.
@@ -63,15 +63,14 @@ An index of the `wayai` commands: what each is for and when to reach for it. The
 - `wayai access explain` — whom and which values a hub agent's calls of a base carry for a person, and why.
 - `wayai communities` — browser sign-in only: join links, the access list and tiers, stats, rooms, reading and posting, and a member's course reads ([communities.md](communities.md)).
 - `wayai contacts` — browser sign-in only: person links and the deny list ([bases/access.md](bases/access.md#person-links-and-the-deny-list)).
-- `wayai cases` — `cases connect` this machine's code agents to one case (browser sign-in only); working it is the `wayai-cases` skill in the case's clone, where the CLI uses your sign-in only for `login`, `logout` and `cases connect`. `cases type` creates a case type, inactive until a person turns it on in the web app, and holds one as files ([cases.md](cases.md#case-types-as-files)).
 
 **Reports** — `wayai report`: file a platform bug and follow up on it (`get`, `accept`, `contest`). Run `wayai alerts` first: a misbehaving hub is often a key or a connection, not a platform bug.
 
 **Bases — the organization's records** ([bases/README.md](bases/README.md) first). A base belongs to the organization and is a separate entity from a hub: never substitute one for the other.
-- `wayai bases create <id> --name <name> --storage postgres` — a Postgres base and its preview, in the customer's Neon; `--host wayai` for one that WayAI hosts. `connect`, `connection`, `disconnect` and `stop` are its database, `reset` empties a preview and fills it anew, `promote --dry-run` rehearses a change of production.
+- `wayai bases create <id> --name <name> --storage postgres` — a Postgres base and its preview, in the customer's Neon; `--host wayai` for one that WayAI hosts. `connect`, `connection`, `disconnect` and `stop` are its database, `reset` empties a preview and fills it anew, `promote` tries a change on a copy of production and publishes it.
 - `wayai pull` · `push bases/<base>` — a base's files: tables, access, tools, tests ([postgres-bases.md](bases/postgres-bases.md#push-pull-and-reset)).
 - `wayai files pull` · `push` — a file type of a knowledge base as a local folder. Documents are data, so it writes any base, production included ([bases/files.md](bases/files.md)). `wayai file-types` and `wayai toolsets` hold its configuration, and `wayai bases promote` takes it to production.
-- `wayai use`/`unbind` keep one scope for hubs, bases, communities and case spaces (`wayai use bases/sales--dev`).
+- `wayai use`/`unbind` keep one scope for hubs, bases and communities (`wayai use bases/sales--dev`).
 - `wayai records`, `record-types`, `relationships`, `actions`, `triggers`, `seed` and the like belong to a base of the [earlier form](bases/README.md#a-base-of-the-earlier-form): `--help` explains them. A Postgres base refuses them.
 
 ## Asking about an update
@@ -88,7 +87,7 @@ If a later step fails because the installed version is too old, say so and ask t
 
 ## Reading a result
 
-Where you read a command's outcome to decide your next step, add `--json`. Eight commands carry this contract: `diff`, `create`, `publish` (alias `sync`), `send-message`, `run-eval`, and `push` and `pull` on a hub (on a base, a community or a case type, `--json` is refused). With `--json`:
+Where you read a command's outcome to decide your next step, add `--json`. Eight commands carry this contract: `diff`, `create`, `publish` (alias `sync`), `send-message`, `run-eval`, and `push` and `pull` on a hub (on a base or a community, `--json` is refused). With `--json`:
 
 - **Success** is exactly one JSON document on stdout: the result. Every other line (progress, warnings, the reply's text) goes to stderr. A warning the platform gave is in the document too: a hub's `push` and `create` carry it in `diff.warnings` and `push.warnings`.
 - **Failure** is `{ "error": { "code", "message" } }` on stdout and a non-zero exit. `code` is the platform's own error code, or one of `confirmation_required`, `not_signed_in`, `invalid_input` and `error`.
@@ -113,22 +112,21 @@ Replying as the team has no command: do it in the [Support inbox](support-inbox.
 
 ## Worktree scope
 
-Each git checkout (main or linked worktree) carries a **scope**: a set of hubs, a set of bases, a set of communities and a set of case spaces, in one file at `<git-dir>/wayai-scope` (per-checkout, never tracked).
+Each git checkout (main or linked worktree) carries a **scope**: a set of hubs, a set of bases and a set of communities, in one file at `<git-dir>/wayai-scope` (per-checkout, never tracked).
 
 ```yaml
 hubs: [11111111-1111-1111-1111-111111111111]
 bases: [crm, billing]
 communities: [6b1e0000-0000-4000-8000-000000000001]
-cases: [22222222-2222-4222-8222-222222222222]
 ```
 
 It is a routing tripwire, not a concurrency lock (it does not coordinate concurrent edits) and not authorization (grants are the security boundary). It never *selects* a target either — it only refuses one.
 
 **How it fills up.** Each axis is seeded independently by the first successful pull/push/create into a checkout whose set for that axis is empty. After that it only grows on purpose: an automatic bind never appends to a non-empty set.
 
-**How it is enforced.** `wayai pull`, `wayai push`, `wayai publish`, `wayai relabel` and `wayai open-to-admins` refuse to run against a hub outside a non-empty `hubs` set; `wayai pull bases/<base>` and `wayai push bases/<base>` refuse a base outside a non-empty `bases` set; `wayai pull communities/<x>` and `wayai push communities/<x>` refuse a community outside a non-empty `communities` set; `wayai pull cases/<space>/<type>` and `wayai push cases/<space>/<type>` refuse a case type whose space is outside a non-empty `cases` set. Creating a *new* hub or base in a checkout already scoped on that axis is refused the same way.
+**How it is enforced.** `wayai pull`, `wayai push`, `wayai publish`, `wayai relabel` and `wayai open-to-admins` refuse to run against a hub outside a non-empty `hubs` set; `wayai pull bases/<base>` and `wayai push bases/<base>` refuse a base outside a non-empty `bases` set; `wayai pull communities/<x>` and `wayai push communities/<x>` refuse a community outside a non-empty `communities` set. Creating a *new* hub or base in a checkout already scoped on that axis is refused the same way.
 
-**Changing it.** `wayai use` and `wayai unbind` (their help gives each form). A bare folder name as a selector is looked up in the hubs and bases subtrees (present in both → refused, never guessed; never a community or a case space). `wayai status` shows the current scope; `status --json` carries it as `worktree_scope`.
+**Changing it.** `wayai use` and `wayai unbind` (their help gives each form). A bare folder name as a selector is looked up in the hubs and bases subtrees (present in both → refused, never guessed; never a community). `wayai status` shows the current scope; `status --json` carries it as `worktree_scope`.
 
 ## Preview and production
 

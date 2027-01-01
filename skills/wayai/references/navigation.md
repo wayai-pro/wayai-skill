@@ -59,6 +59,7 @@ One inbox across every hub the person supports. What the team can do on these sc
 | `/support` | The support inbox, in Agent / Team / Ended tabs (`?status=agent\|team\|ended` opens one) |
 | `/support?view=kanban&hub=[hubId]` | The board for one hub (`&lane=[laneSlug]` narrows it to one lane while the board groups by kanban status) |
 | `/support/[conversationId]` | One conversation, with the team's controls |
+| `/support/hubs/[hubId]` | A task hub's tasks, in Agent / Team / Ended tabs (`?tasks=agent\|team\|ended` opens one) |
 | `/support/hubs/[hubId]/users/[hubUserId]` | One Hub User's open conversation in that hub |
 
 ### Community

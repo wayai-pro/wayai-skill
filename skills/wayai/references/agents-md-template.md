@@ -35,4 +35,4 @@ Its own task, offered once, as an outcome ("My notes on this assistant are long 
 - After `wayai replicate`, replace the new folder's seeded text with the source preview's `AGENTS.md`, and link to that folder's `references/` and `decisions/`; don't copy them. When a preview is finished, merge what still holds into the one that stays.
 - Never create a folder only to hold memory: in a repo still on the old `workspace/` layout, a new `wayai-ws/hubs/` or `wayai-ws/org/` hides its hubs.
 - In a hub, base or app folder, memory is only `AGENTS.md`, `decisions/` and `references/`. Never put it in a folder the CLI syncs (`agents/`, `functions/`, `attachments/`, `pages/` and the rest): the CLI may delete, upload or refuse it.
-- Case types and communities: use `wayai-ws/AGENTS.md`.
+- Communities: use `wayai-ws/AGENTS.md`.
