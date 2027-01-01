@@ -407,7 +407,7 @@ live, or nothing.
   put your changes back in.
 - **When no answer comes**, `push` asks again for a while, then says that it does not know. Run the same command
   again: it finds out first, and never publishes the same push twice.
-- After a push that changed tools, sync the hub again (`wayai sync-mcp`).
+- After a push that changed tools, sync the hub again (`wayai sync-mcp`). An [app](../pages.md#connecting-an-app-to-a-postgres-base)'s tools are read again by the push itself.
 
 | Exit code | Means |
 |---|---|
@@ -831,7 +831,7 @@ WayAI's staff can't do it. It works on a preview and on a production base.
 |---|---|
 | This is not a team of the organization | Write the exact name of an organization team, or its id. Not a hub's own team, and not a person: make a team of that one person |
 | No agent of a hub that this base is bound to has this id or name | [Push the hub, which binds it](../connections.md#base-toolset), first. Then write one of the names it lists |
-| No page of a hub that this base is bound to, nor of an app that uses it, is called so | Push the hub, which binds it, or bind the organization connection that the app uses, first. Then write one of the names it lists. An app that was made again needs a new push of the base |
+| No page of a hub that this base is bound to, nor of an app that uses it, is called so | Push the hub or the [app](../pages.md#connecting-an-app-to-a-postgres-base), which binds it, first. Then push the base again, with one of the names it lists. An app that was made again needs a new push of the base |
 | No automation of a hub that this base is bound to is called so | The same: push the hub first, then write one of the names it lists |
 | WayAI takes no more requests from you for now | Wait as long as it says, then run the same command again. Exit code 3: nothing was changed; 5: run it again to learn whether the push is live |
 | The tool … has no example | Every tool needs one, run on `seed.sql` |

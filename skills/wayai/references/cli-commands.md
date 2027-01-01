@@ -44,7 +44,7 @@ An index of the `wayai` commands: what each is for and when to reach for it. The
 - `wayai open-to-admins` — let the organization's other admins change your personal hub, for good, only on the person's yes ([own-ai-plan.md](own-ai-plan.md#personal-hub)).
 - `wayai use` · `unbind` — this checkout's worktree scope ([Worktree scope](#worktree-scope)).
 - `wayai page` — write a starter hub page, or check one in the real pages shell ([pages.md](pages.md)); `--app` checks an app's page.
-- `wayai app` — `app list|create|rename|status|pull|diff|push|publish`: the organization's apps, pages that belong to no hub ([pages.md → Apps](pages.md#apps)). Who opens an app, its connections, the hubs it reads, its access values and deleting it are in the web app's Settings › Apps.
+- `wayai app` — `app list|create|rename|status|pull|diff|push|publish`: the organization's apps, pages that belong to no hub ([pages.md → Apps](pages.md#apps)). Who opens an app, the hubs it reads, its access values and deleting it are in the web app's Settings › Apps. So are its connections, save one to a Postgres base: name it in `app.yaml`, and the push and the publish connect it ([how](pages.md#connecting-an-app-to-a-postgres-base)).
 - `wayai knowledge refresh-preview` — copy a knowledge base's production files into its preview ([bases/files.md](bases/files.md)).
 
 **Testing and diagnosis**
