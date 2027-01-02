@@ -922,7 +922,7 @@ whole or not at all.
 
 A page that needs a whole list before it can draw (the options of a picker, a price table) reads it in one call, never page after page. Each call is a round trip of its own, and one call against the [Limits](#limits).
 
-- **Give it a tool of its own without `-- pages`**, that answers every row with only the fields the page shows, such as `jsonb_agg(p order by p.name)`. Call it once, as the page starts.
+- **Give it a tool of its own without `-- pages`**, that answers every row with only the fields the page shows, under a name, such as `jsonb_build_object('products', coalesce(jsonb_agg(p order by p.name), '[]'))`: the page reads them from `data.products`. A push refuses a tool that answers a bare list. Call it once, as the page starts.
 - **Ask for the page's main data at the same time**, not after the lists: start every read that does not need another's answer together, and draw what the person came for as soon as its own reads answer. A base answers few calls at the same moment, so one tool that brings what the first view needs is better than five.
 - **An answer over about 1 MB is refused**, whole. `wayai page check` reports each call's time and size.
 - **A list that can grow past that, or one the person scrolls**, is a long list: read it a page at a time ([Showing a Long List](#showing-a-long-list)).
@@ -1244,7 +1244,7 @@ wayai page new intake --starter form-steps      # a form in steps
 | Starter | What it shows | What you fill in |
 |---------|---------------|------------------|
 | `list` (the default) | Its records as one card per row on a narrow frame, and as a table once its container is 560px wide | `LIST_TOOL`; `nameOf` and `updatedOf` |
-| `dashboard` | Stat tiles, a bar chart of the records per value of one field, and the latest updated; a notice when the list was cut | `LIST_TOOL`, a list read whole ([Loading a Whole Catalogue](#loading-a-whole-catalogue)); `GROUP_FIELD` |
+| `dashboard` | Stat tiles, a bar chart of the records per value of one field, and the latest updated; a notice when more records follow | `LIST_TOOL`, a list read whole ([Loading a Whole Catalogue](#loading-a-whole-catalogue)); `GROUP_FIELD` |
 | `list-detail` | A list beside the picked record's fields, stacked on a phone, where picking a record moves the focus to them | `LIST_TOOL`; `nameOf` and `factsOf` |
 | `form-steps` | A form in steps, the last a review, saved through one write tool; Save is disabled for a viewer at `read` | `SAVE_TOOL`, the fields of `STEPS`, and `argumentsOf` ([Saving a Form to a Record](#saving-a-form-to-a-record)) |
 
@@ -1258,7 +1258,7 @@ Each starter passes push as written, with no design warning. Each already does w
 - its text is English, in one `STRINGS` table, and `<html lang="en">` says so: rewrite the strings in the language the page's people read and set `lang` to match ([Language](#language));
 - it reads its list again when `wayai.refresh` rises ([Live Refresh](#live-refresh)); `form-steps` reads nothing.
 
-To make it work on your records, add its tool to `page.yaml`'s `tools` and put its name at the top of the page's script, as `wayai page new` prints, then shape the functions the table names to your records' fields. **The starters read the rows as a list under `data`, and a record's fields under `row.data`:** for a tool of a Postgres base with `-- pages`, take the rows from `body.data.rows` and the fields from the row itself. `form-steps` saves through a write tool, which a team page's team users without a grant run only under `team_writes: true`, and a user page's users only under `user_writes: true`.
+To make it work on your records, add its tool to `page.yaml`'s `tools` and put its name at the top of the page's script, as `wayai page new` prints, then shape the functions the table names to your records' fields. **The starters read a base's tool as it answers:** `data.rows` from a tool with `-- pages`, or the one list of a tool without, whatever its name (`data.deals`), and a record's fields on the row itself. An answer with no such list, or with two, shows an error on the page and fails `wayai page check`: say in `listOf` which list to read. Select `id` in the tool, and `updated_at` where the page shows it. From a tool with `-- pages` a starter shows the first page alone: 50 records, or up to 200 with `LIST_ARGUMENTS = { limit: 200 }`; to go on, read [Showing a Long List](#showing-a-long-list). `form-steps` sends each field as an argument of the same name, and a tool refuses a name it does not declare: name the fields as its `-- arg` lines do. It saves through a write tool, which a team page's team users without a grant run only under `team_writes: true`, and a user page's users only under `user_writes: true`.
 
 ### What Every Page Gets
 
@@ -1665,8 +1665,8 @@ The sandbox keeps page code from ever running with the WayAI app's origin or sig
 | [Programs](#running-a-program) per page | 20 |
 | Runs of a program from a page | 10 a minute per person across a hub's pages, one at a time per person on a hub, 5 at once in the organization; what one gives back, 5 MiB together |
 | `tools/list` answer | The input schemas of at most 50 tools, 1 MiB of JSON |
-| One page of a list a person scrolls | `limit` rows, at most 100, and 256 KiB of them ([Showing a Long List](#showing-a-long-list)) |
-| A whole catalogue in one call | `default_limit` rows, at most 1000 ([Loading a Whole Catalogue](#loading-a-whole-catalogue)) |
+| One page of a list a person scrolls | `limit` rows, at most 200, and about 1 MB of them ([Showing a Long List](#showing-a-long-list)) |
+| A whole catalogue in one call | About 1 MB ([Loading a Whole Catalogue](#loading-a-whole-catalogue)) |
 | An [MCP Server tool](#mcp-server-tools)'s answer | 1 MiB as the system sends it; a larger one is not read, and the tool may already have run |
 | A file saved for the person (`ui/download-file`) | One CSV, plain-text, PDF, xlsx or docx file, 5 MiB (of UTF-8, or of a blob's bytes), a 120-character name |
 | A file on a record saved or, a PDF, shown by the host | 25 MiB; a picture of one shown in the page, 5 MiB |
