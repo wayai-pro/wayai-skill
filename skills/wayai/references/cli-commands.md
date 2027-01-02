@@ -31,7 +31,7 @@ An index of the `wayai` commands: what each is for and when to reach for it. The
 - `wayai bases bindings list` · `revoke` — a base's bindings: the hub and organization connections bound to it with no token, and cutting one off (an organization connection's cuts off every hub and app using it in that environment) ([connections.md](connections.md#base-toolset)).
 - `wayai sync-skills` — after a push changed skills, sync them to the Anthropic and OpenAI connections.
 - `wayai sync-mcp` — re-discover an MCP or Base Toolset connection's tools when they changed; `--org-connection <id|name>` an organization's Base Toolset connection's, for every hub and app using it, and `--check` only reports what changed ([connections.md](connections.md#referencing-an-organization-connection)).
-- `wayai call-toolset-tool` — call one recorded tool of a preview hub's bound Base Toolset connection, to try it. On a Postgres base `--as <person>` calls it as somebody its `people.yaml` invents, with your own sign-in; a call that changes records changes the preview's, and a tool an approval rule holds for agents is called only after you say yes, or with `--yes` ([postgres-bases.md](bases/postgres-bases.md#call-a-tool-as-an-invented-person)). On a knowledge base it calls as yourself.
+- `wayai call-toolset-tool` — call one recorded tool of a preview hub's bound Base Toolset connection, to try it. On a Postgres base `--as <person>` calls it as somebody its `people.yaml` invents, with your own sign-in; a call that changes records changes the preview's, and a tool an approval rule holds for agents is called only after you say yes, or with `--yes` ([postgres-bases.md](bases/postgres-bases.md#call-a-tool-as-an-invented-person)).
 - `wayai runner` — answers a person's own agents on their own Claude plan, on their computer, while it runs; `doctor`, `link`, `unlink` and `links` go with it. The person runs it themselves ([own-ai-plan.md](own-ai-plan.md)).
 
 **Hub config**
@@ -45,7 +45,6 @@ An index of the `wayai` commands: what each is for and when to reach for it. The
 - `wayai use` · `unbind` — this checkout's worktree scope ([Worktree scope](#worktree-scope)).
 - `wayai page` — write a starter hub page, or check one in the real pages shell ([pages.md](pages.md)); `--app` checks an app's page.
 - `wayai app` — `app list|create|rename|status|pull|diff|push|publish`: the organization's apps, pages that belong to no hub ([pages.md → Apps](pages.md#apps)). Who opens an app, the hubs it reads, its access values and deleting it are in the web app's Settings › Apps. So are its connections, save one to a Postgres base: name it in `app.yaml`, and the push and the publish connect it ([how](pages.md#connecting-an-app-to-a-postgres-base)).
-- `wayai knowledge refresh-preview` — copy a knowledge base's production files into its preview ([bases/files.md](bases/files.md)).
 
 **Testing and diagnosis**
 - `wayai send-message` — the test message that verifies a change (a preview or a production hub); a file attached to it tests what the agent does with an image or a document. Whether the model sees an image depends on its provider: on a Google AI Studio connection it gets only a text reference to it.
@@ -69,9 +68,7 @@ An index of the `wayai` commands: what each is for and when to reach for it. The
 **Bases — the organization's records** ([bases/README.md](bases/README.md) first). A base belongs to the organization and is a separate entity from a hub: never substitute one for the other.
 - `wayai bases create <id> --name <name>` — a Postgres base and its preview, in the customer's Neon; `--host wayai` for one that WayAI hosts. `connect`, `connection`, `disconnect` and `stop` are its database, `moments` what a hosted production one can go back to, `reset` empties a preview and fills it anew, `promote` tries a change on production's records and publishes it.
 - `wayai pull` · `push bases/<base>` — a base's files: tables, access, tools, tests ([postgres-bases.md](bases/postgres-bases.md#push-pull-and-reset)).
-- `wayai files pull` · `push` — a file type of a knowledge base as a local folder. Documents are data, so it writes any base, production included ([bases/files.md](bases/files.md)). `wayai file-types` and `wayai toolsets` hold its configuration, and `wayai bases promote` takes it to production.
 - `wayai use`/`unbind` keep one scope for hubs, bases and communities (`wayai use bases/sales--dev`).
-- `wayai records`, `record-types`, `relationships`, `actions`, `triggers`, `seed` and the like belong to a base of the [earlier form](bases/README.md#a-base-of-the-earlier-form): `--help` explains them. A Postgres base refuses them.
 
 ## Asking about an update
 

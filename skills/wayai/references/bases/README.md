@@ -16,7 +16,6 @@ page calls those tools. It belongs to the organization, not to a hub, and severa
 - [Which one do I take?](#which-one-do-i-take)
 - [Postgres bases](#postgres-bases): [in your own Neon project](#a-base-in-your-own-neon-project), [hosted by WayAI](#a-postgres-base-that-wayai-hosts), [a production base](#a-production-base)
 - [The organization's documents](#the-organizations-documents)
-- [A base of the earlier form](#a-base-of-the-earlier-form)
 
 ## Which one do I take?
 
@@ -51,7 +50,7 @@ fit both: pull them, change `base.yaml`, and push them to a base of the other ki
 | Postgres bases that WayAI hosts aren't available for this organization yet | Take Neon, or ask WayAI |
 | Postgres bases aren't available for this organization yet: WayAI admits organizations one by one | Ask WayAI |
 | Postgres bases aren't available yet | Ask WayAI |
-| Built-in bases are no longer made | The command asks for a base of the [earlier form](#a-base-of-the-earlier-form), or for a new preview of one. Make a Postgres base |
+| Built-in bases are gone | The base, or the files, are of a kind that WayAI no longer has (`base.yaml` without `storage: postgres`). Nothing reads or writes one: its owner can only delete it. Make a Postgres base |
 
 ## Postgres bases
 
@@ -233,14 +232,5 @@ one. Of a base that WayAI hosts, all below holds but what is said of Neon, of lo
 
 ## The organization's documents
 
-Policies, manuals, price lists and an FAQ are files, not records. A Postgres base does not hold them yet: they go into a
-skill of the hub. [files.md](files.md) says how, and how to use a knowledge base that an organization has already.
-
-## A base of the earlier form
-
-A base whose `base.yaml` does not say `storage: postgres`, with folders such as `record-types/` and `actions/`, is of the
-earlier form, which some messages call a **built-in base**. It keeps working as it is, and no new one can be made, nor a new preview of one. New work
-goes into a Postgres base, and nothing moves its records there by itself. This guide teaches only its
-[documents](files.md#set-it-up). For the rest its commands explain themselves: `wayai bases --help`,
-`wayai record-types --help`, `wayai records --help`, `wayai toolsets --help`. Its configuration changes in a preview alone, and
-`wayai bases promote` takes it to production, on the user's yes to its dry run.
+Policies, manuals, price lists and an FAQ are files, not records. A Postgres base does not hold them: they go into a
+skill of the hub. [files.md](files.md) says how.

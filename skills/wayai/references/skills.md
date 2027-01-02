@@ -2,7 +2,7 @@
 
 Skills are versioned agent capability packages attached to agents. A skill's files are stored on the filesystem and synced bidirectionally to the platform via `wayai push` / `wayai pull`.
 
-**Documents live here too.** An organization's policies, manuals and price sheets are files of a skill ([how](bases/files.md#put-documents-into-a-skill)). An organization that has a knowledge base already goes on using it ([`bases/files.md`](bases/files.md#set-it-up)). Knowledge resources are retired: a hub or an organization holds skills only.
+**Documents live here too.** An organization's policies, manuals and price sheets are files of a skill ([how](bases/files.md#put-documents-into-a-skill)). Knowledge resources are retired: a hub or an organization holds skills only.
 
 ## Table of Contents
 - [Directory Structure](#directory-structure)

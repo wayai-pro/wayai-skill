@@ -126,7 +126,7 @@ The rule is **asymmetric**, and the credential's tags are the side that gates: a
 
 **Key entered on the connection (no org credential):**
 - Tool / custom variant (REST API), Tool / native variant (External Resources) and Tool / mcp variant (MCP Server — Bearer Token auth): created by `wayai push` without its key, then the key set with `wayai set-connection-credential` (or in the console), in the steps [Keys entered on the connection](#keys-entered-on-the-connection-rest-api-external-resources-mcp-server) gives
-- Tool / native variant (Base Toolset): created by `wayai push`, which binds it to a Postgres base; to a knowledge base, `wayai bind-toolset-connection` does, or saving it in its form; it takes no key ([Base Toolset](#base-toolset))
+- Tool / native variant (Base Toolset): created by `wayai push`, which binds it to its base; it takes no key ([Base Toolset](#base-toolset))
 
 **Not supported (OAuth — requires UI):**
 - Channel connectors (WhatsApp, Instagram)
@@ -323,7 +323,7 @@ A connection's credential only ever goes to its base URL's origin: the scheme, h
 
 ### Connections to WayAI's data service
 
-A connection whose URL is on WayAI's data service takes no credential: the data API's host (`data.wayai.pro`), the data MCP server's (`data-mcp.wayai.pro`), or WayAI's own data path (`https://api.wayai.pro/api/data/…`). Typing one, linking an org credential, `wayai set-connection-credential` and a push's `credential:` are refused, and a push picks none for it. Connect a base's toolset with a [Base Toolset](#base-toolset) connection instead, bound to its base with no token.
+A connection whose URL is on WayAI's data service takes no credential: `data.wayai.pro` or `data-mcp.wayai.pro`, which answer nothing any more, or WayAI's own data path (`https://api.wayai.pro/api/data/…`). Typing one, linking an org credential, `wayai set-connection-credential` and a push's `credential:` are refused, and a push picks none for it. Connect a base's toolset with a [Base Toolset](#base-toolset) connection instead, bound to its base with no token.
 
 - **A connection holding one already keeps it,** and works as before: its calls, publish and sync (which copy what the preview holds), and a `wayai pull` → `wayai push` of an unchanged `hub.yaml`. Saving it again with the same linked org credential is accepted. A new value is refused, a rotation of its linked org credential included: the rotation lists that connection among those it could not update. Clear its credential, or delete the connection.
 - **A path-only change onto WayAI's own data path** keeps the stored credential (the origin is the same), so it is refused too.
@@ -738,7 +738,7 @@ The key is sent only in a connection header holding `{{api_key}}` (such as `Auth
 
 #### Base Toolset
 
-Connects the hub to one toolset of a [base](bases/README.md): the tools that agents and pages call. The toolset of a [Postgres base](bases/postgres-bases.md) is always named `tools`; a [knowledge base](bases/files.md) has those you write. The connection takes no token: it is **bound**, and the base keeps a record of the binding. Every call is confined to that toolset, and agents never see the binding. [Hosted agents](#claude-agent-managed) get the tools the same way, and nothing the binding stands on reaches their vendor.
+Connects the hub to one toolset of a [base](bases/README.md): the tools that agents and pages call. A base's toolset is always named `tools`. The connection takes no token: it is **bound**, and the base keeps a record of the binding. Every call is confined to that toolset, and agents never see the binding. [Hosted agents](#claude-agent-managed) get the tools the same way, and nothing the binding stands on reaches their vendor.
 
 **Setup:**
 1. In the preview hub's `hub.yaml`, or in the app under Settings → Organizations → Hub → Connections → **Tool** → **Base Toolset**:
@@ -751,10 +751,10 @@ Connects the hub to one toolset of a [base](bases/README.md): the tools that age
          toolset: tools
          base: sales--dev   # a base of this hub's environment
    ```
-2. `wayai push hubs/<hub>`. On a Postgres base this binds an unbound connection, before it looks up the tools that agents and pages use: one push can bring them all. A connection that a push points at another base is bound at its end: push the pages that use the new base's tools after that.
+2. `wayai push hubs/<hub>`. This binds an unbound connection, before it looks up the tools that agents and pages use: one push can bring them all. A connection that a push points at another base is bound at its end: push the pages that use the new base's tools after that.
 3. Give the tools to agents, below. When the base has no tools yet, push its files first and run `wayai sync-mcp --hub <hub> --connection "sales"`.
 
-**Who binds.** A push, and for production a publish or sync, binds by itself when a person runs it in their own sign-in with `org:write` over the whole organization, and for production hub admin from before the publish. Anyone else, an API token or publishing from GitHub binds nothing: the connection is listed as unbound, and somebody with those rights runs `wayai bind-toolset-connection --hub <hub> --connection "sales"`, or pushes. That command, or a save in the app, is also how to bind a knowledge base, and a Postgres base's connection whose binding was revoked. Being bound opens no record: the base's `access.yaml` decides what each agent, page and automation reaches, and one it does not name is refused.
+**Who binds.** A push, and for production a publish or sync, binds by itself when a person runs it in their own sign-in with `org:write` over the whole organization, and for production hub admin from before the publish. Anyone else, an API token or publishing from GitHub binds nothing: the connection is listed as unbound, and somebody with those rights runs `wayai bind-toolset-connection --hub <hub> --connection "sales"`, or pushes. That command, or a save in the app, is also how to bind a connection whose binding was revoked. Being bound opens no record: the base's `access.yaml` decides what each agent, page and automation reaches, and one it does not name is refused.
 
 **No credential.** A token or an organization credential for this connection is refused, in its form, by `wayai set-connection-credential` and in a push's `credential:`; the refusal names the bind. A connection that was given a token long ago reaches nothing until it is bound.
 
@@ -768,28 +768,26 @@ tools:
       connection: sales    # the connection's name
 ```
 
-**After the base's tools change**, run `wayai sync-mcp --hub <hub> --connection "<name>"`, or click **Sync toolset tools**. `wayai push` also records a tool that it doesn't know yet. A call of a tool that the base no longer has is refused. A production hub can't sync: it takes the tools from its preview at a publish, and what a knowledge base's file tools reach when it is bound again.
+**After the base's tools change**, run `wayai sync-mcp --hub <hub> --connection "<name>"`, or click **Sync toolset tools**. `wayai push` also records a tool that it doesn't know yet. A call of a tool that the base no longer has is refused. A production hub can't sync: it takes the tools from its preview at a publish.
 
-**Documents as files.** An agent on a model connection that holds `list_files`, `read_file` and a knowledge base's `list` and `get` tools reads its files at `data/<file type>/<path>`: [files.md](bases/files.md#set-it-up). A hosted agent calls the toolset's own file tools.
+**Customer-facing agents and [user pages](pages.md#user-pages).** The base's `access.yaml` says which tools they reach: a customer's role, or `serves` for [people outside your staff](bases/people-outside.md). They reach a base only through a Base Toolset connection: a tool on any other connection, or a custom HTTP tool, whose address is WayAI's own data path is refused for them, when it is saved and when it is called.
 
-**Customer-facing agents and [user pages](pages.md#user-pages).** On a Postgres base, `access.yaml` says which tools they reach: a customer's role, or `serves` for [people outside your staff](bases/people-outside.md). From a knowledge base they only read, and only file types marked `shared: true`: attaching a tool, changing a role, binding or syncing that would give them a `put` or `delete` is refused. They reach a base only through a Base Toolset connection: a tool on any other connection, or a custom HTTP tool, whose address is WayAI's own data server or data API is refused for them, when it is saved and when it is called.
+**Whose records a call reaches.** Each call carries what the hub and the agent together may reach, and the one person it is for: [access.md](bases/access.md#what-a-call-may-reach). Which calls a base serves: [README.md](bases/README.md#postgres-bases).
 
-**Whose records a call reaches.** Each call carries what the hub and the agent together may reach, and the one person it is for: [access.md](bases/access.md#what-a-call-may-reach). Which calls a Postgres base serves: [README.md](bases/README.md#postgres-bases).
-
-**Calling one by hand.** `wayai call-toolset-tool` calls a recorded tool of a preview hub's connection: on a Postgres base [as an invented person](bases/postgres-bases.md#call-a-tool-as-an-invented-person), on a knowledge base as yourself.
+**Calling one by hand.** `wayai call-toolset-tool` calls a recorded tool of a preview hub's connection [as an invented person](bases/postgres-bases.md#call-a-tool-as-an-invented-person).
 
 **When a binding ends.** Each call is then refused, the agent gets a tool error, and the connection raises a tool credential alert. Bind it again with `wayai bind-toolset-connection`. A binding ends when:
 
 - it is revoked at the base, on its **Bindings** tab or with `wayai bases bindings list --base <base_id>` and `wayai bases bindings revoke <record_id> --base <base_id>`, or the connection is deleted;
 - the connection is pointed at another toolset or base;
 - the base was deleted and created again;
-- a Postgres base was connected to another database.
+- the base was connected to another database.
 
 An organization connection's binding, once revoked, is gone for every hub and app that uses it in that environment, until an org admin binds it again.
 
-**Publish, sync and new previews.** A binding stays in its own hub: publishing, syncing and creating a preview never copy it, whatever `sync_credentials_to_production` says. On a Postgres base, a publish or sync binds production's own connection to the production base that its preview's base belongs to; what it will bind is shown before you confirm. Else bind it with the command and the production hub's id: to the base `--base` names, or with none, to production's own base or the one its preview's base belongs to. Until then the connection raises a "production credential missing" alert. When the preview is on a Postgres base, production has nothing to bind, and raises no alert, until WayAI has opened [production bases](bases/README.md#a-production-base) for the organization, unless the sync took away the base production was bound to. If the preview names a different toolset, or a base of another production base, the next sync clears production's binding.
+**Publish, sync and new previews.** A binding stays in its own hub: publishing, syncing and creating a preview never copy it, whatever `sync_credentials_to_production` says. A publish or sync binds production's own connection to the production base that its preview's base belongs to; what it will bind is shown before you confirm. Else bind it with the command and the production hub's id: to the base `--base` names, or with none, to production's own base or the one its preview's base belongs to. Until then the connection raises a "production credential missing" alert. Production has nothing to bind, and raises no alert, until WayAI has opened [production bases](bases/README.md#a-production-base) for the organization, unless the sync took away the base production was bound to. If the preview names a different toolset, or a base of another production base, the next sync clears production's binding.
 
-**When production's tools differ.** On a Postgres base that production hubs can use, a publish or sync is refused, and nothing changes, while an agent, an automation or a page of the preview uses a tool that the production base lacks, or has with other arguments, or while WayAI cannot read that base. [Publish the base's change](bases/postgres-bases.md#publish-a-change-to-production) first, then the hub. On a knowledge base the publish goes through with a warning: promote it (`wayai bases promote`).
+**When production's tools differ.** Once production hubs can use the base, a publish or sync is refused, and nothing changes, while an agent, an automation or a page of the preview uses a tool that the production base lacks, or has with other arguments, or while WayAI cannot read that base. [Publish the base's change](bases/postgres-bases.md#publish-a-change-to-production) first, then the hub.
 
 ### Custom variant (REST API)
 
@@ -841,7 +839,7 @@ Connect to external MCP servers with a Bearer Token or OAuth 2.0 authentication.
 
 **Prerequisites:** MCP server URL (Streamable HTTP endpoint)
 
-**A base's toolset:** give an agent one through a [Base Toolset](#base-toolset) connection, a hosted agent included, not an MCP Server pointed at `https://data-mcp.wayai.pro/…`: a pilot, pilot specialist or pilot advisor can't hold a tool on an MCP Server connection to that host, nor a custom tool calling `https://data.wayai.pro/…` or `https://api.wayai.pro/api/data/…` ([Base Toolset](#base-toolset), *Customer-facing agents*).
+**A base's toolset:** give an agent one through a [Base Toolset](#base-toolset) connection, a hosted agent included, not an MCP Server or a custom tool: bases have no address of their own, and `data-mcp.wayai.pro` and `data.wayai.pro` answer every call with an error.
 
 **Setup:**
 1. Settings → Organizations → Hub → Connections

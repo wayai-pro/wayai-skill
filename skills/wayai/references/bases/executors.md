@@ -28,5 +28,3 @@ signature = HMAC-SHA256(secret, canonical)   → lowercase hex
 `path` is the path with its query, and `body` the exact bytes sent: read them before anything parses the JSON.
 
 The [API channel](../connections.md#api-channel)'s webhooks are signed in another way (`x-wayai-signature`): a check written for one refuses the other.
-
-A base of the [earlier form](README.md#a-base-of-the-earlier-form) signs its webhooks with these headers too.

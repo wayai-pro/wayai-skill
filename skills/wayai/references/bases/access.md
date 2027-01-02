@@ -130,8 +130,7 @@ and they write on a verified channel again. `wayai send-message` writes on the a
 ### Who is customer-facing
 
 An agent with the role `pilot`, `pilot_specialist` or `pilot_advisor` is customer-facing, and so is every call in a conversation
-whose person is no team member, and every call of a [user page](../pages.md#user-pages). Of a [knowledge base](files.md#set-it-up)'s documents such a call reads
-only the file types marked `shared: true` ([files.md](files.md#file-types)). In a Postgres base it reaches what the person's role and
+whose person is no team member, and every call of a [user page](../pages.md#user-pages). In a base it reaches what the person's role and
 links there give, and an agent for people outside your staff needs `serves` ([people-outside.md](people-outside.md)).
 
 ## `wayai access explain`

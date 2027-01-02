@@ -467,8 +467,6 @@ cliente"). Only they can: no command does it, and a production hub does not offe
 - **They book for real in the preview base.** The first visit makes a card of their own account, and the next time that they talk as a
   customer the assistant finds it. To begin without a card, [reset the preview base](postgres-bases.md#push-pull-and-reset): it deletes every record there, so it needs their yes.
 - **The assistant still remembers them.** What it keeps about a person is the same in both kinds of conversation. To try as somebody new, use an account with no memory in that hub, or clear it.
-- **A page for customers over [a base of the earlier form](README.md#a-base-of-the-earlier-form) is not part of it:** it still opens with what they see as staff. Judge
-  such a page with an account outside your team. One over a Postgres base shows them what a customer sees.
 - It shows level `app`. What opens at `message` opens there too, but only a message from a phone shows what a phone alone opens.
 
 ## When a call is refused

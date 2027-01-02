@@ -759,7 +759,7 @@ The Step may be a base's tool that writes: each item is written to the base as t
     access_values: { region: { read: [BR], write: [BR] } }
 ```
 
-- **Each item is written once, even when an answer is lost.** Each write goes under the item's own key, which the base keeps for 30 days. A write whose answer was lost is sent again under that key, at most twice in the run, a minute apart: the base answers with the first write's receipt, or writes it once. Still unknown, it stops the run, and **Run open items again** sends it again under the same key within 29 days of its first send. A write the base takes no key for (a knowledge base's file tool) is held after a lost answer, for a person. A base's tool takes no `list_lookup` and no `answers`.
+- **Each item is written once, even when an answer is lost.** Each write goes under the item's own key, which the base keeps for 30 days. A write whose answer was lost is sent again under that key, at most twice in the run, a minute apart: the base answers with the first write's receipt, or writes it once. Still unknown, it stops the run, and **Run open items again** sends it again under the same key within 29 days of its first send. A base's tool takes no `list_lookup` and no `answers`.
 - **A refusal is the item's.** The base refusing the item (a value that breaks a rule, a record its role does not reach) leaves it refused; a busy base is waited for; a base refusing the automation itself holds it.
 - Another write tool of the same base counts as another write: changing the Step to it sends every item to it.
 

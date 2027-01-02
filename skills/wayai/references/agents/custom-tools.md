@@ -299,9 +299,8 @@ one turn, such as a status the agent checks until it changes, is taken for a rep
   end user, and tells the agent to ask the end user first, then send them with another `message_text`.
 - `start_consult_thread`: such a repeat waits for the first consult while its answer may still come, and is a new consult once
   it ended.
-- `copy_from_sandbox` without `path`: such a repeat is a new copy.
-- What a native tool's call did is looked up with these alone: another `bash` command for `bash`; `read_file` or `list_files`
-  for `write_file`, `edit_file` and `copy_from_sandbox` with `path`. `delegate_to_hub` has none, so a repeat of one
+- `copy_from_sandbox`: such a repeat is a new copy.
+- What a native tool's call did is looked up with these alone: another `bash` command for `bash`. `delegate_to_hub` has none, so a repeat of one
   whose outcome is unknown stays refused.
 - `community_tiers` and `open_pull_request`: a repeat of a call whose outcome is unknown is sent. It changes nothing twice, and
   its answer shows what is there: GitHub refuses a second open pull request for a branch.
